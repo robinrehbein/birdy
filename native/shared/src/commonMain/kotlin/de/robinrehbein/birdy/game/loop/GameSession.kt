@@ -12,6 +12,7 @@ import de.robinrehbein.birdy.game.GameSimulation
 import de.robinrehbein.birdy.game.GameOverUi
 import de.robinrehbein.birdy.game.Menu
 import de.robinrehbein.birdy.game.PowerType
+import de.robinrehbein.birdy.game.ReviveOffer
 import de.robinrehbein.birdy.game.ReviveUi
 import de.robinrehbein.birdy.game.RevivePay
 import de.robinrehbein.birdy.game.RunSummary
@@ -26,8 +27,10 @@ import de.robinrehbein.birdy.game.UiCommand
 import de.robinrehbein.birdy.game.UiEffect
 import de.robinrehbein.birdy.game.UiState
 import de.robinrehbein.birdy.game.WorldConst
+import de.robinrehbein.birdy.game.jsName
 import de.robinrehbein.birdy.game.jsRound
 import de.robinrehbein.birdy.meta.Kind
+import de.robinrehbein.birdy.meta.LeagueStanding
 import de.robinrehbein.birdy.meta.LocalizedText
 import de.robinrehbein.birdy.meta.Missions
 import de.robinrehbein.birdy.meta.PipeItem
@@ -37,10 +40,12 @@ import de.robinrehbein.birdy.meta.Settings
 import de.robinrehbein.birdy.meta.SkinItem
 import de.robinrehbein.birdy.meta.Strings
 import de.robinrehbein.birdy.meta.TrailItem
+import de.robinrehbein.birdy.meta.WeeklyLeague
 import de.robinrehbein.birdy.meta.WorldItem
 import de.robinrehbein.birdy.platform.AdsStatus
 import de.robinrehbein.birdy.platform.BillingStatus
 import de.robinrehbein.birdy.platform.PlatformServices
+import de.robinrehbein.birdy.platform.ReviewGate
 import de.robinrehbein.birdy.platform.RewardKind
 import de.robinrehbein.birdy.platform.ads.InterstitialPacing
 import de.robinrehbein.birdy.platform.purchase.ProductIds
@@ -92,6 +97,8 @@ class GameSession(
     val settings = Settings(services.storage)
     private val reminders = ReminderController(services.storage, services.clock, services.reminders, progress, strings)
     private val interstitialPacing = InterstitialPacing(services.storage, services.clock)
+    private val reviewGate = ReviewGate(services.storage, services.clock)
+    private val league = WeeklyLeague(services.storage, services.clock)
     val rig = CameraRig(camera, uiRandom)
     val input = InputMapper(rig)
     val toasts = ToastQueue()
@@ -136,6 +143,10 @@ class GameSession(
     /** Game-over "coins x2": used for this game over / ad in flight with the coins it will double. */
     private var doubleCoinsUsed = false
     private var doubleCoinsPending = 0
+    private var startBoostArmed = false
+    private var tutorialStartedLogged = false
+    private var lastReviveOffer: ReviveOffer? = null
+    private var leagueStanding: LeagueStanding = league.standing()
     private val thumbnails = HashMap<String, ThumbnailUi>()
     private var thumbnailVersion = 0
 
@@ -187,7 +198,9 @@ class GameSession(
     }
 
     init {
-        shop = ShopController(progress, strings, preview, feedback, uiRandom)
+        shop = ShopController(progress, strings, preview, feedback, uiRandom) { skinId, source ->
+            services.analytics.logSkinUnlocked(skinId, source)
+        }
         sim.clockMillis = { realTimeMs.toLong() }
         sim.reviveOption = { reviveOption() }
         views.world?.attach(scene)
@@ -205,6 +218,8 @@ class GameSession(
         audio.setMode(MusicMode.Menu) // calm version until the first run starts
         if (!progress.data.value.tutorialDone) {
             // First launch: straight into the guided first run.
+            tutorialStartedLogged = true
+            services.analytics.logTutorialStart()
             sim.startTutorialRun()
         } else {
             // Existing saves: pay out achievements already earned before they existed.
@@ -243,6 +258,7 @@ class GameSession(
             menuDirty = true
         }
         routeEvents()
+        syncReviveAnalytics()
     }
 
     /** main.js `update(rawDt)` (skipped by the caller while paused). [beat] null = game time. */
@@ -251,6 +267,7 @@ class GameSession(
         val hitStop = sim.state.hitStop > 0
         sim.update(rawDt, beat)
         routeEvents()
+        syncReviveAnalytics()
         if (!hitStop) toasts.update(dt)
         syncTrail()
         val info = FrameInfo(dt, sim.state.time, sim.state.beat, sim, camera)
@@ -333,9 +350,16 @@ class GameSession(
             is UiCommand.ClaimGift -> claimGift()
             is UiCommand.RewardEarned -> adResult(cmd.kind, true)
             is UiCommand.RewardResult -> adResult(cmd.kind, cmd.earned)
-            is UiCommand.InterstitialShown -> if (cmd.shown) interstitialPacing.markShown()
-            is UiCommand.RequestRewardedAd ->
-                if (cmd.kind == RewardKind.DoubleCoins) requestDoubleCoins() else shop.requestAd(cmd.kind)
+            is UiCommand.InterstitialShown -> if (cmd.shown) {
+                interstitialPacing.markShown()
+                services.analytics.logAdImpression("interstitial", "game_over")
+            }
+            is UiCommand.RequestRewardedAd -> when (cmd.kind) {
+                RewardKind.DoubleCoins -> requestDoubleCoins()
+                RewardKind.DailyBox -> requestDailyBox()
+                RewardKind.StartBoost -> requestStartBoost()
+                else -> shop.requestAd(cmd.kind)
+            }
             is UiCommand.AdPrivacy -> emitEffect(UiEffect.ShowPrivacyOptions)
             is UiCommand.AdAgeSettings -> emitEffect(UiEffect.ShowAgeSettings)
             is UiCommand.BuyReal -> shop.buyReal(cmd.productId)
@@ -357,7 +381,27 @@ class GameSession(
             is UiCommand.ToggleFps -> toggleFps()
             is UiCommand.TitleTap -> if (secretTaps.tap(realTimeMs)) toggleFps()
             is UiCommand.ReviveAccept -> acceptRevive()
-            is UiCommand.ReviveDecline -> sim.declineRevive()
+            is UiCommand.ReviveDecline -> {
+                val hadOffer = sim.state.revive != null && !sim.state.revive!!.pending
+                sim.declineRevive()
+                if (hadOffer && sim.state.revive == null) {
+                    services.analytics.logReviveDeclined("user")
+                }
+                lastReviveOffer = sim.state.revive
+            }
+            is UiCommand.ShareScore -> {
+                val sum = summary ?: return
+                services.analytics.logShareScore(sum.score, sum.result.isBest)
+                emitEffect(UiEffect.ShareScore(sum.score, progress.data.value.best, sum.result.isBest, strings.lang.value))
+            }
+            is UiCommand.ClaimLeagueReward -> {
+                val reward = league.claimWeeklyReward() ?: return
+                if (reward.coins > 0) {
+                    progress.grantBonusCoins(reward.coins)
+                    walletBump++
+                }
+                leagueStanding = league.standing()
+            }
             is UiCommand.AppVisible -> visibility(cmd.visible)
             is UiCommand.MenuFrame -> {
                 menuFrames[cmd.menu] = MenuFrameInfo.fromLayout(cmd.titleBottom.toDouble(), cmd.panelTop.toDouble())
@@ -407,7 +451,12 @@ class GameSession(
         val s = sim.state
         if (s.revive != null) {
             // Back on the revive offer declines it immediately (the run is still saved via game over).
+            val hadOffer = !s.revive!!.pending
             sim.declineRevive(force = true)
+            if (hadOffer && sim.state.revive == null) {
+                services.analytics.logReviveDeclined("back")
+            }
+            lastReviveOffer = sim.state.revive
             return
         }
         when (MenuFlow.backAction(s.mode, s.paused, s.menu)) {
@@ -435,7 +484,7 @@ class GameSession(
     private fun freeDailyReviveKey() = "birdy-free-revive-day"
 
     private fun hasFreeDailyRevive(): Boolean {
-        if (ProductIds.REMOVE_ADS !in progress.data.value.paidProducts) return false
+        if (!ProductIds.isAdFree(progress.data.value.paidProducts)) return false
         return services.storage.getString(freeDailyReviveKey()) != services.clock.today().key()
     }
 
@@ -445,7 +494,7 @@ class GameSession(
      * touches the shop's 3/day count.
      */
     private fun reviveOption(): RevivePay? {
-        if (ProductIds.REMOVE_ADS in progress.data.value.paidProducts) {
+        if (ProductIds.isAdFree(progress.data.value.paidProducts)) {
             return if (hasFreeDailyRevive()) RevivePay.FreeDaily else RevivePay.Coins
         }
         val ads = services.ads?.status?.value ?: return null
@@ -455,14 +504,20 @@ class GameSession(
     private fun acceptRevive() {
         val offer = sim.state.revive ?: return
         if (offer.pay == RevivePay.Coins && progress.data.value.coins < Tuning.REVIVE_COINS) return
-        when (sim.acceptRevive()) {
-            RevivePay.Ad -> emitEffect(UiEffect.ShowRewardedAd(RewardKind.Revive))
+        when (val pay = sim.acceptRevive()) {
+            RevivePay.Ad -> {
+                services.analytics.logReviveAccepted("ad")
+                emitEffect(UiEffect.ShowRewardedAd(RewardKind.Revive))
+            }
             RevivePay.Coins -> {
+                services.analytics.logReviveAccepted("coins")
                 val paid = progress.spendCoins(Tuning.REVIVE_COINS)
                 if (paid) walletBump++
                 sim.reviveResult(paid)
+                lastReviveOffer = sim.state.revive
             }
             RevivePay.FreeDaily -> {
+                services.analytics.logReviveAccepted("free_daily")
                 services.storage.putString(freeDailyReviveKey(), services.clock.today().key())
                 sim.reviveResult(true)
             }
@@ -471,13 +526,35 @@ class GameSession(
     }
 
     private fun adResult(kind: RewardKind, earned: Boolean) {
+        if (earned) {
+            interstitialPacing.markRewardedShown()
+            services.analytics.logAdImpression("rewarded", kind.name.lowercase())
+        }
         when (kind) {
             RewardKind.Revive -> Unit
             RewardKind.DoubleCoins -> return rewardResult(kind, earned)
+            RewardKind.StartBoost -> {
+                if (earned) {
+                    startBoostArmed = true
+                } else {
+                    toasts.push(t("rewardUnavailable"))
+                }
+                return
+            }
+            RewardKind.DailyBox -> {
+                if (earned && progress.grantDailyBox() > 0) {
+                    walletBump++
+                    menuDirty = true
+                } else if (!earned) {
+                    toasts.push(t("rewardUnavailable"))
+                }
+                return
+            }
             RewardKind.Coins, RewardKind.Pass -> return shop.adResult(kind, earned)
         }
         if (earned && sim.state.revive?.pending == true) revivedWithAd = true
         sim.reviveResult(earned)
+        lastReviveOffer = sim.state.revive
     }
 
     private fun reviveUi(): ReviveUi? {
@@ -505,6 +582,7 @@ class GameSession(
         input.up()
         views.bird?.shopYaw = 0f
         sim.state.menu = if (open) Menu.Shop else Menu.Start
+        if (open) services.analytics.logShopOpen()
         shop.open(open)
         menuDirty = true
     }
@@ -538,7 +616,7 @@ class GameSession(
         val sum = summary ?: return null
         return texts.doubleCoins(
             sum.coins, RewardKind.DoubleCoins in ads.ready, progress.doubleCoinsAdsLeft,
-            ProductIds.REMOVE_ADS in progress.data.value.paidProducts, doubleCoinsUsed, doubleCoinsPending > 0,
+            ProductIds.isAdFree(progress.data.value.paidProducts), doubleCoinsUsed, doubleCoinsPending > 0,
         )
     }
 
@@ -547,6 +625,18 @@ class GameSession(
         if (summary == null || doubleCoinsUi(ads)?.enabled != true) return
         doubleCoinsPending = summary?.coins ?: return
         emitEffect(UiEffect.ShowRewardedAd(RewardKind.DoubleCoins))
+    }
+
+    private fun requestStartBoost() {
+        val ads = services.ads?.status?.value ?: return
+        if (startBoostArmed || RewardKind.StartBoost !in ads.ready) return
+        emitEffect(UiEffect.ShowRewardedAd(RewardKind.StartBoost))
+    }
+
+    private fun requestDailyBox() {
+        val ads = services.ads?.status?.value ?: return
+        if (!progress.dailyBoxAvailable() || RewardKind.DailyBox !in ads.ready) return
+        emitEffect(UiEffect.ShowRewardedAd(RewardKind.DailyBox))
     }
 
     private fun rewardResult(kind: RewardKind, earned: Boolean) {
@@ -684,17 +774,35 @@ class GameSession(
                 gameOverUi = texts.gameOver(e.summary)
                 doubleCoinsUsed = false
                 doubleCoinsPending = 0
+                services.analytics.logRunEnd(
+                    score = e.summary.score,
+                    durationSec = kotlin.math.floor(e.summary.time + 0.5).toInt(),
+                    zone = e.summary.zone + 1,
+                    deathCause = e.summary.cause?.jsName,
+                )
+                for (ach in e.summary.result.achievements) {
+                    ach.skin?.let { services.analytics.logSkinUnlocked(it, "achievement") }
+                }
+                leagueStanding = league.recordScore(e.summary.score)
                 interstitialPacing.onRunFinished(e.summary.time)
                 // A run revived with a rewarded ad already showed an ad: no second one right away.
                 val adJustShown = revivedWithAd
                 revivedWithAd = false
                 val showInterstitial = !adJustShown && interstitialPacing.canShow(
                     services.ads?.status?.value?.interstitialReady == true,
-                    ProductIds.REMOVE_ADS in progress.data.value.paidProducts,
+                    ProductIds.isAdFree(progress.data.value.paidProducts),
                 )
                 // The notification prompt waits for a game over without a full-screen ad.
                 runCatching { reminders.onRunFinished(mayAsk = !showInterstitial) }
                 if (showInterstitial) emitEffect(UiEffect.ShowInterstitialAd)
+                if (e.summary.result.isBest && e.summary.score > 0) {
+                    reviewGate.onNewBest(e.summary.score)
+                    if (!showInterstitial && reviewGate.shouldRequestReview()) {
+                        reviewGate.markRequested()
+                        services.analytics.logReviewRequested(reviewGate.bestCount)
+                        emitEffect(UiEffect.RequestReview)
+                    }
+                }
                 val r = e.summary.result
                 if (r.completed.isNotEmpty() || r.achievements.isNotEmpty() || s.coins > 0) walletBump++
             }
@@ -709,6 +817,7 @@ class GameSession(
             }
             is GameEvent.Buzz -> if (!audio.muted) runCatching { services.haptics.vibrate(e.millis) }
             is GameEvent.Toast -> {
+                if (e.key == "tutDone") services.analytics.logTutorialComplete()
                 if (e.key == "recordBonus") {
                     recordGlow.hit(1.0)
                     coinBump++
@@ -717,6 +826,11 @@ class GameSession(
                 else toasts.push(t(e.key, e.params))
             }
             is GameEvent.RunStarted -> {
+                services.analytics.logRunStart()
+                if (e.tutorial && !tutorialStartedLogged) {
+                    tutorialStartedLogged = true
+                    services.analytics.logTutorialStart()
+                }
                 toasts.clear() // no leftovers from the menu or the last run
                 views.world?.recordLabel = strings.t("recordGate", mapOf("n" to progress.data.value.best))
                 views.world?.let { w ->
@@ -732,7 +846,12 @@ class GameSession(
                 revivedWithAd = false
                 zones.invalidate()
             }
-            GameEvent.HoldEnded -> Unit
+            GameEvent.HoldEnded -> {
+                if (startBoostArmed && !s.tutorialActive) {
+                    startBoostArmed = false
+                    sim.activatePower(PowerType.Magnet)
+                }
+            }
             is GameEvent.PauseChanged -> audio.setSuspended(e.paused)
             GameEvent.WentToMenu -> {
                 audio.setHype(false)
@@ -777,6 +896,7 @@ class GameSession(
         val ready = s.mode == GameMode.Ready
         if (menuDirty && ready) {
             menuDirty = false
+            leagueStanding = league.standing()
             startUi = texts.start(ads.privacyOptionsRequired)
             if (ready && s.menu == Menu.Achievements) achUi = texts.achievements()
             shopUi = if (ready && s.menu == Menu.Shop) shop.ui(ads.privacyOptionsRequired) else null
@@ -838,7 +958,21 @@ class GameSession(
             thumbnailVersion = thumbnailVersion,
             quality = quality.quality,
             drawCalls = if (showFps) renderer?.stats?.drawCalls ?: 0 else 0,
+            league = leagueStanding,
         )
+    }
+
+    private fun syncReviveAnalytics() {
+        val current = sim.state.revive
+        val prev = lastReviveOffer
+        if (current === prev) return
+        if (prev != null && current == null && sim.state.mode == GameMode.Over && !prev.pending) {
+            services.analytics.logReviveDeclined("timeout")
+        }
+        if (current != null) {
+            services.analytics.logReviveOffered(current.pay.name.lowercase())
+        }
+        lastReviveOffer = current
     }
 
     /** `thumbUrl()` for the visible workshop tiles, rendered on demand on the GL thread. */

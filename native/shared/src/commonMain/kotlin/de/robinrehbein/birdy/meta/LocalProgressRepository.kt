@@ -83,6 +83,7 @@ class LocalProgressRepository(
         val doubleCoinsAds = RewardedAds(doubleAdsObj.str("day") ?: "", doubleAdsObj.intOrNull("count") ?: 0)
         val stylePassUntil = o.longOrNull("stylePassUntil") ?: 0L
         val paidProducts = o.strList("paidProducts") ?: emptyList()
+        val starterPackCoinsGranted = o.boolOrNull("starterPackCoinsGranted") ?: false
         val tutorialDone = o.boolOrNull("tutorialDone") ?: false
         val trailsLegacy = o.strList("trails") ?: listOf("none")
         val trailLegacy = o.str("trail") ?: "none"
@@ -106,7 +107,8 @@ class LocalProgressRepository(
             if (free !in ownedForKind) items[k] = listOf(free) + ownedForKind
             val trialAccess = (kind == Kind.Skin || kind == Kind.World) && stylePassUntil > clock.nowMillis()
             val equippedId = equip[k]
-            val paidAccess = paidProducts.contains("birdy_${k}_$equippedId")
+            val paidAccess = paidProducts.contains("birdy_${k}_$equippedId") ||
+                (ProductIds.STARTER_PACK in paidProducts && ProductIds.isStarterPackItem(kind, equippedId))
             val existsInCatalog = equippedId != null && Catalog.find(kind, equippedId) != null
             val ownsIt = equippedId != null && items[k]!!.contains(equippedId)
             if (!existsInCatalog || (!ownsIt && !paidAccess && !trialAccess)) equip[k] = free
@@ -134,7 +136,7 @@ class LocalProgressRepository(
         return ProgressData(
             coins = coins, best = best, runs = runs, owned = owned, skin = skinLegacy,
             missions = missions, gift = gift, rewardedAds = rewardedAds, doubleCoinsAds = doubleCoinsAds, stylePassUntil = stylePassUntil,
-            paidProducts = paidProducts, tutorialDone = tutorialDone,
+            paidProducts = paidProducts, starterPackCoinsGranted = starterPackCoinsGranted, tutorialDone = tutorialDone,
             trails = trailsLegacy, trail = trailLegacy, stats = stats, achieved = achieved,
             items = items, equip = equip, upgrades = upgrades,
         )
@@ -200,7 +202,9 @@ class LocalProgressRepository(
 
     override fun permanentlyOwns(kind: Kind, id: String): Boolean {
         val d = state.value
-        return (d.items[kind.id]?.contains(id) == true) || d.paidProducts.contains("birdy_${kind.id}_$id")
+        return (d.items[kind.id]?.contains(id) == true) ||
+            d.paidProducts.contains("birdy_${kind.id}_$id") ||
+            (ProductIds.STARTER_PACK in d.paidProducts && ProductIds.isStarterPackItem(kind, id))
     }
 
     /** Style pass grants access to every id of `skin`/`world` while active — except rare animated
@@ -402,6 +406,27 @@ class LocalProgressRepository(
         return true
     }
 
+    override fun dailyBoxAvailable(): Boolean = storage.getString(StorageKeys.DAILY_BOX_DAY) != today()
+
+    override fun grantDailyBox(): Int {
+        if (!dailyBoxAvailable()) return 0
+        val d = state.value
+        if (!commit(d.copy(coins = d.coins + DAILY_BOX_COINS))) {
+            state.value = d
+            return 0
+        }
+        storage.putString(StorageKeys.DAILY_BOX_DAY, today())
+        return DAILY_BOX_COINS
+    }
+
+    override fun grantBonusCoins(amount: Int): Boolean {
+        if (amount <= 0) return false
+        val d = state.value
+        if (commit(d.copy(coins = d.coins + amount))) return true
+        state.value = d
+        return false
+    }
+
     // --- billing entitlements (platform.md §2.6) ---
 
     private val paidProductRegex = Regex("^birdy_(skin|world)_([a-z]+)$")
@@ -412,6 +437,28 @@ class LocalProgressRepository(
             val wasOwned = productId in previous.paidProducts
             val paid = if (wasOwned) previous.paidProducts else previous.paidProducts + productId
             if (commit(previous.copy(paidProducts = paid))) return !wasOwned
+            state.value = previous
+            return null
+        }
+        if (productId == ProductIds.STARTER_PACK) {
+            val previous = state.value
+            val wasOwned = productId in previous.paidProducts
+            val paid = if (wasOwned) previous.paidProducts else previous.paidProducts + productId
+            val bonusCoins = if (!previous.starterPackCoinsGranted) ProductIds.STARTER_PACK_COINS else 0
+            val equip = if (!wasOwned) {
+                previous.equip + mapOf(
+                    Kind.Skin.id to ProductIds.STARTER_PACK_SKIN,
+                    Kind.Hat.id to ProductIds.STARTER_PACK_HAT,
+                    Kind.Trail.id to ProductIds.STARTER_PACK_TRAIL,
+                )
+            } else previous.equip
+            val next = previous.copy(
+                paidProducts = paid,
+                coins = previous.coins + bonusCoins,
+                starterPackCoinsGranted = previous.starterPackCoinsGranted || bonusCoins > 0,
+                equip = equip,
+            )
+            if (commit(next)) return !wasOwned
             state.value = previous
             return null
         }
@@ -431,7 +478,7 @@ class LocalProgressRepository(
 
     override fun syncPaidProducts(productIds: List<String>): Boolean {
         val filtered = productIds.distinct().filter { id ->
-            if (id == ProductIds.REMOVE_ADS) return@filter true
+            if (id == ProductIds.REMOVE_ADS || id == ProductIds.STARTER_PACK) return@filter true
             val m = paidProductRegex.matchEntire(id) ?: return@filter false
             val kind = Kind.of(m.groupValues[1]) ?: return@filter false
             val item = Catalog.find(kind, m.groupValues[2]) ?: return@filter false
@@ -450,6 +497,7 @@ class LocalProgressRepository(
         private const val REWARDED_ADS_PER_DAY = 3
         const val DOUBLE_COINS_ADS_PER_DAY = 5
         private const val REWARDED_COINS = 30
+        const val DAILY_BOX_COINS = 50
         private const val STYLE_PASS_MS = 60L * 60L * 1000L
 
         private fun ceilDiv(a: Long, b: Long): Long = (a + b - 1) / b
@@ -459,15 +507,20 @@ class LocalProgressRepository(
 
     override fun finishRun(run: RunStats): RunResult {
         var d = state.value
-        val isBest = run.score > d.best
+        val coinMult = Catalog.coinMultiplier(level("coins"))
+        val effectiveCoins = if (coinMult > 1.0 && run.coins > 0) {
+            kotlin.math.floor(run.coins * coinMult + 0.5).toInt()
+        } else run.coins
+        val effectiveRun = if (effectiveCoins != run.coins) run.copy(coins = effectiveCoins) else run
+        val isBest = effectiveRun.score > d.best
         var stats = d.stats
         for ((stat, key) in Achievements.RUN_MAX_STATS) {
-            stats = setStat(stats, stat, maxOf(statValueOf(stats, stat), run.valueOf(key)))
+            stats = setStat(stats, stat, maxOf(statValueOf(stats, stat), effectiveRun.valueOf(key)))
         }
         for ((stat, key) in Achievements.RUN_SUM_STATS) {
-            stats = setStat(stats, stat, statValueOf(stats, stat) + run.valueOf(key))
+            stats = setStat(stats, stat, statValueOf(stats, stat) + effectiveRun.valueOf(key))
         }
-        d = d.copy(runs = d.runs + 1, coins = d.coins + run.coins, best = if (isBest) run.score else d.best, stats = stats)
+        d = d.copy(runs = d.runs + 1, coins = d.coins + effectiveRun.coins, best = if (isBest) effectiveRun.score else d.best, stats = stats)
         state.value = d // so statValue()/currentMissions() below see the aggregated stats
 
         val missionDay = currentMissions()
@@ -475,7 +528,7 @@ class LocalProgressRepository(
         val newList = missionDay.list.map { m ->
             if (m.done) return@map m
             val tpl = Missions.byId(m.id)
-            val value = if (tpl.stat == "runs") 1 else run.valueOf(tpl.stat)
+            val value = if (tpl.stat == "runs") 1 else effectiveRun.valueOf(tpl.stat)
             var progress = if (tpl.per == MissionPer.RUN) maxOf(m.progress, value) else m.progress + value
             if (progress >= m.goal) {
                 progress = m.goal

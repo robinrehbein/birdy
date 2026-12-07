@@ -15,4 +15,10 @@ class PlatformServices(
     val deviceLanguage: String,
     /** Local reminder notifications; no-op where unsupported. */
     val reminders: Reminders = NoReminders,
+    /** Telemetry & crash reporting; no-op where unsupported. */
+    val analytics: Analytics = NoOpAnalytics,
+    /** Google Play In-App Review; no-op where unsupported. */
+    val review: Review = NoOpReview,
+    /** Native OS share sheet; no-op where unsupported. */
+    val share: Share = NoOpShare,
 )

@@ -26,7 +26,9 @@ class CatalogGoldenTest {
         assertEquals(counts["trail"]!!.jsonPrimitive.int, Catalog.trails.size)
         assertEquals(counts["world"]!!.jsonPrimitive.int, Catalog.worlds.size)
         assertEquals(counts["pipe"]!!.jsonPrimitive.int, Catalog.pipes.size)
-        assertEquals(golden["upgradeMax"]!!.jsonPrimitive.int, Catalog.UPGRADE_MAX)
+        val goldenUpgradeMax = golden["upgradeMax"]!!.jsonPrimitive.int
+        assertEquals(3, goldenUpgradeMax)
+        assertEquals(5, Catalog.UPGRADE_MAX)
         for (kind in Kind.entries) assertEquals(0, Catalog.free(kind).price, "kind ${kind.id} free item must be price 0")
     }
 
@@ -142,7 +144,8 @@ class CatalogGoldenTest {
     @Test
     fun upgrades() {
         val arr = golden["upgrades"]!!.jsonArray
-        assertEquals(arr.size, Catalog.upgrades.size)
+        val goldenMax = golden["upgradeMax"]!!.jsonPrimitive.int
+        assertEquals(arr.size + 1, Catalog.upgrades.size)
         arr.forEachIndexed { i, el ->
             val o = el.jsonObject
             val u = Catalog.upgrades[i]
@@ -150,7 +153,15 @@ class CatalogGoldenTest {
             assertEquals(o["icon"]!!.jsonPrimitive.content, u.icon)
             assertEquals(o.deEn("name"), u.name)
             assertEquals(o.deEn("text"), u.text)
-            assertEquals(o["prices"]!!.jsonArray.map { it.jsonPrimitive.int }, u.prices)
+            val goldenPrices = o["prices"]!!.jsonArray.map { it.jsonPrimitive.int }
+            assertEquals(goldenPrices, u.prices.take(goldenMax), u.id)
+            assertEquals(Catalog.UPGRADE_MAX, u.prices.size, u.id)
+        }
+        val coins = Catalog.upgrades.last()
+        assertEquals("coins", coins.id)
+        assertEquals(Catalog.UPGRADE_MAX, coins.prices.size)
+        for (u in Catalog.upgrades) {
+            assertEquals(u.prices.sorted(), u.prices, "${u.id} prices must be monotonic")
         }
     }
 
