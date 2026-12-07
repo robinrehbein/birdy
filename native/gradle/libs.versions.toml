@@ -19,6 +19,7 @@ core-splashscreen = "1.2.0"
 play-services-ads = "25.5.0"
 ump = "4.0.0"
 billing = "9.1.0"
+play-review = "2.0.2"
 junit = "4.13.2"
 
 [libraries]
@@ -44,6 +45,7 @@ androidx-core-splashscreen = { module = "androidx.core:core-splashscreen", versi
 play-services-ads = { module = "com.google.android.gms:play-services-ads", version.ref = "play-services-ads" }
 ump = { module = "com.google.android.ump:user-messaging-platform", version.ref = "ump" }
 billing-ktx = { module = "com.android.billingclient:billing-ktx", version.ref = "billing" }
+play-review-ktx = { module = "com.google.android.play:review-ktx", version.ref = "play-review" }
 
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }
 junit = { module = "junit:junit", version.ref = "junit" }

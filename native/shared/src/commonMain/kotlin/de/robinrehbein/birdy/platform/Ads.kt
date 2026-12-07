@@ -4,10 +4,11 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Which rewarded ad to show (platform.md §1): shop coin reward, 1 h style pass, a revive after a
- * crash near the record, or the game-over "coins x2" bonus (shares the coin ad unit). Neither the
- * revive nor the x2 bonus counts toward the shop's 3/day; the x2 bonus has its own daily limit.
+ * crash near the record, the game-over "coins x2" bonus (shares the coin ad unit), an optional
+ * run start boost, or the daily bonus box. Neither the revive nor the x2 bonus / start boost /
+ * daily box counts toward the shop's 3/day.
  */
-enum class RewardKind { Coins, Pass, Revive, DoubleCoins }
+enum class RewardKind { Coins, Pass, Revive, DoubleCoins, StartBoost, DailyBox }
 
 /** Snapshot of the ads SDK state used by the UI (`ads.js` status). */
 data class AdsStatus(

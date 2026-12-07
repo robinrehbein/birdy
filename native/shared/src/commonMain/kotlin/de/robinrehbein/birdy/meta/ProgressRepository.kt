@@ -51,6 +51,9 @@ interface ProgressRepository {
     fun grantDoubleCoins(runCoins: Int): Int
     val stylePassMinutesLeft: Int
     fun grantStylePass(): Boolean
+    fun dailyBoxAvailable(): Boolean = false
+    fun grantDailyBox(): Int = 0
+    fun grantBonusCoins(amount: Int): Boolean = false
 
     // --- billing entitlements (platform.md §2.6) ---
     /** true = newly owned, false = already owned, null = save failed (do not acknowledge). */

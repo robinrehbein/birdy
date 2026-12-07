@@ -4,6 +4,7 @@ import de.robinrehbein.birdy.Golden
 import de.robinrehbein.birdy.platform.FakeClock
 import de.robinrehbein.birdy.platform.LocalDay
 import de.robinrehbein.birdy.platform.MemoryKeyValueStore
+import de.robinrehbein.birdy.platform.StorageKeys
 import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -51,10 +52,28 @@ class ProgressFormulasTest {
     @Test
     fun upgradesTableAndPriceFormula() {
         val table = golden["upgrades"]!!.jsonObject["table"]!!.jsonArray
-        assertEquals(table.size, Catalog.upgrades.size)
+        assertEquals(table.size + 1, Catalog.upgrades.size)
+        table.forEachIndexed { i, el ->
+            assertEquals(el.jsonObject["id"]!!.jsonPrimitive.content, Catalog.upgrades[i].id)
+        }
+        assertEquals("coins", Catalog.upgrades.last().id)
         val repo = LocalProgressRepository(MemoryKeyValueStore(), FakeClock())
         assertEquals(300, repo.upgradePrice("star"))
         assertEquals(0, repo.level("star"))
+
+        val richRepo = LocalProgressRepository(MemoryKeyValueStore(mapOf(StorageKeys.PROGRESS to """{"coins":50000}""")), FakeClock())
+        repeat(Catalog.UPGRADE_MAX) { step ->
+            assertEquals(true, richRepo.buyUpgrade("coins"), "buy coins level ${step + 1}")
+        }
+        assertEquals(Catalog.UPGRADE_MAX, richRepo.level("coins"))
+        assertEquals(null, richRepo.upgradePrice("coins"))
+        assertEquals(false, richRepo.buyUpgrade("coins"))
+        assertEquals(2.0, Catalog.coinMultiplier(richRepo.level("coins")))
+
+        val beforeCoins = richRepo.data.value.coins
+        val res = richRepo.finishRun(RunStats(score = 10, coins = 15))
+        val bonusFromRewards = res.completed.sumOf { it.reward } + res.achievements.sumOf { it.reward }
+        assertEquals(beforeCoins + 30 + bonusFromRewards, richRepo.data.value.coins)
     }
 
     @Test

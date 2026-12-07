@@ -2,6 +2,7 @@ package de.robinrehbein.birdy.game
 
 import de.robinrehbein.birdy.meta.Kind
 import de.robinrehbein.birdy.meta.Lang
+import de.robinrehbein.birdy.meta.LeagueStanding
 import de.robinrehbein.birdy.meta.ProgressData
 import de.robinrehbein.birdy.platform.AdsStatus
 import de.robinrehbein.birdy.platform.BillingStatus
@@ -91,6 +92,8 @@ data class UiState(
     val drawCalls: Int = 0,
     /** Ready-made dev overlay text `"{fps} fps · {dc} dc · Q{q}"`, null while hidden. */
     val fpsText: String? = null,
+    /** Current weekly league standing (for menu/game-over league UI). */
+    val league: LeagueStanding? = null,
 )
 
 /** A toast line (i18n key + params, may contain [icon] tags); [id] restarts the animation. */
@@ -376,6 +379,10 @@ sealed class UiCommand {
     data object ReviveAccept : UiCommand()
     /** Revive offer: "No thanks" or a tap outside the panel; the normal game over follows. */
     data object ReviveDecline : UiCommand()
+    /** Share the game-over score card via the native OS share sheet. */
+    data object ShareScore : UiCommand()
+    /** Claim any pending weekly league coin reward. */
+    data object ClaimLeagueReward : UiCommand()
 }
 
 /** One-off requests from the game to the app shell (need an Activity). */
@@ -386,6 +393,8 @@ sealed class UiEffect {
     data class LaunchPurchase(val productId: String) : UiEffect()
     data object ShowPrivacyOptions : UiEffect()
     data object ShowAgeSettings : UiEffect()
+    data object RequestReview : UiEffect()
+    data class ShareScore(val score: Int, val best: Int, val isNewBest: Boolean, val lang: Lang) : UiEffect()
 }
 
 /** JS `Math.round` (half up, also for negatives). */

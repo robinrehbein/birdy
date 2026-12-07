@@ -74,6 +74,7 @@ class ShopController(
     private val preview: ShopPreview,
     private val feedback: ShopFeedback,
     private val random: Random = Random.Default,
+    private val onSkinUnlocked: (skinId: String, source: String) -> Unit = { _, _ -> },
 ) {
     var tab: ShopTab = ShopTab.Skin
         private set
@@ -146,6 +147,7 @@ class ShopController(
         if (progress.owns(kind, item.id)) {
             progress.select(kind, item.id)
         } else if (progress.buy(kind, item.id)) {
+            if (kind == Kind.Skin) onSkinUnlocked(item.id, "shop_coins")
             feedback.celebrateLater(400)
             feedback.sfx(Sfx.PowerUp(PowerType.Star))
             val colors = when {
@@ -191,6 +193,7 @@ class ShopController(
         if (pool.isEmpty() || !progress.buySurprise(SURPRISE_PRICE)) return
         val (kind, item) = pool[random.nextInt(pool.size)]
         progress.grant(kind, item.id)
+        if (kind == Kind.Skin) onSkinUnlocked(item.id, "surprise")
         tab = ShopTab.of(kind)
         sel = item.id
         feedback.sfx(Sfx.PowerUp(PowerType.Star))
@@ -214,6 +217,7 @@ class ShopController(
             }
             RewardKind.Revive -> return // offered by the game-over flow, not the shop
             RewardKind.DoubleCoins -> return // game-over bonus, handled by GameSession
+            RewardKind.StartBoost, RewardKind.DailyBox -> return // handled by GameSession
         }
         feedback.effect(UiEffect.ShowRewardedAd(kind))
     }
@@ -239,6 +243,7 @@ class ShopController(
             }
             RewardKind.Revive -> return
             RewardKind.DoubleCoins -> return // game-over bonus, handled by GameSession
+            RewardKind.StartBoost, RewardKind.DailyBox -> return
         }
         applyPreview()
     }
@@ -268,7 +273,7 @@ class ShopController(
     private fun price(productId: String): String? = if (billing.ready) billing.products[productId]?.formattedPrice else null
 
     private fun removeAdsBuy(): ButtonUi? {
-        if (ProductIds.REMOVE_ADS in progress.data.value.paidProducts) return ButtonUi(t("removeAdsOwned"), false)
+        if (ProductIds.isAdFree(progress.data.value.paidProducts)) return ButtonUi(t("removeAdsOwned"), false)
         val formatted = price(ProductIds.REMOVE_ADS) ?: return null
         return ButtonUi(t("removeAdsBuy", "price" to formatted), !billingBusy)
     }
