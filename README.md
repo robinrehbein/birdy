@@ -1,5 +1,26 @@
 # Birdy
 
+**Tap. Dodge. Fly through — a one-finger 3D low-poly arcade flyer for Android.**
+
+Built with **Kotlin Multiplatform**, **Compose Multiplatform**, and a custom hand-written **OpenGL ES renderer** (plus a procedural Kotlin audio synthesizer — no audio files, no external game engine).
+
+- **Three-Lane Arcade Flight:** Tap or swipe up to flap; swipe left/right to switch between three lanes, each with its own pipe gaps, moving obstacles, and rhythm-synced cacti.
+- **Dynamic Zones & Power-Ups:** Progress through changing worlds with rainbow invincibility, coin magnets, mini-bird power-ups, daily missions, and unlockable bird skins and trails.
+- **Shared KMP Core:** `shared/commonMain` contains the game simulation, renderer logic, procedural music synthesizer, and Compose Multiplatform UI with zero Android imports.
+- **Local-First:** High scores, coins, and unlocks stay on-device with no account required (available in English and German).
+
+🌐 [robinrehbein.de/work/birdy](https://robinrehbein.de/work/birdy) · ⚖️ Licensed under **MIT**
+
+<p align="center">
+  <img src="docs/store/en/screenshot-2-park.png" alt="Birdy 3D gameplay in the Park zone" width="260" />
+  &nbsp;&nbsp;
+  <img src="docs/store/en/screenshot-6-shop.png" alt="Birdy skin and trail shop" width="260" />
+</p>
+
+---
+
+> **Note:** Detailed gameplay, architecture, and build documentation below is maintained in German.
+
 Ein Ein-Finger-Arcade-Flieger in Low-Poly-3D: Flattere durch Röhren-Lücken, wechsle zwischen drei
 Spuren und fliege durch wechselnde Zonen – eine native Android-App, gebaut mit Kotlin und
 [Kotlin Multiplatform](https://kotlinlang.org/docs/multiplatform.html) (Compose Multiplatform-UI,

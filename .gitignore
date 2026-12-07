@@ -1,4 +1,8 @@
 .DS_Store
+.idea/
+.claude/
+.kilo/
+.kilocode/
 # Play signing (written by scripts/configure_play_ci.py, never commit)
 native/keystore.properties
 native/*.jks
