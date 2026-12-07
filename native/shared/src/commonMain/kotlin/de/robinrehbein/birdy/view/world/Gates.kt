@@ -11,6 +11,8 @@ import de.robinrehbein.birdy.engine.scene.Node
 import de.robinrehbein.birdy.engine.scene.Scene
 import de.robinrehbein.birdy.engine.scene.ShaderPatch
 import de.robinrehbein.birdy.engine.scene.StandardMaterial
+import de.robinrehbein.birdy.engine.scene.Uniform
+import de.robinrehbein.birdy.engine.scene.BasicMaterial
 import de.robinrehbein.birdy.game.GateRow
 import de.robinrehbein.birdy.game.LaneState
 import de.robinrehbein.birdy.game.WorldConst
@@ -83,10 +85,23 @@ internal fun wanderColumn(row: GateRow, k: Int, out: DoubleArray): Boolean {
  * transparent meshes (world.js gives each gate its own material for this). Cloud banks and
  * cacti are per row; they don't fade, as in JS.
  */
-internal class GateLayer(private val scene: Scene, private val pipes: PipeKit, haze: ShaderPatch, poolSize: Int) {
+internal class GateLayer(
+    private val scene: Scene,
+    private val pipes: PipeKit,
+    haze: ShaderPatch,
+    poolSize: Int,
+    private val nextGateZUniform: Uniform.F? = null,
+    private val nextGateActiveUniform: Uniform.F? = null,
+) {
     private val capacity = poolSize * 3
     private val pipeMat = pipes.newMaterial().apply { patch = haze }
     private val bankMat = CloudMaterials.bank()
+    private val gapRimMat = BasicMaterial().apply {
+        color.setHex(0xf6ffdc)
+        transparent = true
+        opacity = 0.9f
+        depthWrite = false
+    }
 
     private fun instanced(geo: Geometry, name: String, casts: Boolean) = Mesh(geo, pipeMat, name).apply {
         instances = InstanceData(capacity).apply { count = 0 }
@@ -99,6 +114,16 @@ internal class GateLayer(private val scene: Scene, private val pipes: PipeKit, h
     val bottomLips = instanced(pipes.capBelow, "lips-bottom", true)
     val topBodies = instanced(pipes.body, "pipes-top", false)
     val topLips = instanced(pipes.capAbove, "lips-top", false)
+    /** Crisp bright highlight rims on the open gaps of the next active gate row (1 draw call). */
+    val gapRims = Mesh(
+        Primitives.cylinder(WorldConst.PIPE_RADIUS + 0.29, WorldConst.PIPE_RADIUS + 0.29, 0.14, 16),
+        gapRimMat,
+        "gap-rims",
+    ).apply {
+        instances = InstanceData(6).apply { count = 0 }
+        visible = false
+        scene.add(this)
+    }
 
     val rows = List(poolSize) { RowNodes(scene, pipes, haze, bankMat) }
 
@@ -118,6 +143,16 @@ internal class GateLayer(private val scene: Scene, private val pipes: PipeKit, h
 
     fun sync(gates: List<GateRow>, time: Double) {
         var nb = 0; var nbl = 0; var nt = 0; var ntl = 0
+        var nextRow: GateRow? = null
+        for (row in gates) {
+            if (row.visible && !row.passed && row.z < 2.0) {
+                if (nextRow == null || row.z > nextRow.z) nextRow = row
+            }
+        }
+        nextGateZUniform?.value = nextRow?.z?.toFloat() ?: -999f
+        nextGateActiveUniform?.value = if (nextRow != null) 1f else 0f
+        var nr = 0
+        gapRimMat.opacity = (0.82f + 0.12f * sin(time * 5.0).toFloat())
         for ((i, row) in gates.withIndex()) {
             val nodes = rows.getOrNull(i) ?: break
             nodes.group.visible = row.visible
@@ -126,16 +161,27 @@ internal class GateLayer(private val scene: Scene, private val pipes: PipeKit, h
             val fading = row.opacity < 0.999
             nodes.setFading(fading, row.opacity.toFloat())
             val z = row.z
+            val isNext = row === nextRow
             for ((k, lane) in row.lanes.withIndex()) {
                 var x = lane.x
                 var lz = z
+                var gapOpen = !lane.blocked
+                var gapLow = lane.gapLow
+                var gapHigh = lane.gapHigh
                 if (wanderColumn(row, k, xz)) {
                     x = xz[0]
                     lz = xz[1]
                     val gap = row.lanes[row.wanderTo]
+                    gapOpen = k == row.wanderFrom
+                    gapLow = gap.gapLow
+                    gapHigh = gap.gapHigh
                     layoutColumn(k != row.wanderFrom, gap.gapLow, gap.gapHigh, bottom, top)
                 } else {
                     layoutLane(lane, bottom, top)
+                }
+                if (isNext && gapOpen && nr + 2 <= 6) {
+                    setLip(gapRims, nr++, x, gapLow - 0.07, lz)
+                    setLip(gapRims, nr++, x, gapHigh + 0.07, lz)
                 }
                 if (fading) {
                     nodes.lanes[k].place(bottom, top, x, lz - z)
@@ -150,6 +196,7 @@ internal class GateLayer(private val scene: Scene, private val pipes: PipeKit, h
             }
         }
         finish(bottomBodies, nb); finish(bottomLips, nbl); finish(topBodies, nt); finish(topLips, ntl)
+        finish(gapRims, nr)
     }
 
     private fun setBody(mesh: Mesh, i: Int, x: Double, seg: Segment, z: Double) {

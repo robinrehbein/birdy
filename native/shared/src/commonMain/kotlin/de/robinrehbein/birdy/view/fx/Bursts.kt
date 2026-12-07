@@ -27,6 +27,12 @@ object Bursts {
     /** main.js:1531 near miss. */
     val nearMiss = EmitOptions(count = 10, colors = listOf(0xffffff, 0xfff176), speed = 5.0, size = 0.09, life = 0.4, gravity = 0.0)
 
+    /** Juicy Fever-tier near-miss burst (chain >= 3). */
+    val feverNearMiss = EmitOptions(count = 20, colors = listOf(0xffd400, 0xff6b35, 0xff5a8a, 0xffffff), speed = 7.5, size = 0.12, life = 0.55, gravity = -1.5)
+
+    /** Continuous energetic Fever flight trail while chain >= 3. */
+    val feverTrail = EmitOptions(count = 2, colors = listOf(0xffd400, 0xff8c24, 0xff4f8b, 0xffffff), speed = 1.4, size = 0.15, life = 0.42, gravity = 0.0)
+
     /** main.js:1584 power-up picked up. */
     fun powerUp(type: PowerType) = EmitOptions(count = 24, colors = listOf(type.color, 0xffffff), speed = 7.0, size = 0.13, life = 0.6, gravity = 0.0)
 

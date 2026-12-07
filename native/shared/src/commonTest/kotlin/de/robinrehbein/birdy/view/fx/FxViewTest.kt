@@ -127,6 +127,22 @@ class FxViewTest {
     }
 
     @Test
+    fun feverEmitsJuicyBurstTrailAndSpeedLines() {
+        val s = sim.state
+        s.mode = GameMode.Playing
+        s.hold = false
+        s.speed = 18.0
+        s.nearChain = 3
+        assertTrue(s.feverActive)
+        fx.onEvent(de.robinrehbein.birdy.game.GameEvent.NearMiss(3), sim)
+        assertEquals(Bursts.feverNearMiss.count, fx.particles.alive)
+        fx.update(frame())
+        assertTrue(fx.particles.alive > Bursts.feverNearMiss.count, "fever trail particles emitted")
+        assertTrue(fx.speedLines.mesh.visible, "speedlines visible in fever")
+        assertTrue(fx.speedLines.opacity >= 0.7f * 0.55f - 1e-4f)
+    }
+
+    @Test
     fun blobShadowScalesWithHeightAndBird() {
         assertClose(1.0, BlobShadow.scaleFor(0.0, 1.1))
         assertClose(0.9, BlobShadow.scaleFor(5.0, 1.1), 1e-9)
@@ -176,6 +192,9 @@ class FxViewTest {
         // Tutorial pulse.
         assertClose(1.6 + 0.25 * kotlin.math.sin(8.0), HeightMarker.scaleFor(-10.0, true, 1.0), 1e-12)
         assertTrue(m.mesh.renderOrder == 10 && !m.mesh.material.depthTest)
+        assertTrue(m.outline.parent === m.mesh && m.outline.renderOrder == 9)
+        assertFalse(m.mesh.material.fog)
+        assertTrue(m.outline.material.opacity > 0f)
     }
 
     @Test

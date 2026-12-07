@@ -53,14 +53,15 @@ internal fun GameSimulation.addScore(gate: GateRow) {
     emit(GameEvent.Point(s.score))
 }
 
-/** `nearMiss()`: a close call is worth a coin; the chain grows with each consecutive one. */
+/** `nearMiss()`: a close call awards [GameState.comboMultiplier] coins; the chain grows with each consecutive one. */
 internal fun GameSimulation.nearMiss() {
     val s = state
     s.nearChain++
     val chain = s.nearChain
+    val mult = s.comboMultiplier
     addToRun { it.copy(near = it.near + 1, bestChain = max(it.bestChain, chain)) }
-    s.coins++
-    emit(GameEvent.NearMiss(chain))
+    s.coins += mult
+    emit(GameEvent.NearMiss(chain, mult, s.feverActive))
     emit(GameEvent.Buzz(15))
     checkMissions()
 }

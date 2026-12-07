@@ -18,13 +18,23 @@ sealed class GameEvent {
     /** `addScore`: `sfx.point()`, score pop. */
     data class Point(val score: Int) : GameEvent()
     /** Coin pickup at (x, y, z): `sfx.coin()`, coin bump, 8-particle burst at the coin. */
-    data class CoinCollected(val runCoins: Int, val x: Double = 0.0, val y: Double = 0.0, val z: Double = 0.0) : GameEvent()
+    data class CoinCollected(
+        val runCoins: Int,
+        val x: Double = 0.0,
+        val y: Double = 0.0,
+        val z: Double = 0.0,
+        val amount: Int = 1,
+    ) : GameEvent()
     /** `activatePower`: `sfx.powerup()`, 24-particle burst; star also `music.setHype(true)`. */
     data class PowerUp(val type: PowerType) : GameEvent()
     /** Timer ran out: `sfx.powerdown()`; star also `music.setHype(false)`, `bird.setGlow(null)`. */
     data class PowerDown(val type: PowerType) : GameEvent()
-    /** `nearMiss()`: coin bump, `sfx.near(chain - 1)`, "Knapp!" popup (×chain if > 1), particles. */
-    data class NearMiss(val chain: Int) : GameEvent()
+    /** `nearMiss()`: coin bump, `sfx.near(chain - 1)`, "Knapp!" popup (×multiplier if > 1), particles. */
+    data class NearMiss(
+        val chain: Int,
+        val multiplier: Int = Tuning.comboMultiplier(chain),
+        val fever: Boolean = chain >= Tuning.FEVER_CHAIN,
+    ) : GameEvent()
     /** `enterZone`: biome blend (3 s), `music.setTheme(zone)`, banner, `sfx.zone()`. */
     data class ZoneEntered(val zone: Int) : GameEvent()
     /** Invincible ground bounce: `sfx.bounce()`. */

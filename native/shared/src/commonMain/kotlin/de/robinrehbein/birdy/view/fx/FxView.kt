@@ -66,7 +66,8 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
         when (event) {
             is GameEvent.CoinCollected -> particles.emit(event.x, event.y, event.z, Bursts.coin)
             is GameEvent.PowerUp -> particles.emit(s.x, s.y, 0.0, Bursts.powerUp(event.type))
-            is GameEvent.NearMiss -> particles.emit(s.x, s.y, 0.0, Bursts.nearMiss)
+            is GameEvent.NearMiss ->
+                particles.emit(s.x, s.y, 0.0, if (event.fever) Bursts.feverNearMiss else Bursts.nearMiss)
             is GameEvent.Died -> {
                 marker.hide()
                 particles.emit(s.x, s.y, 0.0, Bursts.death(bird.skin))
@@ -109,12 +110,16 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
             if (star) {
                 tmpColor.setHSL(BirdView.starHue(s.time), 1.0, 0.6)
                 particles.emitColor(s.x, s.y, 0.0, tmpColor.getHex(), Bursts.starTrail)
+            } else if (s.feverActive) {
+                particles.emit(s.x, s.y, 0.0, Bursts.feverTrail)
             }
         }
 
         val dz = if (playing) s.speed * dt else 0.0
         particles.update(dt, dz)
-        speedLines.update(dz, SpeedLines.rush(playing, s.hold, s.speed, star))
+        val rush = SpeedLines.rush(playing, s.hold, s.speed, star)
+        val feverRush = if (playing && !s.hold && s.feverActive) 0.55 else 0.0
+        speedLines.update(dz, kotlin.math.max(rush, feverRush))
         impact.update(dt, camQuat)
 
         // updateBirdVisual: blob, flight trail, aura.
