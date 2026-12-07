@@ -226,27 +226,43 @@ class ScenarioTest {
     }
 
     @Test
-    fun nearMissChain() {
+    fun nearMissChainComboMultiplierAndFever() {
         val h = SimHarness()
         emptyRun(h)
         val tight = GapSpec(center = 5.0, size = 2 * (0.4 + 0.3)) // clearance 0.3 < 0.45
-        repeat(3) { k ->
+        // Chains 1..5 yield multipliers 1, 2, 3, 3, 5 -> cumulative near-miss coins: 1, 3, 6, 9, 14.
+        val expectedMults = listOf(1, 2, 3, 3, 5)
+        val expectedCoins = listOf(1, 3, 6, 9, 14)
+        repeat(5) { k ->
             row(h, -2.0, tight, tight, tight)
             pinned(h, 5.0) { h.sim.gates.none { it.active && !it.passed } }
             assertEquals(k + 1, h.state.nearChain)
+            assertEquals(expectedMults[k], h.state.comboMultiplier)
+            assertEquals(k + 1 >= Tuning.FEVER_CHAIN, h.state.feverActive)
+            assertEquals(expectedCoins[k], h.state.coins)
             h.sim.clearTrack()
         }
-        assertEquals(listOf(1, 2, 3), h.eventsOf<GameEvent.NearMiss>().map { it.chain })
-        assertEquals(3, h.state.coins)
-        assertEquals(3, h.state.run.near)
-        assertEquals(3, h.state.run.bestChain)
-        assertEquals(listOf(15, 15, 15), h.eventsOf<GameEvent.Buzz>().map { it.millis })
-        // A comfortable pass breaks the chain (on a fresh pooled row: see staleMinClear).
+        assertEquals(listOf(1, 2, 3, 4, 5), h.eventsOf<GameEvent.NearMiss>().map { it.chain })
+        assertEquals(expectedMults, h.eventsOf<GameEvent.NearMiss>().map { it.multiplier })
+        assertEquals(listOf(false, false, true, true, true), h.eventsOf<GameEvent.NearMiss>().map { it.fever })
+        assertEquals(5, h.state.run.near)
+        assertEquals(5, h.state.run.bestChain)
+        assertEquals(listOf(15, 15, 15, 15, 15), h.eventsOf<GameEvent.Buzz>().map { it.millis })
+
+        // Collected coin during Fever (5x multiplier) awards 5 coins!
+        h.sim.placeCoin(0.0, 5.0, -0.3)
+        pinned(h, 5.0, 1)
+        assertEquals(19, h.state.coins)
+        assertEquals(5, h.eventsOf<GameEvent.CoinCollected>().last().amount)
+
+        // A comfortable pass breaks the chain and resets multiplier/fever (on a fresh pooled row: see staleMinClear).
         h.sim.debug.scriptedRow(-2.0, List(3) { GapSpec(5.0, 5.0) }, h.sim.gates[5])
         pinned(h, 5.0) { h.sim.gates.none { it.active && !it.passed } }
         assertEquals(0, h.state.nearChain)
-        assertEquals(4, h.state.score)
-        assertEquals(3, h.state.run.bestChain)
+        assertEquals(1, h.state.comboMultiplier)
+        assertFalse(h.state.feverActive)
+        assertEquals(6, h.state.score)
+        assertEquals(5, h.state.run.bestChain)
     }
 
     /**
@@ -468,23 +484,26 @@ class ScenarioTest {
         val h = SimHarness()
         emptyRun(h)
         val s = h.state
-        // A touch flaps in the current lane, never changes lanes on touch-down.
+        // A touch during active flight defers flap briefly so swipes avoid spurious flap sounds/jumps.
         s.vy = -2.0
-        assertTrue(h.sim.pointerDown())
+        assertFalse(h.sim.pointerDown())
         assertEquals(1, s.lane)
-        assertEquals(Tuning.FLAP_VELOCITY, s.vy)
-        // Sideways swipe: one lane from the gesture start, the flap becomes a hop.
+        assertEquals(-2.0, s.vy)
+        assertTrue(h.eventsOf<GameEvent.Flap>().isEmpty())
+        // Sideways swipe: cancels the deferred flap, switches one lane with a hop.
         assertTrue(h.sim.swipe(+1))
         assertEquals(2, s.lane)
         assertEquals(Tuning.SWITCH_HOP, s.vy)
         assertEquals(Tuning.WING_SWITCH, s.wingSpeed)
         assertEquals(0.5, s.squash)
+        assertTrue(h.eventsOf<GameEvent.Flap>().isEmpty(), "swipe emits no Flap event")
         assertEquals(GameEvent.LaneSwitch(1, 2), h.events.last())
         assertFalse(h.sim.swipe(+1), "one swipe per touch")
         assertFalse(h.sim.swipe(-1), "one action per gesture")
         assertEquals(2, s.lane)
         h.sim.pointerUp()
-        // Following touches flap in lane 2.
+        assertTrue(h.eventsOf<GameEvent.Flap>().isEmpty(), "pointerUp after swipe does not flap")
+        // Following quick taps (pointerDown + pointerUp) flap in lane 2.
         repeat(3) {
             s.vy = -2.0
             h.sim.pointerDown()
@@ -492,7 +511,8 @@ class ScenarioTest {
             assertEquals(2, s.lane)
             assertEquals(Tuning.FLAP_VELOCITY, s.vy)
         }
-        // Swipe into the edge keeps the flap.
+        assertEquals(3, h.eventsOf<GameEvent.Flap>().size)
+        // Swipe into the edge flushes the deferred flap cleanly.
         s.vy = -2.0
         h.sim.pointerDown()
         assertFalse(h.sim.swipe(+1))
@@ -526,6 +546,33 @@ class ScenarioTest {
     }
 
     @Test
+    fun deferredFlapAndSwipeBuffering() {
+        val h = SimHarness()
+        h.sim.resetGame()
+        h.sim.clearTrack()
+        h.sim.zoneMarks.clear()
+        h.state.lastGateZ = -1000.0
+        // Swiping while still in hold buffers the swipe and executes once hold ends.
+        assertTrue(h.state.hold)
+        assertFalse(h.sim.swipe(+1))
+        assertEquals(1, h.state.lane)
+        h.sim.flap()
+        assertFalse(h.state.hold)
+        h.sim.step(dt, null)
+        assertEquals(2, h.state.lane, "buffered swipe executed right after hold ended")
+
+        // Holding pointerDown without pointerUp commits the deferred flap after FLAP_DEFER_TIME.
+        h.events.clear()
+        h.state.vy = -2.0
+        h.sim.pointerDown()
+        assertEquals(-2.0, h.state.vy)
+        h.run(Tuning.FLAP_DEFER_TIME + 0.02)
+        assertEquals(1, h.eventsOf<GameEvent.Flap>().size)
+        assertTrue(h.state.vy > Tuning.SWITCH_HOP)
+        h.sim.pointerUp()
+    }
+
+    @Test
     fun laneInputAndSwipe() {
         val h = SimHarness()
         emptyRun(h)
@@ -540,16 +587,17 @@ class ScenarioTest {
         // Own lane flaps.
         h.sim.tapLane(1)
         assertEquals(Tuning.FLAP_VELOCITY, s.vy)
-        // Touch flaps in place, then a right swipe takes it back as a hop to lane 2.
+        // Touch defers flap, then a right swipe cancels it and switches to lane 2 with a hop.
         s.vy = -2.0
-        assertTrue(h.sim.pointerDown())
-        assertEquals(Tuning.FLAP_VELOCITY, s.vy)
+        h.events.clear()
+        assertFalse(h.sim.pointerDown())
         assertTrue(h.sim.swipe(+1))
         assertEquals(2, s.lane)
         assertEquals(Tuning.SWITCH_HOP, s.vy)
+        assertTrue(h.eventsOf<GameEvent.Flap>().isEmpty())
         assertFalse(h.sim.swipe(+1), "one swipe per touch")
         h.sim.pointerUp()
-        // Swipe into the edge keeps the tap.
+        // Swipe into the edge keeps the flap.
         s.vy = -2.0
         h.sim.pointerDown()
         assertFalse(h.sim.swipe(+1))

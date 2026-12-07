@@ -44,11 +44,11 @@ class CameraRig(val camera: PerspectiveCamera, private val random: Random = Rand
 
     private val target = Vec3()
     private val look = Vec3()
-    val lookCur = Vec3(0f, 0.5f, -9.5f)
+    val lookCur = Vec3(0f, 4.75f, 0f)
     private val tmp = Vec3()
 
     init {
-        camera.position.set(0f, 6.2f, 6.5f)
+        camera.position.set(3.6f, 5.85f, -4.8f)
     }
 
     /** `resize()`: aspect and the base FOV (narrow screens see more). */
@@ -69,6 +69,11 @@ class CameraRig(val camera: PerspectiveCamera, private val random: Random = Rand
             val far = (menuFrame ?: MenuFrameInfo.DEFAULT).far * (if (baseFov < 70) 1.15 else 1.0)
             target.set((5.6 * far).toFloat(), (y + 0.9).toFloat(), (-2.1 * far).toFloat())
             look.set(0f, (y - 0.3).toFloat(), 0f)
+        } else if (s.mode == GameMode.Ready && s.menu == Menu.Start) {
+            // Start menu: charming 3/4 front hero framing of the bird (bird faces -Z).
+            val far = (menuFrame ?: MenuFrameInfo.DEFAULT).far
+            target.set((3.6 * far).toFloat(), (y + 0.85 * far).toFloat(), (-4.8 * far).toFloat())
+            look.set(0f, (y - 0.25).toFloat(), 0f)
         } else if (s.mode == GameMode.Ready) {
             val far = (menuFrame ?: MenuFrameInfo.DEFAULT).far
             target.set(0f, (y + 1.2 * far).toFloat(), (6.5 * far).toFloat())
@@ -78,8 +83,14 @@ class CameraRig(val camera: PerspectiveCamera, private val random: Random = Rand
             target.set(0f, (7.5 + y * 0.6).toFloat(), 14f)
             look.set(0f, (1.8 + y * 0.6).toFloat(), -22f)
         }
-        val k = min(1.0, dt * (if (s.mode == GameMode.Ready) 3.5 else 6.0)).toFloat()
+        val speedFactor = when {
+            s.mode == GameMode.Ready -> 3.5
+            s.hold -> 4.5
+            else -> 7.0
+        }
+        val k = min(1.0, dt * speedFactor).toFloat()
         camera.position.lerp(target, k)
+        if (s.mode != GameMode.Ready && abs(camera.position.x) < 0.002f) camera.position.x = 0f
         lookCur.lerp(look, k)
         // The simulation decays state.shake (tickShake); the jitter is applied here.
         if (s.shake > 0) {
@@ -89,7 +100,8 @@ class CameraRig(val camera: PerspectiveCamera, private val random: Random = Rand
         }
         camera.lookAt(lookCur)
         frameBird(menuFrame, s)
-        val fov = targetFov(baseFov, s.mode == GameMode.Playing, s.speed, s.power(PowerType.Star) > 0)
+        val feverBoost = if (s.mode == GameMode.Playing && !s.hold && s.feverActive) 4.0 else 0.0
+        val fov = targetFov(baseFov, s.mode == GameMode.Playing, s.speed, s.power(PowerType.Star) > 0) + feverBoost
         if (abs(camera.fov - fov) > 0.05) {
             camera.fov = (camera.fov + (fov - camera.fov) * min(1.0, dt * 4)).toFloat()
             applyView()

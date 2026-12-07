@@ -387,9 +387,8 @@ class GameSession(
             sim.tryRestart()
             return
         }
-        val flapped = sim.pointerDown()
+        sim.pointerDown()
         input.down(x, y)
-        if (flapped) laneFx(0)
     }
 
     private fun swipe(dir: Int) {
@@ -407,8 +406,8 @@ class GameSession(
     private fun back() {
         val s = sim.state
         if (s.revive != null) {
-            // Back on the revive offer declines it (the run is still saved via game over).
-            sim.declineRevive()
+            // Back on the revive offer declines it immediately (the run is still saved via game over).
+            sim.declineRevive(force = true)
             return
         }
         when (MenuFlow.backAction(s.mode, s.paused, s.menu)) {
@@ -433,12 +432,22 @@ class GameSession(
 
     // --- revive -----------------------------------------------------------------------------------
 
+    private fun freeDailyReviveKey() = "birdy-free-revive-day"
+
+    private fun hasFreeDailyRevive(): Boolean {
+        if (ProductIds.REMOVE_ADS !in progress.data.value.paidProducts) return false
+        return services.storage.getString(freeDailyReviveKey()) != services.clock.today().key()
+    }
+
     /**
-     * How a revive could be paid now: coins once automatic ads were removed, otherwise only with
-     * a loaded rewarded ad (no offer at all without one). Never touches the shop's 3/day count.
+     * How a revive could be paid now: one free daily revive then coins once automatic ads were
+     * removed, otherwise only with a loaded rewarded ad (no offer at all without one). Never
+     * touches the shop's 3/day count.
      */
     private fun reviveOption(): RevivePay? {
-        if (ProductIds.REMOVE_ADS in progress.data.value.paidProducts) return RevivePay.Coins
+        if (ProductIds.REMOVE_ADS in progress.data.value.paidProducts) {
+            return if (hasFreeDailyRevive()) RevivePay.FreeDaily else RevivePay.Coins
+        }
         val ads = services.ads?.status?.value ?: return null
         return if (ads.supported && RewardKind.Revive in ads.ready) RevivePay.Ad else null
     }
@@ -452,6 +461,10 @@ class GameSession(
                 val paid = progress.spendCoins(Tuning.REVIVE_COINS)
                 if (paid) walletBump++
                 sim.reviveResult(paid)
+            }
+            RevivePay.FreeDaily -> {
+                services.storage.putString(freeDailyReviveKey(), services.clock.today().key())
+                sim.reviveResult(true)
             }
             null -> Unit
         }
@@ -471,10 +484,13 @@ class GameSession(
         val offer = sim.state.revive ?: return null
         val coins = offer.pay == RevivePay.Coins
         val percent = jsRound(offer.timeLeft / Tuning.REVIVE_OFFER_TIME * 100).coerceIn(0, 100)
-        val accept = if (coins) {
-            ButtonUi(t("reviveCoins", mapOf("n" to Tuning.REVIVE_COINS)), !offer.pending && progress.data.value.coins >= Tuning.REVIVE_COINS)
-        } else {
-            ButtonUi(t("reviveAd"), !offer.pending)
+        val accept = when (offer.pay) {
+            RevivePay.Coins -> ButtonUi(
+                t("reviveCoins", mapOf("n" to Tuning.REVIVE_COINS)),
+                !offer.pending && progress.data.value.coins >= Tuning.REVIVE_COINS,
+            )
+            RevivePay.FreeDaily -> ButtonUi(t("reviveFreeDaily"), !offer.pending)
+            RevivePay.Ad -> ButtonUi(t("reviveAd"), !offer.pending)
         }
         return ReviveUi(t("reviveTitle"), percent, accept, coins, t("reviveNo"))
     }
@@ -612,7 +628,10 @@ class GameSession(
         views.fx?.onEvent(e, sim)
         val s = sim.state
         when (e) {
-            GameEvent.Flap -> audio.sfx(Sfx.Flap)
+            GameEvent.Flap -> {
+                audio.sfx(Sfx.Flap)
+                if (s.mode == GameMode.Playing && !s.hold) laneFx(0)
+            }
             is GameEvent.LaneSwitch -> audio.sfx(Sfx.Swoosh)
             is GameEvent.Point -> {
                 scorePop++
@@ -634,7 +653,12 @@ class GameSession(
                 coinBump++
                 audio.sfx(Sfx.Near(e.chain - 1))
                 val p = rig.project(s.x, s.y + 1.2, 0.0)
-                hud.popup(if (e.chain > 1) "${t("near")} ×${e.chain}" else t("near"), p[0], p[1])
+                val label = when {
+                    e.fever -> "${t("near")} ×${e.multiplier} FEVER!"
+                    e.multiplier > 1 -> "${t("near")} ×${e.multiplier}"
+                    else -> t("near")
+                }
+                hud.popup(label, p[0], p[1])
             }
             is GameEvent.ZoneEntered -> {
                 val b = zoneBiome(e.zone)

@@ -6,8 +6,8 @@ import de.robinrehbein.birdy.meta.PipeColors
 object WorldLook {
     const val SKY_TOP = 0x2a9bd0
     const val SKY_HORIZON = 0xa6e4ea
-    const val FOG_NEAR = 70f
-    const val FOG_FAR = 180f
+    const val FOG_NEAR = 42f
+    const val FOG_FAR = 135f
     const val SKY_RADIUS = 300.0
 
     /** Default ground palette [track, stripe, edge]. */

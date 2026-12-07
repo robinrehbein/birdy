@@ -121,6 +121,7 @@ class GameSimulation(
         s.revived = false
         s.unscoredRows = 0
         s.revive = null
+        swipeState.clear()
         nextGate = null
         emit(GameEvent.RunStarted(s.tutorialActive))
         // Second and fourth run: point out the swipe alternative once more.
@@ -149,6 +150,7 @@ class GameSimulation(
         val s = state
         if (s.mode != GameMode.Playing) return
         s.mode = GameMode.Dead
+        swipeState.clear()
         nextGate = null
         s.hand = HandMode.None
         if (s.zonesHint == ZonesHint.Show) s.zonesHint = ZonesHint.None
@@ -175,11 +177,17 @@ class GameSimulation(
      */
     var reviveOption: () -> RevivePay? = { null }
 
-    /** Once per run, only with a record of [Tuning.REVIVE_MIN_BEST]+ and a score of 80 % of it. */
+    /**
+     * Once per run (outside tutorial), when prior best is at least [Tuning.REVIVE_MIN_BEST] and the
+     * current score is at least [Tuning.REVIVE_MIN_BEST] AND (at least half of [GameState.runBest]
+     * or at least 5).
+     */
     fun reviveEligible(): Boolean {
         val s = state
-        return !s.tutorialActive && !s.reviveOffered && s.runBest >= Tuning.REVIVE_MIN_BEST &&
-            s.score * 5 >= s.runBest * 4
+        return !s.tutorialActive && !s.reviveOffered &&
+            s.runBest >= Tuning.REVIVE_MIN_BEST &&
+            s.score >= Tuning.REVIVE_MIN_BEST &&
+            (s.score * 2 >= s.runBest || s.score >= 5)
     }
 
     /** At the end of the death freeze: opens the offer if eligible and payable. */
@@ -192,7 +200,7 @@ class GameSimulation(
         return true
     }
 
-    /** "Watch ad" / "Continue for coins": freezes the countdown; returns how to pay, or null. */
+    /** "Watch ad" / "Continue for coins" / "Free daily": freezes the countdown; returns how to pay, or null. */
     fun acceptRevive(): RevivePay? {
         val offer = state.revive ?: return null
         if (offer.pending || state.mode != GameMode.Dead) return null
@@ -200,10 +208,14 @@ class GameSimulation(
         return offer.pay
     }
 
-    /** "No thanks", a tap elsewhere or the timeout: the normal game over. */
-    fun declineRevive() {
+    /**
+     * "No thanks", a tap elsewhere or the timeout: the normal game over. Ignores accidental
+     * post-crash taps while [ReviveOffer.isDeclineLocked] is true unless [force] is set (timeout / back).
+     */
+    fun declineRevive(force: Boolean = false) {
         val offer = state.revive ?: return
         if (offer.pending) return
+        if (!force && offer.isDeclineLocked) return
         state.revive = null
         showGameOver()
     }
@@ -230,6 +242,7 @@ class GameSimulation(
         s.shake = 0.0
         s.deadTimer = 0.0
         s.nearChain = 0
+        swipeState.clear()
         val reach = WorldConst.PIPE_RADIUS + 0.25 + s.radius
         val marker = gates.firstOrNull { it.active && !it.passed && it.record }
         var cleared = 0
@@ -314,6 +327,7 @@ class GameSimulation(
         s.mode = GameMode.Ready
         s.hold = false
         s.revive = null
+        swipeState.clear()
         // Leaving a run with a power-up active: no rainbow glow or mini bird in the menu.
         s.power.fill(0.0)
         s.grace = 0.0
@@ -407,11 +421,10 @@ class GameSimulation(
     }
 
     /**
-     * Touch down anywhere on the canvas (swipe controls): unpauses if paused, otherwise flaps at
-     * once in the current lane (a tap and a swipe up both flap without latency) and arms the
-     * swipe tracker. The screen position does not matter and the lane never changes here. In the
-     * tutorial's dodge lesson the touch does nothing until it turns into a sideways [swipe].
-     * Returns true if a run was already in flight (show the tap ripple).
+     * Touch down anywhere on the canvas (swipe controls): unpauses if paused, starts/unholds if
+     * ready or hovering, and during active non-tutorial flight arms a brief tap-vs-swipe
+     * disambiguation window ([Tuning.FLAP_DEFER_TIME]) so sideways swipes switch lanes cleanly
+     * without a spurious flap sound/jump. Quick taps flush immediately in [pointerUp].
      */
     fun pointerDown(): Boolean {
         val s = state
@@ -422,30 +435,44 @@ class GameSimulation(
         val from = s.lane
         val vy = s.vy
         val wasPlaying = s.mode == GameMode.Playing && !s.hold
+        val wasHold = s.mode == GameMode.Playing && s.hold
         val dodgeLesson = wasPlaying && s.tutorialStep == TutorialStep.Switch
+        if (wasPlaying && !s.tutorialActive) {
+            swipeState.arm(done = false, lane = from, vy = vy, deferFlap = true)
+            return false
+        }
         if (!dodgeLesson) flap()
-        // Sideways swipes count in normal runs and in the dodge lesson, not while learning to flap.
-        val swipes = wasPlaying && (!s.tutorialActive || dodgeLesson)
-        swipeState.arm(done = !swipes, lane = from, vy = vy)
+        val swipes = (wasPlaying && (!s.tutorialActive || dodgeLesson)) || (wasHold && !s.tutorialActive)
+        swipeState.arm(done = !swipes, lane = from, vy = vy, deferFlap = false)
         return wasPlaying && !dodgeLesson
     }
 
     /**
      * The touch turned into a sideways swipe ([direction] = sign of dx; thresholds in [Tuning]).
-     * The swipe wins: exactly one lane from where the gesture started, the touch's flap is taken
-     * back as a hop, and the bird stays in that lane until the next sideways swipe. A swipe into
-     * the edge keeps the flap. One action per touch. Returns true if the lane changed.
+     * Cancels any deferred touch-down flap and switches one lane with a hop (no flap sound/jump).
+     * Swiping into an edge flushes the deferred flap. While hovering ([GameState.hold]), buffers
+     * the swipe for [Tuning.SWIPE_BUFFER_TIME]. Returns true if the lane changed immediately.
      */
     fun swipe(direction: Int): Boolean {
         val s = state
+        if (s.mode != GameMode.Playing || s.paused || direction == 0) return false
+        val dir = SimMath.sign(direction)
+        if (s.hold) {
+            if (!s.tutorialActive) swipeState.buffer(dir)
+            return false
+        }
         val sw = swipeState
         if (sw.done) return false
         sw.done = true
-        if (s.mode != GameMode.Playing || s.paused || s.hold || direction == 0) return false
         val lesson = s.tutorialStep == TutorialStep.Switch
         if (s.tutorialActive && !lesson) return false
-        val target = min(max(sw.lane + SimMath.sign(direction), 0), WorldConst.LANES.size - 1)
-        if (target == sw.lane) return false // swipe into the edge: keep the flap
+        val target = min(max(sw.lane + dir, 0), WorldConst.LANES.size - 1)
+        if (target == sw.lane) {
+            flushPendingFlap()
+            return false // swipe into the edge: keep the flap
+        }
+        sw.flapPending = false
+        sw.flapDeferTimer = 0.0
         if (lesson) {
             s.tutorialStep = TutorialStep.Go
             s.hand = HandMode.None
@@ -455,9 +482,46 @@ class GameSimulation(
         return s.lane != before
     }
 
-    /** `pointerup` / `pointercancel`. */
+    /** Buffers a horizontal swipe for [Tuning.SWIPE_BUFFER_TIME] seconds so rapid inputs are not lost. */
+    fun bufferSwipe(direction: Int) {
+        val s = state
+        if (s.mode != GameMode.Playing || s.paused || direction == 0) return
+        if (s.tutorialActive && s.tutorialStep != TutorialStep.Switch) return
+        swipeState.buffer(SimMath.sign(direction))
+    }
+
+    /** `pointerup` / `pointercancel`: finishes the swipe gesture and commits any pending tap flap. */
     fun pointerUp() {
         swipeState.done = true
+        flushPendingFlap()
+    }
+
+    internal fun flushPendingFlap() {
+        if (!swipeState.flapPending) return
+        swipeState.flapPending = false
+        swipeState.flapDeferTimer = 0.0
+        if (state.mode == GameMode.Playing && !state.paused && !state.hold) flap()
+    }
+
+    internal fun tickSwipeInput(dt: Double) {
+        val sw = swipeState
+        if (sw.flapPending) {
+            sw.flapDeferTimer -= dt
+            if (sw.flapDeferTimer <= 0.0) flushPendingFlap()
+        }
+        if (sw.bufferedDir != 0) {
+            sw.bufferTimer -= dt
+            if (sw.bufferTimer <= 0.0) {
+                sw.bufferedDir = 0
+                sw.bufferTimer = 0.0
+            } else if (state.mode == GameMode.Playing && !state.paused && !state.hold) {
+                val dir = sw.bufferedDir
+                sw.bufferedDir = 0
+                sw.bufferTimer = 0.0
+                val target = min(max(state.lane + dir, 0), WorldConst.LANES.size - 1)
+                if (target != state.lane) switchHop(target, state.vy)
+            }
+        }
     }
 
     // --- per frame ----------------------------------------------------------------------------

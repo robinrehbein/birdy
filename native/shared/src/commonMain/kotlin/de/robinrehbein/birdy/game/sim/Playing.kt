@@ -27,6 +27,7 @@ internal fun GameSimulation.updatePlaying(dt: Double) {
         return
     }
     if (updateTutorial()) return
+    tickSwipeInput(dt)
     s.runTime += dt
     val boost = if (s.power(PowerType.Star) > 0) Tuning.STAR_SPEED_BOOST else 1.0
     s.speed = SimMath.lerp(s.speed, baseSpeed() * boost, dt * (if (boost > 1) 3.0 else 0.8))
@@ -159,9 +160,10 @@ private fun GameSimulation.updateCoins(dt: Double, dz: Double, r: Double) {
         } else if (dist(c.x, c.y, c.z, bx, by, 0.0) < Tuning.COIN_RADIUS + (r - Tuning.BIRD_RADIUS)) {
             c.active = false
             c.visible = false
-            s.coins++
+            val gain = s.comboMultiplier
+            s.coins += gain
             checkMissions()
-            emit(GameEvent.CoinCollected(s.coins, c.x, c.y, c.z))
+            emit(GameEvent.CoinCollected(s.coins, c.x, c.y, c.z, gain))
         }
     }
 }
@@ -200,8 +202,9 @@ internal fun GameSimulation.updateDead(dt: Double) {
     val offer = s.revive
     if (s.mode == GameMode.Dead && offer != null) {
         if (!offer.pending) {
+            offer.declineLock = max(0.0, offer.declineLock - dt)
             offer.timeLeft -= dt
-            if (offer.timeLeft <= 0) declineRevive()
+            if (offer.timeLeft <= 0) declineRevive(force = true)
         } else {
             offer.pendingTime += dt
             if (offer.pendingTime > Tuning.REVIVE_PENDING_TIMEOUT) reviveResult(false)

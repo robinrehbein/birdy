@@ -5,6 +5,7 @@ import de.robinrehbein.birdy.engine.scene.DirectionalLight
 import de.robinrehbein.birdy.engine.scene.Fog
 import de.robinrehbein.birdy.engine.scene.Mesh
 import de.robinrehbein.birdy.engine.scene.Scene
+import de.robinrehbein.birdy.engine.scene.Uniform
 import de.robinrehbein.birdy.game.Coin
 import de.robinrehbein.birdy.game.GateRow
 import de.robinrehbein.birdy.game.Tuning
@@ -67,7 +68,16 @@ class WorldView(private val rng: Random = Random.Default) : SceneView, BiomeTarg
         scenery = Scenery(scene, rng)
         clouds = Clouds(scene, rng)
         pipes = PipeKit()
-        gates = GateLayer(scene, pipes, skyHazePatch(env.skyTop, env.skyHorizon), Tuning.GATE_POOL)
+        val nextGateZ = Uniform.F(-999f)
+        val nextGateActive = Uniform.F(0f)
+        gates = GateLayer(
+            scene,
+            pipes,
+            skyHazePatch(env.skyTop, env.skyHorizon, nextGateZ, nextGateActive),
+            Tuning.GATE_POOL,
+            nextGateZ,
+            nextGateActive,
+        )
         coins = CoinField(scene, Tuning.COIN_POOL)
         biomes = BiomeBlender(this)
     }

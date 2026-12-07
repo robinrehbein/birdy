@@ -28,7 +28,7 @@ class InputTest {
         h.game.displayDensity = 2.625
         h.startRun()
         h.post(UiCommand.TouchUp)
-        h.frames(1.0)
+        h.frames(1.5)
         return h
     }
 
@@ -54,12 +54,13 @@ class InputTest {
             h.state.vy = -5.0
             h.post(UiCommand.Touch(x, 0.7f))
             assertEquals(1, h.state.lane, "tap at x=$x keeps the lane")
-            assertEquals(flaps + 1, h.flaps(), "tap at x=$x flaps at once")
+            // Quick tap release commits flap with zero extra delay.
+            h.post(UiCommand.TouchUp)
+            assertEquals(flaps + 1, h.flaps(), "tap at x=$x flaps on release")
             assertTrue(h.state.vy > Tuning.SWITCH_HOP, "full flap, not a hop (x=$x)")
             // Ripple ▲ at the bird.
             assertEquals(0, h.ui.tapFx.last().dir)
             assertEquals(0.5f, h.ui.tapFx.last().x, 0.02f)
-            h.post(UiCommand.TouchUp)
             h.frames(0.4)
         }
         assertEquals(GameMode.Playing, h.state.mode)
@@ -72,32 +73,36 @@ class InputTest {
         val flaps = h.flaps()
         h.gesture(0.5f, 0.7f, 0.5f to 0.6f, 0.51f to 0.45f)
         assertEquals(1, h.state.lane)
-        assertEquals(flaps + 1, h.flaps(), "swipe up = one flap (on touch-down)")
+        assertEquals(flaps + 1, h.flaps(), "swipe up = one flap")
         h.frames(0.4)
         h.gesture(0.3f, 0.4f, 0.3f to 0.5f, 0.31f to 0.7f)
         assertEquals(1, h.state.lane)
-        assertEquals(flaps + 2, h.flaps(), "swipe down: the touch-down flap stands")
+        assertEquals(flaps + 2, h.flaps(), "swipe down = one flap")
         assertEquals(0, h.swooshes())
     }
 
     @Test
-    fun swipeRightSticksUntilSwipeLeft() {
+    fun swipeRightSticksUntilSwipeLeftWithoutStrayFlapSound() {
         val h = running()
-        // Swipe right starting on the far left: one lane right, the flap becomes a hop.
+        val flapsBefore = h.flaps()
+        // Swipe right starting on the far left: one lane right, no stray flap sound/jump.
         h.state.vy = -3.0
         h.post(UiCommand.Touch(0.1f, 0.6f))
         assertEquals(1, h.state.lane, "never changes lanes on touch-down")
+        assertEquals(flapsBefore, h.flaps(), "no premature flap sound on touch-down")
         h.post(UiCommand.TouchMove(0.12f, 0.6f))
         assertEquals(1, h.state.lane, "below the threshold")
         h.post(UiCommand.TouchMove(0.18f, 0.6f))
         assertEquals(2, h.state.lane)
-        assertTrue(h.state.vy <= Tuning.SWITCH_HOP, "flap taken back: vy=${h.state.vy}")
+        assertTrue(h.state.vy <= Tuning.SWITCH_HOP, "hop without flap jump: vy=${h.state.vy}")
+        assertEquals(flapsBefore, h.flaps(), "sideways swipe emits zero Flap SFX")
         assertEquals(1, h.swooshes())
         assertEquals(1, h.ui.tapFx.last().dir, "▶ ripple")
         // One action per gesture.
         h.post(UiCommand.TouchMove(0.6f, 0.6f))
         assertEquals(2, h.state.lane)
         h.post(UiCommand.TouchUp)
+        assertEquals(flapsBefore, h.flaps())
 
         // Later taps and swipes up anywhere (even on the left or in the middle) stay in lane 2.
         for (x in listOf(0.1f, 0.5f, 0.3f)) {
@@ -108,29 +113,46 @@ class InputTest {
             assertEquals(flaps + 1, h.flaps())
         }
 
-        // Swipe right into the edge: no lane change, the flap stays.
+        // Swipe right into the edge: no lane change, keeps the flap.
         h.frames(0.4)
+        val flapsBeforeEdge = h.flaps()
         h.state.vy = -3.0
         h.post(UiCommand.Touch(0.5f, 0.6f))
         h.post(UiCommand.TouchMove(0.7f, 0.6f))
         assertEquals(2, h.state.lane)
         assertTrue(h.state.vy > Tuning.SWITCH_HOP, "edge swipe keeps the flap")
+        assertEquals(flapsBeforeEdge + 1, h.flaps())
         assertEquals(1, h.swooshes())
         h.post(UiCommand.TouchUp)
 
-        // Swipe left: back to the middle, then once more to lane 0 (one lane per swipe).
+        // Rapid left swipes: back to middle, then lane 0 with zero stray flap sounds!
+        val flapsBeforeRapid = h.flaps()
         h.frames(0.4)
         h.gesture(0.9f, 0.6f, 0.6f to 0.62f)
         assertEquals(1, h.state.lane)
         assertEquals(-1, h.ui.tapFx.last().dir, "◀ ripple")
-        h.frames(0.4)
+        h.frames(0.05)
         h.gesture(0.9f, 0.6f, 0.2f to 0.6f)
         assertEquals(0, h.state.lane)
+        assertEquals(flapsBeforeRapid, h.flaps(), "rapid multi-lane swipes emit no stray flaps")
         h.frames(0.4)
         h.gesture(0.5f, 0.6f, 0.2f to 0.6f)
         assertEquals(0, h.state.lane, "left edge")
         assertEquals(3, h.swooshes())
         assertEquals(GameMode.Playing, h.state.mode)
+    }
+
+    @Test
+    fun touchHoldCommitsFlapAfterDeferWindow() {
+        val h = running()
+        val flaps = h.flaps()
+        h.state.vy = -4.0
+        h.post(UiCommand.Touch(0.5f, 0.7f))
+        assertEquals(flaps, h.flaps(), "deferred during initial 55ms window")
+        h.frames(Tuning.FLAP_DEFER_TIME + 0.02)
+        assertEquals(flaps + 1, h.flaps(), "commits flap once defer window expires")
+        assertTrue(h.state.vy > Tuning.SWITCH_HOP)
+        h.post(UiCommand.TouchUp)
     }
 
     @Test
