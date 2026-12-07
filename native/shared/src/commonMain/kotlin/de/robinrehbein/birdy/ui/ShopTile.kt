@@ -145,16 +145,16 @@ fun ShopTile(
     }
 }
 
-/** `.skin.upgrade .pips`: 8px dots 3px apart; bought levels green with a 1px ink ring. */
+/** `.skin.upgrade .pips`: 6dp dots 2.5px apart so 5 levels fit cleanly in a 5-column tile. */
 @Composable
 private fun UpgradePips(level: Int, max: Int) {
-    Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(2.5.dp)) {
         repeat(max) { i ->
-            val pip = Modifier.size(8.dp)
+            val pip = Modifier.size(6.dp)
             if (i < level) {
                 Box(pip.background(BirdyColors.Ink, CircleShape).padding(1.dp).background(PipOn, CircleShape))
             } else {
-                Box(pip.background(BirdyColors.Ink.copy(alpha = 0.3f), CircleShape))
+                Box(pip.background(BirdyColors.Ink.copy(alpha = 0.25f), CircleShape))
             }
         }
     }

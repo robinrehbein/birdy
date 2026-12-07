@@ -80,7 +80,7 @@ fun PopupOverlay(popup: PopupUi?, sizeOf: androidx.compose.ui.unit.DpSize, modif
     }
 }
 
-/** Zone-change banner (`#zone-banner`, 2.4s in/hold/out, main-b.md §12). */
+/** Zone-change banner (`#zone-banner`, 2.4s in/hold/out), anchored in the upper third clear of pipes. */
 @Composable
 fun ZoneBannerOverlay(banner: ZoneBannerUi?, modifier: Modifier = Modifier) {
     if (banner == null) return
@@ -89,12 +89,21 @@ fun ZoneBannerOverlay(banner: ZoneBannerUi?, modifier: Modifier = Modifier) {
         banner.age > 2.1f -> ((2.4f - banner.age) / 0.3f).coerceIn(0f, 1f)
         else -> 1f
     }
-    Box(modifier.fillMaxSize().alpha(fadeAlpha), contentAlignment = Alignment.Center) {
-        Box(Modifier.padding(top = 60.dp), contentAlignment = Alignment.Center) {
-            androidx.compose.foundation.layout.Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                OutlinedText(banner.zoneLabel, size = 20.sp, color = BirdyColors.Gold, thickness = 2.dp)
-                OutlinedText(banner.name, size = 40.sp, thickness = 3.dp)
-            }
+    Box(
+        modifier
+            .fillMaxSize()
+            .alpha(fadeAlpha)
+            .padding(top = 128.dp),
+        contentAlignment = Alignment.TopCenter,
+    ) {
+        androidx.compose.foundation.layout.Column(
+            Modifier
+                .background(BirdyColors.Ink.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+                .padding(horizontal = 22.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            OutlinedText(banner.zoneLabel, size = 16.sp, color = BirdyColors.Gold, thickness = 1.5.dp, down = 1.5.dp)
+            OutlinedText(banner.name, size = 30.sp, thickness = 2.5.dp, down = 2.5.dp)
         }
     }
 }

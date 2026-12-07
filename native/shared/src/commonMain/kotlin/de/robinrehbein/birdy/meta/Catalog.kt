@@ -10,9 +10,9 @@ enum class Kind(val id: String) {
     }
 }
 
-/** `{ de, en }` text pair (i18n.js `L()` picks one). */
+/** `{ de, en }` text pair (`DE -> de`, all other languages fall back to `en`). */
 data class LocalizedText(val de: String, val en: String) {
-    fun get(lang: Lang): String = if (lang == Lang.EN) en else de
+    fun get(lang: Lang): String = if (lang == Lang.DE) de else en
 }
 
 /** One shop entry; colours are exact JS `0xRRGGBB` ints. See docs/native/golden/meta-catalog.json. */

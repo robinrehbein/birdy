@@ -49,7 +49,11 @@ class ReadyAds : Ads {
 /** A store that knows prices for the paid skins and worlds. */
 class PricedBilling : Billing {
     private val ids = listOf("sky", "cardinal", "robin", "mint", "coral", "flamingo", "parrot", "penguin", "night", "snowy", "peacock", "gold").map { "birdy_skin_$it" to "1,99 €" } +
-        listOf("winter", "beach", "candy", "mushroom").map { "birdy_world_$it" to "1,99 €" }
+        listOf("winter", "beach", "candy", "mushroom").map { "birdy_world_$it" to "1,99 €" } +
+        listOf(
+            de.robinrehbein.birdy.platform.purchase.ProductIds.REMOVE_ADS to "3,59 €",
+            de.robinrehbein.birdy.platform.purchase.ProductIds.STARTER_PACK to "3,99 €",
+        )
     override val status: StateFlow<BillingStatus> =
         MutableStateFlow(BillingStatus(true, true, ids.associate { (id, p) -> id to StoreProduct(id, p) }))
     override fun init(productIds: List<String>, onPurchase: (StorePurchase) -> Unit) = Unit

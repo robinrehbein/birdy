@@ -35,7 +35,12 @@ class MenuTexts(private val progress: ProgressRepository, private val strings: S
         MissionUi(m.id, missionText(m), m.reward, m.progress, m.goal, m.done, isNew)
 
     /** `renderStart()`. */
-    fun start(adPrivacy: Boolean): StartMenuUi {
+    fun start(
+        adPrivacy: Boolean,
+        startBoostAd: ButtonUi? = null,
+        startBoostArmed: Boolean = false,
+        dailyBoxAd: ButtonUi? = null,
+    ): StartMenuUi {
         val d = progress.data.value
         // First runs explain the controls; afterwards the daily missions.
         val firstRuns = d.runs < 2
@@ -50,6 +55,9 @@ class MenuTexts(private val progress: ProgressRepository, private val strings: S
             giftLabel = if (gift) t("gift", "n" to next) else null,
             streakLabel = if (gift || streak == 0) null else t("streak", "d" to streak, "n" to next),
             adPrivacy = adPrivacy,
+            startBoostAd = startBoostAd,
+            startBoostArmed = startBoostArmed,
+            dailyBoxAd = dailyBoxAd,
         )
     }
 

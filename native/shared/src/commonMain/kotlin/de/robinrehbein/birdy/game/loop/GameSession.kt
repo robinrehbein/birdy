@@ -31,6 +31,7 @@ import de.robinrehbein.birdy.game.jsName
 import de.robinrehbein.birdy.game.jsRound
 import de.robinrehbein.birdy.meta.Kind
 import de.robinrehbein.birdy.meta.LeagueStanding
+import de.robinrehbein.birdy.meta.LocalProgressRepository
 import de.robinrehbein.birdy.meta.LocalizedText
 import de.robinrehbein.birdy.meta.Missions
 import de.robinrehbein.birdy.meta.PipeItem
@@ -144,6 +145,8 @@ class GameSession(
     private var doubleCoinsUsed = false
     private var doubleCoinsPending = 0
     private var startBoostArmed = false
+    private var settingsOpen = false
+    private var leagueOpen = false
     private var tutorialStartedLogged = false
     private var lastReviveOffer: ReviveOffer? = null
     private var leagueStanding: LeagueStanding = league.standing()
@@ -314,11 +317,15 @@ class GameSession(
             is UiCommand.SetPaused -> if (!cmd.paused || s.mode == GameMode.Playing) sim.setPaused(cmd.paused)
             is UiCommand.Resume -> if (s.paused) sim.setPaused(false)
             is UiCommand.Restart, is UiCommand.GameOverTap -> {
+                settingsOpen = false
+                leagueOpen = false
                 startAudio()
                 sim.tryRestart()
             }
             is UiCommand.GoToMenu -> goToMenu()
             is UiCommand.NextUnlock -> {
+                settingsOpen = false
+                leagueOpen = false
                 startAudio()
                 val next = texts.nextUnlock()
                 goToMenu()
@@ -326,22 +333,40 @@ class GameSession(
                 if (next != null) shop.show(ShopTab.of(next.kind), next.id)
             }
             is UiCommand.Play -> {
+                settingsOpen = false
+                leagueOpen = false
                 startAudio()
                 sim.flap()
             }
             is UiCommand.OpenShop -> {
+                settingsOpen = false
+                leagueOpen = false
                 if (cmd.open) startAudio()
                 openShop(cmd.open)
             }
             is UiCommand.OpenAchievements -> {
+                settingsOpen = false
+                leagueOpen = false
                 if (cmd.open) {
                     startAudio()
                     audio.sfx(Sfx.Swoosh)
                 }
                 openAchievements(cmd.open)
             }
+            is UiCommand.OpenSettings -> {
+                settingsOpen = cmd.open
+                if (cmd.open) leagueOpen = false
+            }
+            is UiCommand.OpenLeague -> {
+                leagueOpen = cmd.open
+                if (cmd.open) {
+                    settingsOpen = false
+                    leagueStanding = league.standing()
+                }
+            }
             is UiCommand.ShopTab -> shop.selectTab(ShopTab.of(cmd.kind))
             is UiCommand.SelectShopTab -> shop.selectTab(cmd.tab)
+            is UiCommand.SelectShopCategory -> shop.selectCategory(cmd.category)
             is UiCommand.ShopItem -> shop.selectItem(cmd.id)
             is UiCommand.ShopAction -> shop.action()
             is UiCommand.BuyUpgrade -> shop.buyUpgrade(cmd.id)
@@ -448,6 +473,14 @@ class GameSession(
     }
 
     private fun back() {
+        if (settingsOpen) {
+            settingsOpen = false
+            return
+        }
+        if (leagueOpen) {
+            leagueOpen = false
+            return
+        }
         val s = sim.state
         if (s.revive != null) {
             // Back on the revive offer declines it immediately (the run is still saved via game over).
@@ -520,6 +553,7 @@ class GameSession(
                 services.analytics.logReviveAccepted("free_daily")
                 services.storage.putString(freeDailyReviveKey(), services.clock.today().key())
                 sim.reviveResult(true)
+                lastReviveOffer = sim.state.revive
             }
             null -> Unit
         }
@@ -536,13 +570,19 @@ class GameSession(
             RewardKind.StartBoost -> {
                 if (earned) {
                     startBoostArmed = true
+                    audio.sfx(Sfx.PowerUp(PowerType.Magnet))
+                    menuDirty = true
                 } else {
                     toasts.push(t("rewardUnavailable"))
                 }
                 return
             }
             RewardKind.DailyBox -> {
-                if (earned && progress.grantDailyBox() > 0) {
+                val granted = if (earned) progress.grantDailyBox() else 0
+                if (granted > 0) {
+                    audio.sfx(Sfx.Coin)
+                    burst(MenuBurst.Gift)
+                    toasts.push("[gift] +$granted [coin]")
                     walletBump++
                     menuDirty = true
                 } else if (!earned) {
@@ -560,6 +600,7 @@ class GameSession(
     private fun reviveUi(): ReviveUi? {
         val offer = sim.state.revive ?: return null
         val coins = offer.pay == RevivePay.Coins
+        val freeDaily = offer.pay == RevivePay.FreeDaily
         val percent = jsRound(offer.timeLeft / Tuning.REVIVE_OFFER_TIME * 100).coerceIn(0, 100)
         val accept = when (offer.pay) {
             RevivePay.Coins -> ButtonUi(
@@ -569,10 +610,12 @@ class GameSession(
             RevivePay.FreeDaily -> ButtonUi(t("reviveFreeDaily"), !offer.pending)
             RevivePay.Ad -> ButtonUi(t("reviveAd"), !offer.pending)
         }
-        return ReviveUi(t("reviveTitle"), percent, accept, coins, t("reviveNo"))
+        return ReviveUi(t("reviveTitle"), percent, accept, coins, t("reviveNo"), offer.isDeclineLocked, freeDaily)
     }
 
     fun goToMenu() {
+        settingsOpen = false
+        leagueOpen = false
         sim.goToMenu()
         routeEvents()
     }
@@ -611,6 +654,18 @@ class GameSession(
         walletBump++
         menuDirty = true
     }
+
+    private fun startBoostUi(ads: AdsStatus, firstRuns: Boolean): ButtonUi? = when {
+        firstRuns -> null
+        startBoostArmed -> ButtonUi(t("startBoostAd"), enabled = false)
+        RewardKind.StartBoost in ads.ready -> ButtonUi(t("startBoostAd"), enabled = true)
+        else -> null
+    }
+
+    private fun dailyBoxUi(ads: AdsStatus, firstRuns: Boolean): ButtonUi? =
+        if (!firstRuns && progress.dailyBoxAvailable() && RewardKind.DailyBox in ads.ready) {
+            ButtonUi(t("dailyBoxAd"), enabled = true)
+        } else null
 
     private fun doubleCoinsUi(ads: AdsStatus): ButtonUi? {
         val sum = summary ?: return null
@@ -744,7 +799,7 @@ class GameSession(
                 audio.sfx(Sfx.Near(e.chain - 1))
                 val p = rig.project(s.x, s.y + 1.2, 0.0)
                 val label = when {
-                    e.fever -> "${t("near")} ×${e.multiplier} FEVER!"
+                    e.fever -> "${t("near")} ×${e.multiplier} ${t("fever")}"
                     e.multiplier > 1 -> "${t("near")} ×${e.multiplier}"
                     else -> t("near")
                 }
@@ -897,7 +952,13 @@ class GameSession(
         if (menuDirty && ready) {
             menuDirty = false
             leagueStanding = league.standing()
-            startUi = texts.start(ads.privacyOptionsRequired)
+            val firstRuns = data.runs < 2
+            startUi = texts.start(
+                adPrivacy = ads.privacyOptionsRequired,
+                startBoostAd = startBoostUi(ads, firstRuns),
+                startBoostArmed = startBoostArmed,
+                dailyBoxAd = dailyBoxUi(ads, firstRuns),
+            )
             if (ready && s.menu == Menu.Achievements) achUi = texts.achievements()
             shopUi = if (ready && s.menu == Menu.Shop) shop.ui(ads.privacyOptionsRequired) else null
             shopUi?.let { renderThumbnails(it) }
@@ -933,7 +994,11 @@ class GameSession(
             tutorialHand = hand,
             zonesHint = zonesUi,
             gameOver = if (s.mode == GameMode.Over) summary else null,
-            gameOverUi = if (s.mode == GameMode.Over) gameOverUi?.copy(doubleCoins = doubleCoinsUi(ads)) else null,
+            gameOverUi = if (s.mode == GameMode.Over) gameOverUi?.copy(
+                doubleCoins = doubleCoinsUi(ads),
+                startBoostAd = startBoostUi(ads, firstRuns = false),
+                startBoostArmed = startBoostArmed,
+            ) else null,
             revive = if (s.mode == GameMode.Dead) reviveUi() else null,
             shopKind = shop.tab.kind ?: base.shopKind,
             progress = data,
@@ -959,6 +1024,11 @@ class GameSession(
             quality = quality.quality,
             drawCalls = if (showFps) renderer?.stats?.drawCalls ?: 0 else 0,
             league = leagueStanding,
+            comboMultiplier = s.comboMultiplier,
+            feverActive = s.feverActive,
+            zoneProgress = (((s.score + s.unscoredRows) - s.zone * Tuning.ZONE_ROWS).toFloat() / Tuning.ZONE_ROWS).coerceIn(0f, 1f),
+            settingsOpen = settingsOpen,
+            leagueOpen = leagueOpen,
         )
     }
 

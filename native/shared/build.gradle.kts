@@ -63,11 +63,23 @@ kotlin {
         }
         // Desktop tests may render headless through HeadlessEglContext (GL renderer tests).
         val desktopTest by getting {
+            val hostOs = System.getProperty("os.name").lowercase()
+            val hostArch = System.getProperty("os.arch").lowercase()
+            val lwjglNatives = when {
+                hostOs.contains("mac") && (hostArch.contains("aarch64") || hostArch.contains("arm64")) -> "natives-macos-arm64"
+                hostOs.contains("mac") -> "natives-macos"
+                hostOs.contains("win") -> "natives-windows"
+                else -> "natives-linux"
+            }
             dependencies {
-                runtimeOnly("org.lwjgl:lwjgl:${libs.versions.lwjgl.get()}:natives-linux")
-                runtimeOnly("org.lwjgl:lwjgl-opengles:${libs.versions.lwjgl.get()}:natives-linux")
+                runtimeOnly("org.lwjgl:lwjgl:${libs.versions.lwjgl.get()}:$lwjglNatives")
+                runtimeOnly("org.lwjgl:lwjgl-opengles:${libs.versions.lwjgl.get()}:$lwjglNatives")
                 // Skia/skiko runtime so UI tests can render Compose headless (ImageComposeScene).
-                implementation(libs.compose.desktop.linux.x64)
+                if (lwjglNatives == "natives-linux") {
+                    implementation(libs.compose.desktop.linux.x64)
+                } else {
+                    implementation(compose.desktop.currentOs)
+                }
             }
         }
     }

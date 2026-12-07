@@ -9,20 +9,26 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.use
 import de.robinrehbein.birdy.game.AchievementUi
 import de.robinrehbein.birdy.game.AchievementsUi
+import de.robinrehbein.birdy.game.ButtonUi
 import de.robinrehbein.birdy.game.GameMode
 import de.robinrehbein.birdy.game.GameOverUi
 import de.robinrehbein.birdy.game.Menu
 import de.robinrehbein.birdy.game.MissionUi
 import de.robinrehbein.birdy.game.NextUnlockUi
 import de.robinrehbein.birdy.game.PowerType
+import de.robinrehbein.birdy.game.ReviveUi
+import de.robinrehbein.birdy.game.ShopCategory
 import de.robinrehbein.birdy.game.ShopTab
 import de.robinrehbein.birdy.game.ShopTileUi
 import de.robinrehbein.birdy.game.ShopUi
 import de.robinrehbein.birdy.game.StartMenuUi
 import de.robinrehbein.birdy.game.UiState
-import de.robinrehbein.birdy.game.ButtonUi
 import de.robinrehbein.birdy.meta.Kind
 import de.robinrehbein.birdy.meta.Lang
+import de.robinrehbein.birdy.meta.LeagueEntry
+import de.robinrehbein.birdy.meta.LeagueStanding
+import de.robinrehbein.birdy.meta.LeagueTier
+import de.robinrehbein.birdy.meta.PendingLeagueReward
 import de.robinrehbein.birdy.meta.ProgressData
 import de.robinrehbein.birdy.meta.TableStrings
 import de.robinrehbein.birdy.platform.MemoryKeyValueStore
@@ -78,6 +84,15 @@ class ScreenshotsTest {
             mode = GameMode.Ready,
             menu = Menu.Start,
             progress = ProgressData(coins = 420),
+            league = LeagueStanding(
+                weekKey = "2026-W40",
+                tier = LeagueTier.Gold,
+                entries = listOf(LeagueEntry("p", "Du", 87, true)),
+                playerRank = 2,
+                playerScore = 87,
+                daysLeft = 3,
+                pendingReward = PendingLeagueReward("2026-W39", 1, LeagueTier.Silver, LeagueTier.Gold, 200),
+            ),
             start = StartMenuUi(
                 best = 87,
                 firstRuns = false,
@@ -86,6 +101,8 @@ class ScreenshotsTest {
                     MissionUi("m2", "Erreiche Zone 3", 15, progress = 3, goal = 3, done = true),
                 ),
                 giftLabel = "[gift] Tagesgeschenk · +40",
+                dailyBoxAd = ButtonUi("[gift] Bonus-Kiste · Werbung"),
+                startBoostAd = ButtonUi("[bolt] Start-Boost · Werbung"),
             ),
         ),
     )
@@ -95,12 +112,34 @@ class ScreenshotsTest {
         "hud-playing",
         UiState(
             mode = GameMode.Playing,
-            score = 42,
-            runCoins = 7,
+            score = 46,
+            runCoins = 12,
             lane = 2,
+            zone = 1,
+            zoneProgress = 0.6f,
+            comboMultiplier = 3,
+            feverActive = true,
             powerActive = listOf(true, false, false),
             power = listOf(0.6f, 0f, 0f),
             progress = ProgressData(coins = 420),
+        ),
+    )
+
+    @Test
+    fun reviveOffer() = shoot(
+        "revive",
+        UiState(
+            mode = GameMode.Dead,
+            score = 31,
+            runCoins = 8,
+            revive = ReviveUi(
+                title = "Weiterfliegen?",
+                percent = 72,
+                accept = ButtonUi("Werbung ansehen"),
+                coins = false,
+                decline = "Nein danke",
+                declineLocked = false,
+            ),
         ),
     )
 
@@ -126,6 +165,8 @@ class ScreenshotsTest {
                 missions = listOf(MissionUi("m1", "Sammle 20 Muenzen", 10, progress = 20, goal = 20, done = true)),
                 zoneReached = "Zone 2 erreicht: Wiese",
                 nextUnlock = NextUnlockUi(Kind.Skin, "sky", "Noch 50 [coin] bis Farbe „Himmel“", percent = 60, ready = false),
+                doubleCoins = ButtonUi("+15 Münzen (Werbung)"),
+                startBoostAd = ButtonUi("[bolt] Start-Boost · Werbung"),
             ),
         ),
     )
@@ -159,6 +200,76 @@ class ScreenshotsTest {
                 realBuyProductId = null,
                 billingBusy = false,
             ),
+        ),
+    )
+
+    @Test
+    fun shopDealsTab() = shoot(
+        "shop-deals",
+        UiState(
+            mode = GameMode.Ready,
+            menu = Menu.Shop,
+            progress = ProgressData(coins = 250),
+            shop = ShopUi(
+                category = ShopCategory.Deals,
+                tab = ShopTab.Skin,
+                selectedId = "sunny",
+                tiles = emptyList(),
+                name = "Angebote",
+                desc = "",
+                action = ButtonUi("Ausgewählt", enabled = false),
+                actionIsBuy = false,
+                diceEnabled = true,
+                surprise = null,
+                rewardAd = ButtonUi("▶ Anzeige ansehen · +30 Münzen (2/3 heute)"),
+                stylePass = ButtonUi("[play] 1 Stunde alle Vögel & Welten testen · Anzeige (2/3 heute)"),
+                adPrivacy = true,
+                realBuy = null,
+                realBuyProductId = null,
+                removeAdsBuy = ButtonUi("Automatische Werbung dauerhaft entfernen · 3,59 €"),
+                starterPackBuy = ButtonUi("Dauerhaft kaufen · 3,99 € Echtgeld"),
+                starterPackOwned = false,
+                dailyBoxAd = ButtonUi("[gift] Bonus-Kiste · Werbung"),
+                billingBusy = false,
+            ),
+        ),
+    )
+
+    @Test
+    fun leagueScreen() = shoot(
+        "league",
+        UiState(
+            mode = GameMode.Ready,
+            menu = Menu.Start,
+            leagueOpen = true,
+            progress = ProgressData(coins = 620),
+            league = LeagueStanding(
+                weekKey = "2026-W40",
+                tier = LeagueTier.Gold,
+                entries = listOf(
+                    LeagueEntry("r1", "SkyHopper", 94, false),
+                    LeagueEntry("player", "Du", 87, true),
+                    LeagueEntry("r2", "FlapKing", 75, false),
+                    LeagueEntry("r3", "PixelWing", 62, false),
+                    LeagueEntry("r4", "CanyonAce", 48, false),
+                    LeagueEntry("r5", "WindRunner", 31, false),
+                ),
+                playerRank = 2,
+                playerScore = 87,
+                daysLeft = 3,
+                pendingReward = PendingLeagueReward("2026-W39", 1, LeagueTier.Silver, LeagueTier.Gold, 200),
+            ),
+        ),
+    )
+
+    @Test
+    fun settingsModal() = shoot(
+        "settings",
+        UiState(
+            mode = GameMode.Ready,
+            menu = Menu.Start,
+            settingsOpen = true,
+            start = StartMenuUi(best = 87, firstRuns = false, adPrivacy = true),
         ),
     )
 

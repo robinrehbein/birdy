@@ -99,9 +99,26 @@ fun RichText(
                 for (run in line) when (run) {
                     is RichRun.Icon -> GameIcon(run.name, size = iconDp(size), style = iconStyle)
                     is RichRun.Text -> if (outline != null) {
-                        OutlinedText(run.s, size = size, color = color, outline = outline, thickness = outlineWidth, font = font, down = shadowDown)
+                        OutlinedText(
+                            run.s,
+                            size = size,
+                            color = color,
+                            outline = outline,
+                            thickness = outlineWidth,
+                            font = font,
+                            down = shadowDown,
+                            align = if (center) androidx.compose.ui.text.style.TextAlign.Center else null,
+                        )
                     } else {
-                        BasicText(run.s, style = TextStyle(fontFamily = font, fontSize = size, color = color))
+                        BasicText(
+                            run.s,
+                            style = TextStyle(
+                                fontFamily = font,
+                                fontSize = size,
+                                color = color,
+                                textAlign = if (center) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Unspecified,
+                            ),
+                        )
                     }
                     RichRun.Break -> Unit
                 }
