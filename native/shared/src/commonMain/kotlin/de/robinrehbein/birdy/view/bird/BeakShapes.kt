@@ -1,5 +1,6 @@
 package de.robinrehbein.birdy.view.bird
 
+import de.robinrehbein.birdy.engine.mesh.Primitives
 import de.robinrehbein.birdy.engine.mesh.computeVertexNormals
 import de.robinrehbein.birdy.engine.scene.Geometry
 import de.robinrehbein.birdy.engine.scene.Material
@@ -16,6 +17,26 @@ private data class BeakSection(
 
 /** Continuous, tapered low-poly volumes, including the hooked tip (rather than attached cones). */
 internal object BeakShapes {
+    fun duck(upper: Material, lower: Material): Node {
+        val nostrilMat = flatMat(0x2e2530)
+        return halves(listOf(
+            BeakSection(-0.46, -0.09, 0.24, 0.14, 0.08),
+            BeakSection(-0.66, -0.095, 0.31, 0.14, 0.08),
+            BeakSection(-0.86, -0.095, 0.37, 0.10, 0.06),
+            BeakSection(-0.99, -0.08, 0.33, 0.075, 0.045),
+            BeakSection(-1.05, -0.065, 0.20, 0.045, 0.025),
+            BeakSection(-1.07, -0.055, 0.0, 0.0, 0.0),
+        ), upper, lower).apply {
+            for (side in listOf(-1.0, 1.0)) {
+                add(
+                    Mesh(Primitives.sphere(0.024, 6, 4), nostrilMat)
+                        .scaled(0.8, 0.5, 1.4)
+                        .at(side * 0.085, 0.036, -0.70),
+                )
+            }
+        }
+    }
+
     fun eagle(upper: Material, lower: Material): Node = halves(listOf(
         BeakSection(-0.48, -0.09, 0.20, 0.23, 0.09),
         BeakSection(-0.65, -0.09, 0.23, 0.27, 0.10),
@@ -37,9 +58,10 @@ internal object BeakShapes {
         )
         val tip = flatMat(0x252329)
         return Node().apply {
-            add(halves(sections.take(5), flatMat(0xffa323), flatMat(0xffd23d)))
-            // Reuse the last coloured section so the black tip joins without a gap or bulge.
-            add(halves(sections.drop(4), tip, tip))
+            add(halves(sections.subList(0, 2), flatMat(0xb8e62e), flatMat(0xd9f54e)))
+            // Reuse shared seam sections so collar, body, and black tip join without gaps or bulges.
+            add(halves(sections.subList(1, 5), flatMat(0xff921c), flatMat(0xffd23d)))
+            add(halves(sections.subList(4, 7), tip, tip))
         }
     }
 

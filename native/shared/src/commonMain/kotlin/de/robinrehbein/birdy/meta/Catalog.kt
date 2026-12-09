@@ -251,7 +251,7 @@ object Catalog {
         PipeItem("candy", LocalizedText("Bonbon", "Candy"), 1100, PipeColors(0xff6fa8, 0xffffff, 0xd9407c)),
         PipeItem("ice", LocalizedText("Eis", "Ice"), 1300, PipeColors(0x5fc6e6, 0xe6fbff, 0x3a93b8)),
         PipeItem("lava", LocalizedText("Lava", "Lava"), 1600, PipeColors(0xe0452e, 0xffc93c, 0x8f2418)),
-        PipeItem("gold", LocalizedText("Gold", "Gold"), 2200, PipeColors(0xffc629, 0xfff1b0, 0xd99a00)),
+        PipeItem("gold", LocalizedText("Gold", "Gold"), 2200, PipeColors(0xffc629, 0xfff1b0, 0xd99a00, metal = true)),
     )
 
     val upgrades: List<Upgrade> = listOf(

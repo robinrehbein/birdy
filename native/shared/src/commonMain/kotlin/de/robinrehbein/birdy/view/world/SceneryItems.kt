@@ -23,6 +23,8 @@ internal object SceneryGeo {
     val pine: Geometry by lazy { Primitives.cone(1.5, 3.2, 7) }
     val hill: Geometry by lazy { Primitives.icosahedron(1.0, 1) }
     val flower: Geometry by lazy { Primitives.icosahedron(0.22, 0) }
+    val lollipopDisc: Geometry by lazy { Primitives.cylinder(1.0, 1.0, 1.0, 12) }
+    val gumdrop: Geometry by lazy { Primitives.sphere(0.72, 8, 5, 0.0, PI * 2, 0.0, PI * 0.58) }
 }
 
 /**
@@ -134,16 +136,23 @@ internal class SceneryItems(private val rng: Random) {
         )
         g.add(mesh(SceneryGeo.cone, 0xff8a1f, 0.0, 2.5, 0.45, 0.1, 0.4, 0.1).rotateX((PI / 2).toFloat()))
         for (x in doubleArrayOf(-0.13, 0.13)) g.add(mesh(SceneryGeo.flower, 0x2e2530, x, 2.62, 0.33, 0.25))
+        g.add(mesh(SceneryGeo.flower, 0x2e2530, 0.0, 1.85, 0.52, 0.24))
+        g.add(mesh(SceneryGeo.flower, 0x2e2530, 0.0, 1.55, 0.56, 0.24))
         g.add(mesh(SceneryGeo.cactus, 0xe8453c, 0.0, 2.08, 0.0, 1.25, 0.22, 1.25))
+        g.add(mesh(SceneryGeo.box, 0xe8453c, 0.25, 1.82, 0.36, 0.18, 0.48, 0.10).apply { rotation.z = -0.35f })
+        g.add(mesh(SceneryGeo.cactus, 0x2e2530, 0.0, 2.86, 0.0, 1.35, 0.10, 1.35))
+        g.add(mesh(SceneryGeo.cactus, 0x2e2530, 0.0, 3.12, 0.0, 0.85, 0.45, 0.85))
         return g
     }
 
     fun snowyPine(): Node {
         val g = Node()
         val s = rand(0.9, 1.4)
+        val green = pick(intArrayOf(0x2f6b4a, 0x3a7a55))
         g.add(mesh(SceneryGeo.trunk, 0x7a4a24, 0.0, 0.5, 0.0, 0.7, 0.5, 0.7))
-        g.add(mesh(SceneryGeo.pine, pick(intArrayOf(0x2f6b4a, 0x3a7a55)), 0.0, 2.4 * s, 0.0, s))
-        g.add(mesh(SceneryGeo.pine, 0xffffff, 0.0, 3.4 * s, 0.0, s * 0.62, s * 0.5, s * 0.62))
+        g.add(mesh(SceneryGeo.pine, green, 0.0, 1.9 * s, 0.0, s * 1.08, s * 0.85, s * 1.08))
+        g.add(mesh(SceneryGeo.pine, green, 0.0, 2.8 * s, 0.0, s * 0.85, s * 0.85, s * 0.85))
+        g.add(mesh(SceneryGeo.pine, 0xffffff, 0.0, 3.5 * s, 0.0, s * 0.56, s * 0.46, s * 0.56))
         return g
     }
 
@@ -190,19 +199,32 @@ internal class SceneryItems(private val rng: Random) {
     fun lollipop(): Node {
         val g = Node()
         val h = rand(2.4, 3.6)
+        val flavor = pick(intArrayOf(0xff6fa8, 0x7ee0ff, 0xb07eff, 0xffd84a))
         g.add(mesh(SceneryGeo.cactus, 0xffffff, 0.0, h / 2, 0.0, 0.3, h, 0.3))
-        val disc = mesh(SceneryGeo.cactus, pick(intArrayOf(0xff6fa8, 0x7ee0ff, 0xb07eff, 0xffd84a)), 0.0, h + 1, 0.0, 3.4, 0.35, 3.4)
+        val disc = mesh(SceneryGeo.lollipopDisc, flavor, 0.0, h + 1, 0.0, 1.35, 0.35, 1.35)
         disc.rotation.x = (PI / 2).toFloat()
-        val inner = mesh(SceneryGeo.cactus, 0xffffff, 0.0, h + 1, 0.05, 1.8, 0.4, 1.8)
+        val inner = mesh(SceneryGeo.lollipopDisc, 0xffffff, 0.0, h + 1, 0.0, 0.82, 0.41, 0.82)
         inner.rotation.x = (PI / 2).toFloat()
-        g.add(disc, inner)
+        val center = mesh(SceneryGeo.lollipopDisc, flavor, 0.0, h + 1, 0.0, 0.38, 0.46, 0.38)
+        center.rotation.x = (PI / 2).toFloat()
+        g.add(disc, inner, center)
         return g
     }
 
     fun candyCane(): Node {
         val g = Node()
         for (i in 0 until 6) g.add(mesh(SceneryGeo.cactus, if (i % 2 != 0) 0xffffff else 0xe8453c, 0.0, 0.25 + i * 0.5, 0.0, 0.45, 0.5, 0.45))
-        g.add(mesh(SceneryGeo.hill, 0xe8453c, 0.3, 3.1, 0.0, 0.35))
+        val hookPts = listOf(
+            Triple(0.08, 3.22, -0.35),
+            Triple(0.28, 3.42, -1.05),
+            Triple(0.56, 3.40, -1.85),
+            Triple(0.74, 3.16, -2.65),
+        )
+        hookPts.forEachIndexed { idx, (hx, hy, rz) ->
+            val seg = mesh(SceneryGeo.cactus, if (idx % 2 == 0) 0xffffff else 0xe8453c, hx, hy, 0.0, 0.42, 0.42, 0.42)
+            seg.rotation.z = rz.toFloat()
+            g.add(seg)
+        }
         return g
     }
 
@@ -212,8 +234,8 @@ internal class SceneryItems(private val rng: Random) {
         for (i in 0 until n) {
             g.add(
                 mesh(
-                    SceneryGeo.cone, pick(intArrayOf(0xff7eb6, 0x7ee0ff, 0xfff07e, 0xb07eff, 0x8ff0a0)),
-                    (i - n / 2.0) * 0.9, 0.4, rand(0.0, 0.6), rand(0.6, 0.9), 0.8, rand(0.6, 0.9),
+                    SceneryGeo.gumdrop, pick(intArrayOf(0xff7eb6, 0x7ee0ff, 0xfff07e, 0xb07eff, 0x8ff0a0)),
+                    (i - n / 2.0) * 0.9, 0.16, rand(0.0, 0.6), rand(0.6, 0.9), 0.95, rand(0.6, 0.9),
                 ),
             )
         }
@@ -234,9 +256,12 @@ internal class SceneryItems(private val rng: Random) {
         val cap = pick(intArrayOf(0x7b6cff, 0x3fb7ff, 0xff9f43, 0x2fc6a8))
         g.add(mesh(SceneryGeo.cactus, 0xfff3de, 0.0, 1.2 * s, 0.0, 0.9 * s, 2.4 * s, 0.9 * s))
         g.add(mesh(SceneryGeo.hill, cap, 0.0, 2.5 * s, 0.0, 1.5 * s, 0.75 * s, 1.5 * s))
-        if (big) for (i in 0 until 4) {
-            val a = (i / 4.0) * PI * 2 + 0.4
-            g.add(mesh(SceneryGeo.flower, 0xfff6e8, cos(a) * 1.05 * s, 2.95 * s, sin(a) * 1.05 * s, 1.4 * s))
+        if (big) {
+            for (i in 0 until 5) {
+                val a = (i / 5.0) * PI * 2 + 0.4
+                g.add(mesh(SceneryGeo.flower, 0xfff6e8, cos(a) * 1.08 * s, 2.92 * s, sin(a) * 1.08 * s, 1.35 * s))
+            }
+            g.add(mesh(SceneryGeo.flower, 0xfff6e8, 0.0, 3.22 * s, 0.0, 1.35 * s))
         }
         return g
     }

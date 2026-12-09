@@ -7,6 +7,7 @@ import de.robinrehbein.birdy.engine.get
 import de.robinrehbein.birdy.engine.i
 import de.robinrehbein.birdy.engine.list
 import de.robinrehbein.birdy.engine.math.Color
+import de.robinrehbein.birdy.engine.math.Vec3
 import de.robinrehbein.birdy.engine.scene.Mesh
 import de.robinrehbein.birdy.engine.scene.PerspectiveCamera
 import de.robinrehbein.birdy.engine.scene.Scene
@@ -246,6 +247,96 @@ class BirdGoldenTest {
         assertEquals(0, SkinFx.fxId("nope"))
         assertEquals(0, SkinFx.fxId(null))
         assertEquals(7, SkinFx.fxId("toadstool"))
+    }
+
+    @Test
+    fun browsSitAboveTheEyes() {
+        val rig = BirdRig()
+        rig.setLook(BirdLook(eyes = "brows"))
+        rig.root.updateWorldMatrix(null)
+        val brows = rig.part { it.eyes }.getValue("brows")
+        var minY = Float.POSITIVE_INFINITY
+        var maxY = Float.NEGATIVE_INFINITY
+        brows.traverse { node ->
+            if (node is Mesh) {
+                val p = node.geometry.positions
+                for (i in p.indices step 3) {
+                    val v = Vec3(p[i], p[i + 1], p[i + 2]).applyMat4(node.worldMatrix)
+                    if (v.y < minY) minY = v.y
+                    if (v.y > maxY) maxY = v.y
+                }
+            }
+        }
+        assertTrue(minY > 0.33f && maxY > 0.50f, "brows must sit above the eye sphere (minY=$minY, maxY=$maxY)")
+    }
+
+    @Test
+    fun eyewearClearsThePupils() {
+        val rig = BirdRig()
+        val eyeCenters = listOf(Vec3(-0.38f, 0.25f, -0.38f), Vec3(0.38f, 0.25f, -0.38f))
+        val eyeDirs = listOf(Vec3(-0.7f, 0.1f, -0.7f).normalize(), Vec3(0.7f, 0.1f, -0.7f).normalize())
+        for (id in listOf("shades", "hearts", "goggles")) {
+            rig.setLook(BirdLook(eyes = id))
+            rig.root.updateWorldMatrix(null)
+            val node = rig.part { it.eyes }.getValue(id)
+            // First 2 children placed by overEyes() are the left and right eye mounts.
+            for (sideIdx in 0..1) {
+                val mount = node.children[sideIdx]
+                val p = Vec3(mount.worldMatrix.e[12], mount.worldMatrix.e[13], mount.worldMatrix.e[14])
+                val distAlongDir = p.clone().sub(eyeCenters[sideIdx]).dot(eyeDirs[sideIdx])
+                assertTrue(distAlongDir >= 0.27f, "$id mount $sideIdx must clear pupil (dist=$distAlongDir)")
+            }
+        }
+    }
+
+    @Test
+    fun backHeartIsRightSideUp() {
+        val rig = BirdRig()
+        rig.setLook(BirdLook(pattern = "heart"))
+        rig.root.updateWorldMatrix(null)
+        val heart = rig.part { it.pattern }.getValue("heart")
+        val worldVerts = ArrayList<Vec3>()
+        heart.traverse { node ->
+            if (node is Mesh) {
+                val p = node.geometry.positions
+                for (i in p.indices step 3) {
+                    worldVerts += Vec3(p[i], p[i + 1], p[i + 2]).applyMat4(node.worldMatrix)
+                }
+            }
+        }
+        val tipY = worldVerts.filter { kotlin.math.abs(it.x) < 0.02f }.minOf { it.y }
+        val lobeY = worldVerts.filter { kotlin.math.abs(it.x) > 0.10f }.maxOf { it.y }
+        assertTrue(lobeY > tipY + 0.15f, "heart lobes ($lobeY) must be higher than bottom tip ($tipY)")
+    }
+
+    @Test
+    fun capBrimPointsForwardAndPartyRingTilts() {
+        val rig = BirdRig()
+        rig.setLook(BirdLook(hat = "cap"))
+        rig.root.updateWorldMatrix(null)
+        val cap = rig.part { it.hat }.getValue("cap")
+        var minX = Float.POSITIVE_INFINITY
+        var maxX = Float.NEGATIVE_INFINITY
+        var minZ = Float.POSITIVE_INFINITY
+        cap.traverse { node ->
+            if (node is Mesh) {
+                val p = node.geometry.positions
+                for (i in p.indices step 3) {
+                    val v = Vec3(p[i], p[i + 1], p[i + 2]).applyMat4(node.worldMatrix)
+                    if (v.x < minX) minX = v.x
+                    if (v.x > maxX) maxX = v.x
+                    if (v.z < minZ) minZ = v.z
+                }
+            }
+        }
+        assertTrue(minZ < -0.35f, "cap brim must extend forward toward -Z (minZ=$minZ)")
+        assertTrue(kotlin.math.abs(maxX + minX) < 0.05f, "cap must stay centered in X (minX=$minX, maxX=$maxX)")
+
+        rig.setLook(BirdLook(hat = "party"))
+        val party = rig.part { it.hat }.getValue("party")
+        val tiltedGroup = party.children[0]
+        assertTrue(kotlin.math.abs(tiltedGroup.rotation.z) > 0.1f, "party cone + ring share tilted parent")
+        assertTrue(tiltedGroup.children.size >= 3, "party cone, ring, pom-pom, and dots live together")
     }
 
     private class Harness(val sim: de.robinrehbein.birdy.game.GameSimulation, val view: BirdView) {

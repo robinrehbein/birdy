@@ -23,6 +23,7 @@ import de.robinrehbein.birdy.game.ShopTileUi
 import de.robinrehbein.birdy.game.ShopUi
 import de.robinrehbein.birdy.game.StartMenuUi
 import de.robinrehbein.birdy.game.UiState
+import de.robinrehbein.birdy.meta.Catalog
 import de.robinrehbein.birdy.meta.Kind
 import de.robinrehbein.birdy.meta.Lang
 import de.robinrehbein.birdy.meta.LeagueEntry
@@ -181,12 +182,16 @@ class ScreenshotsTest {
             shop = ShopUi(
                 tab = ShopTab.Skin,
                 selectedId = "sunny",
-                tiles = listOf(
-                    ShopTileUi("sunny", "Sunny", locked = false, selected = true, equipped = true, rare = false, price = 0),
-                    ShopTileUi("sky", "Sky", locked = false, selected = false, equipped = false, rare = false, price = 100),
-                    ShopTileUi("cardinal", "Cardinal", locked = true, selected = false, equipped = false, rare = false, price = 250),
-                    ShopTileUi("gold", "Gold", locked = true, selected = false, equipped = false, rare = true, price = 2000),
-                ),
+                tiles = Catalog.skins.mapIndexed { i, s ->
+                    ShopTileUi(
+                        s.id, s.name.de,
+                        locked = i > 2,
+                        selected = i == 0,
+                        equipped = i == 0,
+                        rare = s.rare,
+                        price = s.price,
+                    )
+                },
                 name = "Sunny",
                 desc = "",
                 action = ButtonUi("Ausgewählt", enabled = false),
@@ -202,6 +207,81 @@ class ScreenshotsTest {
             ),
         ),
     )
+
+    @Test
+    fun shopTrailsAndPipesSwatches() {
+        shoot(
+            "shop-trails",
+            UiState(
+                mode = GameMode.Ready,
+                menu = Menu.Shop,
+                progress = ProgressData(coins = 2500),
+                shop = ShopUi(
+                    category = ShopCategory.Style,
+                    tab = ShopTab.Trail,
+                    selectedId = "rainbow",
+                    tiles = Catalog.trails.mapIndexed { i, tr ->
+                        ShopTileUi(
+                            tr.id, tr.name.de,
+                            locked = i > 3,
+                            selected = tr.id == "rainbow",
+                            equipped = i == 0,
+                            rare = false,
+                            price = tr.price,
+                            closeIcon = tr.colors.isEmpty(),
+                        )
+                    },
+                    name = "Regenbogen",
+                    desc = "",
+                    action = ButtonUi("Kaufen · 1200", enabled = true),
+                    actionIsBuy = true,
+                    diceEnabled = true,
+                    surprise = null,
+                    rewardAd = null,
+                    stylePass = null,
+                    adPrivacy = false,
+                    realBuy = null,
+                    realBuyProductId = null,
+                    billingBusy = false,
+                ),
+            ),
+        )
+        shoot(
+            "shop-pipes",
+            UiState(
+                mode = GameMode.Ready,
+                menu = Menu.Shop,
+                progress = ProgressData(coins = 2500),
+                shop = ShopUi(
+                    category = ShopCategory.Style,
+                    tab = ShopTab.Pipe,
+                    selectedId = "gold",
+                    tiles = Catalog.pipes.mapIndexed { i, p ->
+                        ShopTileUi(
+                            p.id, p.name.de,
+                            locked = i > 3,
+                            selected = p.id == "gold",
+                            equipped = i == 0,
+                            rare = false,
+                            price = p.price,
+                        )
+                    },
+                    name = "Gold",
+                    desc = "",
+                    action = ButtonUi("Kaufen · 2200", enabled = true),
+                    actionIsBuy = true,
+                    diceEnabled = true,
+                    surprise = null,
+                    rewardAd = null,
+                    stylePass = null,
+                    adPrivacy = false,
+                    realBuy = null,
+                    realBuyProductId = null,
+                    billingBusy = false,
+                ),
+            ),
+        )
+    }
 
     @Test
     fun shopDealsTab() = shoot(

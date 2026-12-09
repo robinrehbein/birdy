@@ -160,7 +160,8 @@ internal class RecordMarker(private val haze: ShaderPatch) {
 
         /** Blocky 5×7 letters as merged boxes, centred and scaled to fit inside the banner. */
         internal fun labelGeometry(text: String): Geometry {
-            val glyphs = text.uppercase().map { GLYPHS[it] }
+            val normalized = normalizeLabel(text)
+            val glyphs = normalized.map { GLYPHS[it] }
             val cols = glyphs.sumOf { (it?.get(0)?.length ?: 3) + 1 } - 1
             val cell = if (cols <= 0) 0.2 else min(0.3, (BANNER_W - 1.0) / cols)
             val parts = ArrayList<Geometry>()
@@ -188,8 +189,32 @@ internal class RecordMarker(private val haze: ShaderPatch) {
             return mergeGeometries(parts)
         }
 
+        private fun normalizeLabel(text: String): String {
+            val mapped = buildString {
+                for (ch in text.uppercase()) {
+                    append(
+                        when (ch) {
+                            'Á', 'À', 'Â', 'Ä', 'Ã', 'Å' -> 'A'
+                            'É', 'È', 'Ê', 'Ë' -> 'E'
+                            'Í', 'Ì', 'Î', 'Ï' -> 'I'
+                            'Ó', 'Ò', 'Ô', 'Ö', 'Õ' -> 'O'
+                            'Ú', 'Ù', 'Û', 'Ü' -> 'U'
+                            'Ç' -> 'C'
+                            'Ñ' -> 'N'
+                            else -> ch
+                        },
+                    )
+                }
+            }
+            val hasAlphaGlyph = mapped.any { it.isLetter() && it in GLYPHS }
+            if (hasAlphaGlyph || mapped.isBlank()) return mapped
+            val digits = mapped.filter { it.isDigit() }
+            return if (digits.isNotEmpty()) "BEST $digits" else "BEST"
+        }
+
         private val GLYPHS: Map<Char, List<String>> = mapOf(
             'B' to listOf("####.", "#...#", "#...#", "####.", "#...#", "#...#", "####."),
+            'C' to listOf(".####", "#....", "#....", "#....", "#....", "#....", ".####"),
             'D' to listOf("####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."),
             'E' to listOf("#####", "#....", "#....", "####.", "#....", "#....", "#####"),
             'K' to listOf("#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"),
