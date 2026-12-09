@@ -65,6 +65,7 @@ class StringsGoldenTest {
         val storage = MemoryKeyValueStore(mapOf(StorageKeys.LANG to "en"))
         assertEquals(Lang.EN, TableStrings.detect(storage, "de-DE"))
         assertEquals(Lang.DE, TableStrings.detect(MemoryKeyValueStore(), "de-AT"))
-        assertEquals(Lang.EN, TableStrings.detect(MemoryKeyValueStore(), "fr-FR"))
+        assertEquals(Lang.FR, TableStrings.detect(MemoryKeyValueStore(), "fr-FR"))
+        assertEquals(Lang.EN, TableStrings.detect(MemoryKeyValueStore(), "nl-NL"))
     }
 }

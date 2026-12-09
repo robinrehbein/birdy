@@ -1,34 +1,41 @@
 package de.robinrehbein.birdy.ui.screens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.offset
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import de.robinrehbein.birdy.game.Menu
-import de.robinrehbein.birdy.ui.MenuLayout
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.robinrehbein.birdy.game.Menu
+import de.robinrehbein.birdy.game.ShopCategory
 import de.robinrehbein.birdy.game.ShopTab
 import de.robinrehbein.birdy.game.ShopUi
 import de.robinrehbein.birdy.game.ThumbnailUi
@@ -38,16 +45,29 @@ import de.robinrehbein.birdy.meta.Kind
 import de.robinrehbein.birdy.meta.SkinItem
 import de.robinrehbein.birdy.meta.Strings
 import de.robinrehbein.birdy.meta.TrailItem
+import de.robinrehbein.birdy.platform.RewardKind
+import de.robinrehbein.birdy.platform.purchase.ProductIds
 import de.robinrehbein.birdy.ui.BirdyColors
 import de.robinrehbein.birdy.ui.ButtonStyle
 import de.robinrehbein.birdy.ui.GameButton
 import de.robinrehbein.birdy.ui.GameIcon
+import de.robinrehbein.birdy.ui.Heading
+import de.robinrehbein.birdy.ui.MenuLayout
 import de.robinrehbein.birdy.ui.OutlinedText
 import de.robinrehbein.birdy.ui.Panel
 import de.robinrehbein.birdy.ui.RichText
 import de.robinrehbein.birdy.ui.ShopTile
+import de.robinrehbein.birdy.ui.TextLink
+import de.robinrehbein.birdy.ui.bodyFont
+import de.robinrehbein.birdy.ui.displayFont
 
-/** Shop screen (`#shop`, main-b.md §7): tabs, item grid, description, buy/select, dice, coin packs. */
+/**
+ * Consolidated 4-category Shop screen:
+ * - **Bird** (`shopCatBird`): sub-pills for Skin, Pattern, Hat, Eyes, Beak + Randomize Dice
+ * - **Style & Worlds** (`shopCatStyle`): sub-pills for Trail, World, Pipe
+ * - **Power-Ups** (`shopCatPower`): 5-level upgrades including Coin Boost
+ * - **Deals** (`shopCatDeals`): Starter Pack, Remove Ads, Daily Bonus Box, Rewarded Coins, Style Pass
+ */
 @Composable
 fun ShopScreen(
     ui: ShopUi,
@@ -57,172 +77,318 @@ fun ShopScreen(
     thumbnails: Map<String, ThumbnailUi> = emptyMap(),
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        // `#shop .panel { max-height: min(66vh, 580px) }`, `.skins { max-height: min(26vh, 190px) }`.
         val panelMax = minOf(maxHeight * 0.66f, 580.dp)
-        val gridMax = minOf(maxHeight * 0.26f, 190.dp)
+        val gridMax = minOf(maxHeight * 0.25f, 185.dp)
+        val headingText = if (ui.category == ShopCategory.Deals) cleanLabel(strings.t(ShopCategory.Deals.titleKey)) else ui.name
+
         MenuLayout(
             menu = Menu.Shop,
             onCommand = onCommand,
-            title = { de.robinrehbein.birdy.ui.Heading(ui.name) },
+            title = { Heading(headingText, size = 40.sp) },
         ) { frame ->
-        Panel(frame.heightIn(max = panelMax).verticalScroll(rememberScrollState())) {
-            ShopTabs(ui.tab, ui.diceEnabled, strings, onCommand)
+            Panel(frame.heightIn(max = panelMax).verticalScroll(rememberScrollState()), padV = 16.dp) {
+                ShopCategoriesBar(ui.category, strings, onCommand)
 
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(5),
-                modifier = Modifier.fillMaxWidth().padding(bottom = 14.dp).heightIn(max = gridMax).fadeBottom(ui.tiles.size > 15),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                items(ui.tiles, key = { it.id }) { tile ->
-                    val item = ui.tab.kind?.let { Catalog.find(it, tile.id) }
-                    val flatColor = (item as? SkinItem)?.body
-                    val trailColors = (item as? TrailItem)?.colors ?: emptyList()
-                    val thumb = tile.thumbKey?.let { thumbnails[it] }
-                    ShopTile(
-                        tile = tile,
-                        tab = ui.tab,
-                        flatColor = flatColor,
-                        trailColors = trailColors,
-                        thumbnail = thumb,
-                        item = item,
-                        onClick = {
-                            if (ui.tab == ShopTab.Upgrade) onCommand(UiCommand.ShopItem(Kind.Skin, tile.id))
-                            else ui.tab.kind?.let { onCommand(UiCommand.ShopItem(it, tile.id)) }
-                        },
+                if (ui.category == ShopCategory.Deals) {
+                    DealsContent(ui, strings, onCommand)
+                } else {
+                    if (ui.category.tabs.size > 1 || ui.category == ShopCategory.Bird) {
+                        SubTabsRow(ui.category, ui.tab, ui.diceEnabled, strings, onCommand)
+                    }
+
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(5),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 12.dp)
+                            .heightIn(max = gridMax)
+                            .fadeBottom(ui.tiles.size > 15),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        items(ui.tiles, key = { it.id }) { tile ->
+                            val item = ui.tab.kind?.let { Catalog.find(it, tile.id) }
+                            val flatColor = (item as? SkinItem)?.body
+                            val trailColors = (item as? TrailItem)?.colors ?: emptyList()
+                            val thumb = tile.thumbKey?.let { thumbnails[it] }
+                            ShopTile(
+                                tile = tile,
+                                tab = ui.tab,
+                                flatColor = flatColor,
+                                trailColors = trailColors,
+                                thumbnail = thumb,
+                                item = item,
+                                onClick = {
+                                    if (ui.tab == ShopTab.Upgrade) onCommand(UiCommand.ShopItem(Kind.Skin, tile.id))
+                                    else ui.tab.kind?.let { onCommand(UiCommand.ShopItem(it, tile.id)) }
+                                },
+                            )
+                        }
+                    }
+
+                    if (ui.desc.isNotEmpty()) {
+                        RichText(ui.desc, Modifier.fillMaxWidth().padding(bottom = 10.dp), size = 13.sp, center = true)
+                    }
+
+                    GameButton(
+                        ui.action.label,
+                        { onCommand(UiCommand.ShopAction) },
+                        Modifier.fillMaxWidth(),
+                        if (ui.actionIsBuy) ButtonStyle.Gold else ButtonStyle.Primary,
+                        enabled = ui.action.enabled,
                     )
+
+                    if (ui.realBuy != null) {
+                        GameButton(
+                            ui.realBuy.label,
+                            { ui.realBuyProductId?.let { onCommand(UiCommand.BuyReal(it)) } },
+                            Modifier.fillMaxWidth().padding(top = 8.dp),
+                            ButtonStyle.RealMoney,
+                            enabled = ui.realBuy.enabled && !ui.billingBusy,
+                        )
+                    }
+
+                    if (ui.surprise != null && ui.tab != ShopTab.Upgrade) {
+                        GameButton(
+                            ui.surprise.label,
+                            { onCommand(UiCommand.Surprise(ui.tab.kind ?: Kind.Skin)) },
+                            Modifier.fillMaxWidth().padding(top = 8.dp),
+                            ButtonStyle.Surprise,
+                            enabled = ui.surprise.enabled,
+                        )
+                    }
                 }
-            }
 
-            if (ui.desc.isNotEmpty()) {
-                RichText(ui.desc, Modifier.fillMaxWidth().padding(bottom = 10.dp), size = 13.sp, center = true)
-            }
-
-            if (ui.surprise != null) {
                 GameButton(
-                    ui.surprise.label,
-                    { onCommand(UiCommand.Surprise(ui.tab.kind ?: Kind.Skin)) },
-                    Modifier.fillMaxWidth().padding(bottom = 10.dp),
-                    ButtonStyle.Surprise,
-                    enabled = ui.surprise.enabled,
+                    strings.t("back"),
+                    { onCommand(UiCommand.OpenShop(false)) },
+                    Modifier.fillMaxWidth().padding(top = 10.dp),
+                    ButtonStyle.Secondary,
                 )
             }
+        }
+    }
+}
 
-            if (ui.rewardAd != null) {
-                GameButton(
-                    ui.rewardAd.label,
-                    { onCommand(UiCommand.RequestRewardedAd(de.robinrehbein.birdy.platform.RewardKind.Coins)) },
-                    Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                    ButtonStyle.Purple,
-                    enabled = ui.rewardAd.enabled,
-                )
+@Composable
+private fun ShopCategoriesBar(active: ShopCategory, strings: Strings, onCommand: (UiCommand) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        for (cat in ShopCategory.entries) {
+            val selected = cat == active
+            val bg = when {
+                selected && cat == ShopCategory.Deals -> BirdyColors.Gold
+                selected -> BirdyColors.Orange
+                else -> BirdyColors.PanelInset
             }
-            if (ui.stylePass != null) {
-                GameButton(
-                    ui.stylePass.label,
-                    { onCommand(UiCommand.RequestRewardedAd(de.robinrehbein.birdy.platform.RewardKind.Pass)) },
-                    Modifier.fillMaxWidth().padding(bottom = 8.dp),
-                    ButtonStyle.Purple,
-                    enabled = ui.stylePass.enabled,
-                )
-            }
-
-            GameButton(
-                ui.action.label,
-                { onCommand(UiCommand.ShopAction) },
-                Modifier.fillMaxWidth(),
-                if (ui.actionIsBuy) ButtonStyle.Gold else ButtonStyle.Primary,
-                enabled = ui.action.enabled,
+            CategoryButton(
+                icon = cat.icon,
+                label = cleanLabel(strings.t(cat.titleKey)),
+                bg = bg,
+                selected = selected,
+                modifier = Modifier.weight(1f),
+                onClick = { onCommand(UiCommand.SelectShopCategory(cat)) },
             )
-
-            if (ui.realBuy != null) {
-                GameButton(
-                    ui.realBuy.label,
-                    { ui.realBuyProductId?.let { onCommand(UiCommand.BuyReal(it)) } },
-                    Modifier.fillMaxWidth().padding(top = 10.dp),
-                    ButtonStyle.RealMoney,
-                    enabled = ui.realBuy.enabled && !ui.billingBusy,
-                )
-            }
-            if (ui.removeAdsBuy != null) {
-                GameButton(
-                    ui.removeAdsBuy.label,
-                    { onCommand(UiCommand.BuyReal(de.robinrehbein.birdy.platform.purchase.ProductIds.REMOVE_ADS)) },
-                    Modifier.fillMaxWidth().padding(top = 10.dp),
-                    ButtonStyle.RealMoney,
-                    enabled = ui.removeAdsBuy.enabled && !ui.billingBusy,
-                )
-            }
-            if (ui.adPrivacy) {
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.Center) {
-                    de.robinrehbein.birdy.ui.TextLink(strings.t("adPrivacy"), { onCommand(UiCommand.AdPrivacy) })
-                }
-            }
-
-            GameButton(strings.t("back"), { onCommand(UiCommand.OpenShop(false)) }, Modifier.fillMaxWidth().padding(top = 10.dp), ButtonStyle.Secondary)
-        }
-        }
-    }
-}
-
-/**
- * `#shop-tabs`: a 5-column grid of 3D tab buttons (icon over a small Fredoka label), the active
- * one orange, the trailing dice tab purple (`#shop-dice`, 45 % when disabled).
- */
-@Composable
-private fun ShopTabs(active: ShopTab, diceEnabled: Boolean, strings: Strings, onCommand: (UiCommand) -> Unit) {
-    val cells: List<@Composable (Modifier) -> Unit> = ShopTab.entries.map { tab ->
-        @Composable { m: Modifier ->
-            TabButton(tab.icon, strings.t("tab_${tab.id}"), if (tab == active) BirdyColors.Orange else BirdyColors.PanelInset, true, m) {
-                onCommand(UiCommand.SelectShopTab(tab))
-            }
-        }
-    } + listOf(
-        @Composable { m: Modifier ->
-            TabButton("dice", strings.t("tab_dice"), BirdyColors.Purple, diceEnabled, m) { onCommand(UiCommand.RandomizeOutfit) }
-        },
-    )
-    Column(Modifier.fillMaxWidth().padding(bottom = 10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        for (row in cells.chunked(5)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                for (cell in row) cell(Modifier.weight(1f))
-                repeat(5 - row.size) { Box(Modifier.weight(1f)) }
-            }
         }
     }
 }
 
 @Composable
-private fun TabButton(icon: String, label: String, bg: androidx.compose.ui.graphics.Color, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun CategoryButton(
+    icon: String,
+    label: String,
+    bg: Color,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     val shape = RoundedCornerShape(12.dp)
-    Box(
-        modifier
-            .alpha(if (enabled) 1f else 0.45f)
-            .clickable(enabled = enabled, onClick = onClick),
-        propagateMinConstraints = true,
-    ) {
+    Box(modifier.clickable(onClick = onClick), propagateMinConstraints = true) {
         Box(Modifier.matchParentSize().offset(y = 3.dp).background(BirdyColors.Ink, shape))
         Column(
             Modifier
                 .background(bg, shape)
-                .border(4.dp, BirdyColors.Ink, shape)
+                .border(3.dp, BirdyColors.Ink, shape)
                 .padding(top = 6.dp, bottom = 5.dp, start = 4.dp, end = 4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(1.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             GameIcon(icon, size = 20.dp)
-            OutlinedText(label, size = 10.sp, thickness = 0.dp, down = 1.dp, font = de.robinrehbein.birdy.ui.bodyFont())
+            BasicText(
+                label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(
+                    fontFamily = if (selected) displayFont() else bodyFont(),
+                    fontSize = 11.sp,
+                    color = if (selected) BirdyColors.White else BirdyColors.Ink,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun SubTabsRow(
+    category: ShopCategory,
+    active: ShopTab,
+    diceEnabled: Boolean,
+    strings: Strings,
+    onCommand: (UiCommand) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        for (tab in category.tabs) {
+            val selected = tab == active
+            SubPill(
+                icon = tab.icon,
+                label = strings.t("tab_${tab.id}"),
+                bg = if (selected) BirdyColors.Orange else BirdyColors.PanelInset,
+                selected = selected,
+                enabled = true,
+                modifier = Modifier.weight(1f),
+                onClick = { onCommand(UiCommand.SelectShopTab(tab)) },
+            )
+        }
+        if (category == ShopCategory.Bird) {
+            SubPill(
+                icon = "dice",
+                label = strings.t("tab_dice"),
+                bg = BirdyColors.Purple,
+                selected = true,
+                enabled = diceEnabled,
+                modifier = Modifier.weight(1f),
+                onClick = { onCommand(UiCommand.RandomizeOutfit) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SubPill(
+    icon: String,
+    label: String,
+    bg: Color,
+    selected: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier
+            .alpha(if (enabled) 1f else 0.45f)
+            .background(bg, shape)
+            .border(2.dp, BirdyColors.Ink, shape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 5.dp, horizontal = 2.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
+            GameIcon(icon, size = 16.dp)
+            BasicText(
+                label,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(
+                    fontFamily = bodyFont(),
+                    fontSize = 10.sp,
+                    color = if (selected) BirdyColors.White else BirdyColors.Ink,
+                ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun DealsContent(ui: ShopUi, strings: Strings, onCommand: (UiCommand) -> Unit) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Starter Pack spotlight card
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .background(
+                    if (ui.starterPackOwned) BirdyColors.MissionDone else BirdyColors.Gold.copy(alpha = 0.22f),
+                    RoundedCornerShape(14.dp),
+                )
+                .border(3.dp, BirdyColors.Ink, RoundedCornerShape(14.dp))
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                GameIcon("star", size = 22.dp)
+                OutlinedText(strings.t("starterPackTitle"), size = 19.sp, thickness = 1.5.dp, down = 2.dp, color = BirdyColors.Orange)
+            }
+            RichText(strings.t("starterPackDesc"), size = 13.sp, center = true)
+            ui.starterPackBuy?.let { btn ->
+                GameButton(
+                    btn.label,
+                    { onCommand(UiCommand.BuyReal(ProductIds.STARTER_PACK)) },
+                    Modifier.fillMaxWidth(),
+                    if (ui.starterPackOwned) ButtonStyle.Secondary else ButtonStyle.Gift,
+                    enabled = btn.enabled && !ui.billingBusy,
+                )
+            }
+        }
+
+        ui.removeAdsBuy?.let { btn ->
+            GameButton(
+                btn.label,
+                { onCommand(UiCommand.BuyReal(ProductIds.REMOVE_ADS)) },
+                Modifier.fillMaxWidth(),
+                ButtonStyle.RealMoney,
+                enabled = btn.enabled && !ui.billingBusy,
+            )
+        }
+
+        ui.dailyBoxAd?.let { btn ->
+            GameButton(
+                btn.label,
+                { onCommand(UiCommand.RequestRewardedAd(RewardKind.DailyBox)) },
+                Modifier.fillMaxWidth(),
+                ButtonStyle.Gift,
+                enabled = btn.enabled,
+            )
+        }
+
+        ui.rewardAd?.let { btn ->
+            GameButton(
+                btn.label,
+                { onCommand(UiCommand.RequestRewardedAd(RewardKind.Coins)) },
+                Modifier.fillMaxWidth(),
+                ButtonStyle.Purple,
+                enabled = btn.enabled,
+            )
+        }
+
+        ui.stylePass?.let { btn ->
+            GameButton(
+                btn.label,
+                { onCommand(UiCommand.RequestRewardedAd(RewardKind.Pass)) },
+                Modifier.fillMaxWidth(),
+                ButtonStyle.Purple,
+                enabled = btn.enabled,
+            )
+        }
+
+        if (ui.adPrivacy) {
+            Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.Center) {
+                TextLink(strings.t("adPrivacy"), { onCommand(UiCommand.AdPrivacy) })
+            }
         }
     }
 }
 
 /** `.skins.more`: `mask-image: linear-gradient(#000 78%, transparent)` while the grid scrolls. */
 private fun Modifier.fadeBottom(on: Boolean): Modifier = if (!on) this else this
-    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
         drawRect(
-            androidx.compose.ui.graphics.Brush.verticalGradient(0.78f to androidx.compose.ui.graphics.Color.Black, 1f to androidx.compose.ui.graphics.Color.Transparent),
-            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn,
+            Brush.verticalGradient(0.78f to Color.Black, 1f to Color.Transparent),
+            blendMode = BlendMode.DstIn,
         )
     }

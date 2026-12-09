@@ -21,9 +21,10 @@ import de.robinrehbein.birdy.meta.PipeColors
 class PipeKit {
     private val radius = WorldConst.PIPE_RADIUS
     private val pipeGeo = Primitives.cylinder(radius, radius, 1.0, 16).translate(0.0, 0.5, 0.0)
-    private val lipGeo = Primitives.cylinder(radius + 0.25, radius + 0.25, 0.8, 16)
+    private val lipGeo = Primitives.cylinder(radius + 0.25, radius + 0.25, 0.83, 16)
+    private val mouthGeo = Primitives.cylinder(radius * 0.85, radius * 0.85, 0.02, 16)
     private val bandGeo = Primitives.cylinder(radius + 0.28, radius + 0.28, 0.14, 16)
-    private val stripeGeo = Primitives.box(0.28, 1.0, 0.28).translate(0.0, 0.5, 0.0)
+    private val stripeGeo = Primitives.box(0.28, 0.99, 0.28).translate(0.0, 0.5, 0.0)
 
     /** Body with highlight/shadow stripes; origin at the bottom, scale.y = height. */
     val body: Geometry = bodyParts(WorldLook.PIPE_COLORS)
@@ -56,7 +57,11 @@ class PipeKit {
         ),
     )
 
-    private fun capParts(s: PipeColors, bandY: Double) = bakeParts(listOf(Part(lipGeo, s.pipe), Part(bandGeo, s.dark, 0.0, bandY)))
+    private fun capParts(s: PipeColors, bandY: Double): Geometry {
+        val lipShift = if (bandY < 0) 0.015 else -0.015
+        val mouthY = if (bandY < 0) 0.425 else -0.425
+        return bakeParts(listOf(Part(lipGeo, s.pipe, 0.0, lipShift), Part(mouthGeo, s.dark, 0.0, mouthY), Part(bandGeo, s.dark, 0.0, bandY)))
+    }
 
     /** world.js `setPipeStyle(style)`: recolours the shared geometries in place. */
     fun setStyle(s: PipeColors) {
@@ -92,20 +97,42 @@ class PipeKit {
 }
 
 /**
- * world.js `addSkyHaze`: above HAZE_START the pipe colour blends into the sky colour seen behind
- * it (same gradient as the dome, fed by the live sky uniforms), fully sky-coloured at HAZE_END.
- * Runs after lighting, before the sRGB encode and fog, like the `tonemapping_fragment` hook.
+ * world.js `addSkyHaze` + depth readability: above HAZE_START the pipe colour blends into the sky
+ * colour seen behind it; rows further behind [nextGateZ] progressively desaturate and blend
+ * slightly toward the horizon, while the next active row gets a crisp rim highlight.
  */
-internal fun skyHazePatch(top: Uniform.C, horizon: Uniform.C) = ShaderPatch(
+internal fun skyHazePatch(
+    top: Uniform.C,
+    horizon: Uniform.C,
+    nextGateZ: Uniform.F = Uniform.F(-999f),
+    nextGateActive: Uniform.F = Uniform.F(0f),
+) = ShaderPatch(
     key = "sky-haze",
-    fragmentHead = "uniform vec3 skyTop;\nuniform vec3 skyHorizon;\n",
+    fragmentHead = "uniform vec3 skyTop;\nuniform vec3 skyHorizon;\nuniform float nextGateZ;\nuniform float nextGateActive;\n",
     fragmentOutput = """
 {
     vec3 hazeDir = normalize( vWorldPosition - cameraPosition );
     vec3 skyCol = mix( skyHorizon, skyTop, pow( clamp( hazeDir.y * 1.8, 0.0, 1.0 ), 0.7 ) );
+    float refZ = nextGateActive > 0.5 ? nextGateZ : -10.0;
+    float depthBehind = max( 0.0, refZ - vWorldPosition.z - 6.0 );
+    float desat = smoothstep( 4.0, 68.0, depthBehind ) * 0.52;
+    float luma = dot( outgoingLight, vec3( 0.2126, 0.7152, 0.0722 ) );
+    outgoingLight = mix( outgoingLight, vec3( luma ), desat );
+    float distFade = smoothstep( 12.0, 95.0, depthBehind ) * 0.22;
+    outgoingLight = mix( outgoingLight, skyCol, distFade );
+    #ifdef LIT
+    float isNextRow = nextGateActive * ( 1.0 - smoothstep( 1.6, 2.8, abs( vWorldPosition.z - nextGateZ ) ) );
+    float rim = pow( 1.0 - clamp( dot( normalize( normal ), normalize( geometryViewDir ) ), 0.0, 1.0 ), 2.2 );
+    outgoingLight += vec3( 0.24, 0.27, 0.20 ) * ( 0.08 + 0.52 * rim ) * isNextRow;
+    #endif
     float haze = smoothstep( ${WorldLook.HAZE_START}, ${WorldLook.HAZE_END}, vWorldPosition.y );
     outgoingLight = mix( outgoingLight, skyCol, haze );
 }
 """,
-    uniforms = linkedMapOf("skyTop" to top, "skyHorizon" to horizon),
+    uniforms = linkedMapOf(
+        "skyTop" to top,
+        "skyHorizon" to horizon,
+        "nextGateZ" to nextGateZ,
+        "nextGateActive" to nextGateActive,
+    ),
 )

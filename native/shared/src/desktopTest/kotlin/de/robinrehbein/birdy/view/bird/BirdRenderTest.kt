@@ -65,10 +65,7 @@ class BirdRenderTest {
                 shoot(shots, rig).also { save("part-${kind.id}-${item.id}", it, shots.size) }
             }
             sheet("parts-${kind.id}", tiles, shots.size, 4)
-            // Every non-default part changes the picture, except the JS "brows": overEyes() overwrites
-            // the box's own offset and tilt, which leaves it inside the eye sphere (bird.js:305).
             for (i in 1 until tiles.size) {
-                if (kind.id == "eyes" && Catalog.items(kind)[i].id == "brows") continue
                 assertTrue(tiles[0].indices.count { tiles[0][it] != tiles[i][it] } > 50, "${kind.id} ${Catalog.items(kind)[i].id} visible")
             }
         }

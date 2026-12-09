@@ -1,6 +1,9 @@
 package de.robinrehbein.birdy.ui
 
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -8,7 +11,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,15 +19,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.draw.alpha
 
 /**
- * Button presets from style.css: `button` (orange, 26px, padding 10/28, 5px lip) and its variants
- * (`.secondary`, `button.gift`, `#shop-action.buy`, `button.surprise`, `.reward-ad`, `.real-buy`,
- * `.coin-packs button`). [disabledAlpha] is the variant's `:disabled` opacity.
+ * Button presets: tactile arcade 3D buttons with spring press bounce.
  */
 enum class ButtonStyle(
     val bg: Color,
@@ -36,20 +41,19 @@ enum class ButtonStyle(
     val disabledAlpha: Float = 0.55f,
     val disabledBg: Color? = null,
 ) {
-    Primary(BirdyColors.Orange, 26, 10, 28, disabledAlpha = 0.8f, disabledBg = Color(0xFFB7AD7A)),
-    Secondary(BirdyColors.Green, 20, 6, 20),
-    Gift(BirdyColors.Gold, 20, 8, 16),
-    Gold(BirdyColors.Gold, 26, 10, 28, disabledAlpha = 0.8f, disabledBg = Color(0xFFB7AD7A)),
-    Surprise(BirdyColors.Purple, 16, 5, 10, lip = 3),
-    Purple(BirdyColors.Purple, 14, 6, 8, disabledAlpha = 0.65f),
-    RealMoney(BirdyColors.RealMoney, 15, 7, 8),
+    Primary(BirdyColors.Orange, 25, 11, 24, disabledAlpha = 0.78f, disabledBg = Color(0xFFCFC8B8)),
+    Secondary(BirdyColors.Green, 19, 8, 18),
+    Gift(BirdyColors.Gold, 19, 9, 16),
+    Gold(BirdyColors.Gold, 25, 11, 24, disabledAlpha = 0.78f, disabledBg = Color(0xFFCFC8B8)),
+    Surprise(BirdyColors.Purple, 16, 6, 10, lip = 3),
+    Purple(BirdyColors.Purple, 15, 7, 10, disabledAlpha = 0.65f),
+    RealMoney(BirdyColors.RealMoney, 15, 8, 10),
+    Blue(BirdyColors.RealMoney, 17, 8, 14),
     CoinPack(BirdyColors.Green, 12, 6, 4),
 }
 
 /**
- * A "3D lip" button: an ink drop shadow behind the face, which slides down onto it on press
- * (`box-shadow: 0 5px 0 ink`, `:active { translateY(4px) }`, 80 ms). The face always fills the
- * button's width, with the centred label in Lilita One and a `0 2px 0` ink text shadow.
+ * Tactile 3D lip button with spring scale-bounce on tap and subtle top gloss highlight.
  */
 @Composable
 fun GameButton(
@@ -63,11 +67,17 @@ fun GameButton(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val lip = style.lip.dp
-    val pressOffset by animateDpAsState(if (pressed && enabled) lip - 1.dp else 0.dp, tween(80), label = "press")
+    val pressOffset by animateDpAsState(if (pressed && enabled) lip - 1.dp else 0.dp, tween(70), label = "press")
+    val pressScale by animateFloatAsState(
+        targetValue = if (pressed && enabled) 0.955f else 1f,
+        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
+        label = "scale",
+    )
     val bg = if (enabled) style.bg else style.disabledBg ?: style.bg
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(14.dp)
     Box(
         modifier
+            .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
             .alpha(if (enabled) 1f else style.disabledAlpha)
             .clickable(interaction, indication = null, enabled = enabled, onClick = onClick),
         propagateMinConstraints = true,
@@ -76,7 +86,15 @@ fun GameButton(
         Box(
             Modifier
                 .offset(y = pressOffset)
+                .clip(shape)
                 .background(bg, shape)
+                .drawBehind {
+                    drawRect(
+                        Color.White.copy(alpha = if (enabled) 0.22f else 0.08f),
+                        topLeft = Offset.Zero,
+                        size = Size(size.width, size.height * 0.28f),
+                    )
+                }
                 .border(4.dp, BirdyColors.Ink, shape)
                 .padding(horizontal = style.padH.dp, vertical = style.padV.dp),
             contentAlignment = Alignment.Center,

@@ -98,10 +98,48 @@ class ThumbnailCacheTest {
         thumbs.thumbnail(Kind.Pattern, "plain", sunny)
         val plain = backend.visibleMeshes
         thumbs.thumbnail(Kind.Hat, "tophat", sunny)
-        assertEquals(plain + 3, backend.visibleMeshes)
+        assertEquals(plain + 4, backend.visibleMeshes)
         thumbs.thumbnail(Kind.Beak, "toucan", sunny)
-        // Round beak (2 meshes) swapped for the toucan (4 meshes); the tophat is gone again.
-        assertEquals(plain + 2, backend.visibleMeshes)
+        // Round beak (2 meshes) swapped for the 3-band toucan (6 meshes); the tophat is gone again.
+        assertEquals(plain + 4, backend.visibleMeshes)
         assertTrue(ThumbView.BY_KIND.keys.containsAll(listOf(Kind.Pattern, Kind.Hat, Kind.Eyes, Kind.Beak)))
+    }
+
+    @Test
+    fun frontPatternsUseFrontCameraAndAllPartsFitInFrame() {
+        val backend = FakeBackend()
+        val thumbs = ThumbnailRenderer(backend, size = 192)
+        val sunny = Catalog.skins[0]
+        for (frontId in listOf("cheeks", "mask")) {
+            thumbs.thumbnail(Kind.Pattern, frontId, sunny)
+            assertTrue(backend.camera.position.z < 0f, "$frontId pattern must use front camera")
+        }
+        for (backId in listOf("spots", "stripes", "heart")) {
+            thumbs.thumbnail(Kind.Pattern, backId, sunny)
+            assertTrue(backend.camera.position.z > 0f, "$backId pattern must use back camera")
+        }
+        val bird = BirdRig()
+        for (kind in listOf(Kind.Hat, Kind.Eyes, Kind.Beak)) {
+            for (item in Catalog.items(kind).drop(1)) {
+                thumbs.thumbnail(kind, item.id, sunny)
+                val camera = backend.camera
+                camera.updateWorldMatrix(null)
+                camera.updateView()
+                bird.setLook(BirdLook().with(kind, item.id))
+                bird.root.updateWorldMatrix(null)
+                bird.part { it.of(kind) }.getValue(item.id).traverse { node ->
+                    if (node is Mesh) {
+                        val p = node.geometry.positions
+                        for (i in p.indices step 3) {
+                            val screen = camera.project(Vec3(p[i], p[i + 1], p[i + 2]).applyMat4(node.worldMatrix))
+                            assertTrue(
+                                kotlin.math.abs(screen.x) < 0.96f && kotlin.math.abs(screen.y) < 0.96f,
+                                "${kind.id}:${item.id} overflows thumbnail: $screen",
+                            )
+                        }
+                    }
+                }
+            }
+        }
     }
 }

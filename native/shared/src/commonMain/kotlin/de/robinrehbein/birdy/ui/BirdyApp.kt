@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.rotate
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
@@ -28,7 +27,6 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
-import de.robinrehbein.birdy.meta.Lang
 import de.robinrehbein.birdy.game.GameMode
 import de.robinrehbein.birdy.game.Menu
 import de.robinrehbein.birdy.game.UiCommand
@@ -36,10 +34,13 @@ import de.robinrehbein.birdy.game.UiState
 import de.robinrehbein.birdy.meta.Strings
 import de.robinrehbein.birdy.ui.screens.AchievementsScreen
 import de.robinrehbein.birdy.ui.screens.GameOverScreen
+import de.robinrehbein.birdy.ui.screens.GearIcon
 import de.robinrehbein.birdy.ui.screens.HudScreen
+import de.robinrehbein.birdy.ui.screens.LeagueScreen
 import de.robinrehbein.birdy.ui.screens.PauseScreen
 import de.robinrehbein.birdy.ui.screens.PopupOverlay
 import de.robinrehbein.birdy.ui.screens.ReviveScreen
+import de.robinrehbein.birdy.ui.screens.SettingsModal
 import de.robinrehbein.birdy.ui.screens.ShopScreen
 import de.robinrehbein.birdy.ui.screens.StartMenuScreen
 import de.robinrehbein.birdy.ui.screens.TapFxOverlay
@@ -87,12 +88,21 @@ fun BirdyApp(state: UiState, strings: Strings, onCommand: (UiCommand) -> Unit) {
         ) {
             when (state.mode) {
                 GameMode.Ready -> when (state.menu) {
-                    Menu.Start -> StartMenuScreen(state.start, state.progress.coins, state.walletBump, strings, shortScreen, onCommand)
+                    Menu.Start -> StartMenuScreen(
+                        state.start,
+                        state.progress.coins,
+                        state.walletBump,
+                        strings,
+                        shortScreen,
+                        onCommand,
+                        league = state.league,
+                        achievements = state.achievements,
+                    )
                     Menu.Shop -> state.shop?.let { ShopScreen(it, strings, onCommand, thumbnails = state.thumbnails) }
                     Menu.Achievements -> AchievementsScreen(state.achievements, strings, onCommand)
                 }
                 GameMode.Playing, GameMode.Dead -> {
-                    HudScreen(state, strings)
+                    HudScreen(state, strings, onCommand)
                     ZoneHintOverlay(state.zonesHint, sizeOf)
                     TutorialHandOverlay(state.tutorialHand, sizeOf)
                     PopupOverlay(state.popup, sizeOf)
@@ -105,7 +115,9 @@ fun BirdyApp(state: UiState, strings: Strings, onCommand: (UiCommand) -> Unit) {
                     GameOverScreen(it, state.progress.coins, state.walletBump, strings, shortScreen, onCommand)
                 }
             }
-            TopButtons(state, strings, onCommand)
+            TopButtons(state, onCommand)
+            if (state.leagueOpen) LeagueScreen(state.league, strings, onCommand)
+            if (state.settingsOpen) SettingsModal(state, strings, onCommand)
             // `#wallet`: shown outside runs; on game over only when the panel leaves room.
             val walletVisible = when (state.mode) {
                 GameMode.Ready -> true
@@ -137,36 +149,22 @@ fun BirdyApp(state: UiState, strings: Strings, onCommand: (UiCommand) -> Unit) {
 }
 
 /**
- * `#mute` (always) and `#lang-btn` (hidden during a run) in the top-left corner (style.css
- * `#mute`, `#lang-btn`): tan chips with an ink border and a 3 px lip.
+ * Top-left utility chips outside active flight: Mute/Sound and Settings modal trigger.
+ * During active flight (`Playing` / `Dead`), `HudScreen` shows a dedicated Pause button instead.
  */
 @Composable
-private fun TopButtons(state: UiState, strings: Strings, onCommand: (UiCommand) -> Unit) {
+private fun TopButtons(state: UiState, onCommand: (UiCommand) -> Unit) {
+    val inRun = state.mode == GameMode.Playing || state.mode == GameMode.Dead
+    if (inRun) return
     androidx.compose.foundation.layout.Row(
         Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(start = 14.dp, top = 16.dp),
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
     ) {
         CornerChip(onClick = { onCommand(UiCommand.SetMuted(!state.muted)) }) {
-            GameIcon(if (state.muted) "mute" else "sound", size = 26.dp)
+            GameIcon(if (state.muted) "mute" else "sound", size = 25.dp)
         }
-        val inRun = state.mode == GameMode.Playing || state.mode == GameMode.Dead
-        if (!inRun) {
-            CornerChip(onClick = { onCommand(UiCommand.SetReminders(!state.remindersOn)) }) {
-                // The gift icon doubles as the "daily reminder" symbol; dimmed when switched off.
-                GameIcon("gift", size = 26.dp, modifier = Modifier.alpha(if (state.remindersOn) 1f else 0.35f))
-            }
-            CornerChip(onClick = {
-                onCommand(UiCommand.SetLang(if (state.lang == Lang.DE) Lang.EN else Lang.DE))
-            }) {
-                androidx.compose.foundation.text.BasicText(
-                    strings.t("lang"),
-                    style = androidx.compose.ui.text.TextStyle(
-                        fontFamily = displayFont(),
-                        fontSize = 15.sp,
-                        color = BirdyColors.Ink,
-                    ),
-                )
-            }
+        CornerChip(onClick = { onCommand(UiCommand.OpenSettings(true)) }) {
+            GearIcon(size = 22.dp)
         }
     }
 }
@@ -184,7 +182,7 @@ private fun CornerChip(onClick: () -> Unit, content: @Composable () -> Unit) {
         Box(
             Modifier
                 .matchParentSize()
-                .background(BirdyColors.Panel.copy(alpha = 0.9f), shape)
+                .background(BirdyColors.Panel.copy(alpha = 0.94f), shape)
                 .border(3.dp, BirdyColors.Ink, shape),
         )
         Box(Modifier.align(Alignment.Center).padding(horizontal = 10.dp)) { content() }

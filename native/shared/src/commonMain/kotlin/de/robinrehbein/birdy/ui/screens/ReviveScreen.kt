@@ -1,6 +1,7 @@
 package de.robinrehbein.birdy.ui.screens
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,30 +23,44 @@ import de.robinrehbein.birdy.ui.ProgressBar
 import de.robinrehbein.birdy.ui.Scrim
 
 /**
- * "Weiterfliegen?" offer after a crash near the record (main-b.md §5.1): a countdown bar, the
- * pay button (rewarded ad, or coins once automatic ads were removed) and "No thanks". A tap
- * anywhere outside the buttons declines, like the countdown running out (the game decides).
+ * "Weiterfliegen?" revive offer:
+ * - NO background tap-to-decline (taps outside buttons are swallowed safely).
+ * - 5.5s countdown bar with primary accept CTA (Free Daily / Watch Ad / 50 Coins).
+ * - Explicit Decline button disabled while [ReviveUi.declineLocked] (0.6s lock).
  */
 @Composable
 fun ReviveScreen(ui: ReviveUi, onCommand: (UiCommand) -> Unit, modifier: Modifier = Modifier) {
-    val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val source = remember { MutableInteractionSource() }
     Box(
-        modifier.fillMaxSize().clickable(source, indication = null) { onCommand(UiCommand.ReviveDecline) },
+        modifier
+            .fillMaxSize()
+            .clickable(source, indication = null) {}, // swallow taps; never auto-decline
         contentAlignment = Alignment.Center,
     ) {
         Scrim(Modifier.fillMaxSize())
 
         Panel(Modifier.padding(16.dp)) {
-            Heading(ui.title, Modifier.padding(bottom = 14.dp), size = 40.sp)
+            Heading(ui.title, Modifier.padding(bottom = 12.dp), size = 38.sp)
             ProgressBar(ui.percent, Modifier.fillMaxWidth().padding(bottom = 16.dp), height = 10.dp, fill = BirdyColors.Orange)
+            val acceptStyle = when {
+                ui.freeDaily -> ButtonStyle.Secondary
+                ui.coins -> ButtonStyle.Gold
+                else -> ButtonStyle.Primary
+            }
             GameButton(
                 ui.accept.label,
                 { onCommand(UiCommand.ReviveAccept) },
                 Modifier.fillMaxWidth(),
-                if (ui.coins) ButtonStyle.Gold else ButtonStyle.Primary,
+                acceptStyle,
                 enabled = ui.accept.enabled,
             )
-            GameButton(ui.decline, { onCommand(UiCommand.ReviveDecline) }, Modifier.fillMaxWidth().padding(top = 10.dp), ButtonStyle.Secondary)
+            GameButton(
+                ui.decline,
+                { onCommand(UiCommand.ReviveDecline) },
+                Modifier.fillMaxWidth().padding(top = 10.dp),
+                ButtonStyle.Secondary,
+                enabled = !ui.declineLocked,
+            )
         }
     }
 }

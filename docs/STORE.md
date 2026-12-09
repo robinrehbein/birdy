@@ -41,7 +41,7 @@ nativen Kotlin-App wurden am 29.09. für Deutsch und Englisch per Play-API einge
 | Hochformat, Vollbild, Bildschirm bleibt an | ✅ |
 | Rewarded Ads und optionale In-App-Käufe | ✅ Kotlin-Release auf beiden Test-Tracks; 16 dauerhafte Produkte aktiv. ⚠️ Geräte-Test und AdMob-Freigabe offen. Interstitial-Update und Werbefrei-Produkt noch nicht veröffentlicht. |
 | App-Icon 512×512 | ✅ `docs/store/icon-512.png` (eigenständig: Vogel frontal vor Regenbogen und Sonnenuntergangshimmel) |
-| Feature-Grafik 1024×500 | ✅ `docs/store/feature-birdy-1024x500.png` (DE), `docs/store/feature-birdy-1024x500-en.png` (EN). Das Render-Skript `scripts/render-assets.mjs` (JS-Tooling) wurde mit dem Web-Build entfernt; neue Grafiken müssen manuell oder mit einem neuen Skript auf Basis der nativen Screenshots (`native/screenshots`, siehe unten) erzeugt werden. |
+| Feature-Grafik 1024×500 | ✅ `docs/store/feature-birdy-1024x500.png` (DE), `docs/store/feature-birdy-1024x500-en.png` (EN). Für neue Store-Screenshots mit Action-Headlines existiert `scripts/generate_store_assets.py` (Ausgabe in `docs/store/generated/{de,en}/`). |
 | Screenshots 1080×1920 | ✅ Je sieben native Kotlin-Screenshots für `de-DE` und `en-US` am 29.09. in Play eingereicht. Der [Screenshot-Workflow](https://github.com/robinrehbein/birdy/actions/workflows/store-screenshots.yml) erzeugt 24 echte Spielszenen pro Sprache; lokal liegen noch ältere Web-Bilder unter `docs/store/`. |
 | Store-Texte DE/EN | ✅ am 29.09. per Play-API eingereicht; Play führt Vorabprüfungen aus |
 | Lokale Erinnerungen | ✅ `POST_NOTIFICATIONS` (ab Android 13, einmalig nach dem 3. Spiel) und `RECEIVE_BOOT_COMPLETED`; Alarm über `AlarmManager` (inexakt), kein Server. In der Datensicherheit **keine** zusätzliche Datenerhebung angeben; Datenschutzerklärung enthält den Abschnitt „Erinnerungen“. Auf einem Android-13-Gerät prüfen: Abfrage, Ablehnung, Ausschalter oben links. |
@@ -248,3 +248,48 @@ und angezeigt. Sie erheben und übertragen keine Daten und ändern die Angaben i
 | Wortlaut | „Flappy“ kommt in Store-Texten, README und Code nicht mehr vor. | erledigt |
 | Schrift „Lilita One“ | SIL Open Font License, kommerziell nutzbar. | ok |
 | Musik und Sounds | im Code erzeugt, keine fremden Samples | ok |
+
+---
+
+## Lokalisierte Store-Einträge & ASO-Keyword-Leitfaden (Top-10-Märkte)
+
+Alle Titel halten das Play-Limit von **max. 30 Zeichen**, alle Kurzbeschreibungen **max. 80 Zeichen** ein.
+In der Play Console werden mindestens diese 10 Store-Lokalisierungen gepflegt (passend zu `Lang.entries` und `res/values-{es,pt,fr,it,tr,in,ja,ko}/strings.xml`):
+
+| Markt / Locale | Titel (≤ 30) | Kurzbeschreibung (≤ 80) | Primäre ASO-Keywords & Fokus |
+|---|---|---|---|
+| **DE** (`de-DE`) | `Birdy – Wischen & Fliegen` (25) | `Wischen, ausweichen, durchfliegen – ein Ein-Finger-Flieger in Low-Poly-3D.` (74) | `Arcade Spiel`, `Vogel Spiel`, `Ein-Finger-Spiel`, `Endlos-Flieger`, `Offline Arcade`, `Low Poly 3D`, `Highscore` |
+| **EN** (`en-US`) | `Birdy – Swipe & Fly` (19) | `Swipe, dodge, fly through – a one-finger low-poly 3D flyer.` (59) | `arcade flyer`, `one finger game`, `endless bird game`, `3d dodge game`, `casual arcade`, `offline game`, `high score` |
+| **ES** (`es-ES` / `es-419`) | `Birdy – Desliza y Vuela` (23) | `Desliza, esquiva y vuela en 3D: arcade rápido con un solo dedo.` (63) | `juego de pájaro`, `arcade 3d`, `juego sin internet`, `un solo dedo`, `esquivar obstáculos`, `vuelo infinito` |
+| **PT-BR** (`pt-BR`) | `Birdy – Deslize e Voe` (21) | `Deslize, desvie e voe pelos canos – arcade 3D ágil com um dedo.` (64) | `jogo de passarinho`, `arcade 3d`, `jogo offline`, `um dedo`, `desviar de canos`, `jogo casual leve` |
+| **FR** (`fr-FR`) | `Birdy – Glisse et Vole` (22) | `Glissez, esquivez et volez en 3D : un jeu d'arcade à un doigt.` (62) | `jeu d'oiseau`, `arcade 3d`, `jeu hors ligne`, `un seul doigt`, `réflexes`, `score infini`, `low poly` |
+| **IT** (`it-IT`) | `Birdy – Scorri e Vola` (21) | `Scorri, schiva e vola tra i tubi: arcade 3D veloce con un dito.` (63) | `gioco uccello`, `arcade 3d`, `gioco offline`, `un dito`, `schiva ostacoli`, `gioco casual veloce` |
+| **TR** (`tr-TR`) | `Birdy – Kaydır ve Uç` (20) | `Kaydır, kaçın ve borulardan geç – tek parmakla 3D arcade uçuş.` (63) | `kuş oyunu`, `3d arcade`, `internetsiz oyun`, `tek parmak`, `engel aşma`, `rekor kırma`, `refleks oyunu` |
+| **ID** (`id`) | `Birdy – Geser & Terbang` (23) | `Geser, hindari rintangan & terbang – arcade 3D seru satu jari.` (63) | `game burung`, `arcade 3d`, `game offline ringan`, `satu jari`, `hindari pipa`, `skor tertinggi` |
+| **JA** (`ja-JP`) | `Birdy – スワイプ飛行アクション` (18) | `スワイプで避けて飛ぶ！片手で遊べる爽快ローポリ3Dアーケード。` (32) | `片手ゲーム`, `鳥ゲーム`, `3Dアーケード`, `暇つぶし`, `オフラインゲーム`, `スワイプアクション`, `ハイスコア` |
+| **KO** (`ko-KR`) | `Birdy – 스와이프 & 플라이` (17) | `스와이프로 피하고 날아오르자! 한 손으로 즐기는 3D 아케이드 비행.` (37) | `한손 게임`, `새 게임`, `3D 아케이드`, `킬링타임`, `오프라인 게임`, `스와이프 액션`, `최고 기록` |
+
+### Hinweise zur Keyword-Pflege & Konversion (ASO)
+
+- **Keine geschützten Marken in Metadaten:** Niemals „Flappy Bird“, „Mario“ oder „Crossy Road“ im Titel, in der Kurzbeschreibung oder in der Langbeschreibung verwenden (Play-Spam-/Impersonation-Richtlinie).
+- **Erste 2 Zeilen der Langbeschreibung:** Die ersten ~160 Zeichen direkt vor „Mehr ansehen“ sollten den Core-Loop („Ein-Finger-Steuerung: wischen zum Spurwechsel, tippen zum Flattern“) plus Haupt-Differenziator („4 Zonen, Fever-Combo, wöchentliche Ligen & Vogel-Werkstatt“) enthalten.
+- **Lokale Preis- & Feature-Synchronisation:** Sobald das Starter-Paket (`birdy_starter_pack`) und die wöchentlichen Ligen live gehen, den Monetarisierungs-Absatz in der Beschreibung (bisher „höchstens dreimal täglich“) auf die aktuelle Pacing-Regelung sowie das Starter-Paket aktualisieren.
+- **Asset-Pipeline:** Store-Screenshots mit lokalisierten Action-Headlines über `python3 scripts/generate_store_assets.py` erzeugen (siehe auch [`docs/ASO_GROWTH.md`](ASO_GROWTH.md)).
+
+---
+
+## Checkliste: Kommerzielle Lizenz & Marken-Schutz (vor Public Launch)
+
+- [ ] **Markenrecherche „Birdy“ abschließen:**
+  - [ ] Recherche beim **DPMA** (DE), **EUIPO** (EU) und **WIPO Global Brand Database** (US/Intl.) für die Nizza-Klassen **9** (Computerspiele/Apps) und **41** (Online-Spiele/Unterhaltung).
+  - [ ] Prüfen, ob ältere verwechslungsfähige Marken für mobile Arcade-/Vogelspiele existieren; bei Konfliktrisiko rechtzeitig Untertitel-Marke (z. B. *Birdy: Sky Lanes*) oder Namens-Pivot vorbereiten.
+  - [ ] Dokumentation der Recherche-Ergebnisse inkl. Datum archivieren.
+- [ ] **Kommerzielle Lizenz-Strategie bereinigen:**
+  - [ ] Aktuell liegt im Repository-Root eine **MIT-Lizenz** (`README.md`). Vor einem kommerziellen Top-100-Push entscheiden:
+    1. Proprietären/neuen Code (Monetarisierung, Ligen, Live-Ops, finale UI-Assets) in ein privates Repo oder unter eigene kommerzielle Lizenz stellen, damit keine 1:1-Klone im Store erscheinen.
+    2. Drittlizenzen sauber trennen und behalten: `Lilita One` & `Fredoka` unter **SIL OFL 1.1** (`native/licenses/OFL.txt`, `docs/ASSETS.md`), Kotlin/Compose/AdMob/Play-Billing-Abhängigkeiten gemäß deren Lizenzbedingungen.
+- [ ] **Store- & Policy-Abschlussprüfung:**
+  - [ ] `app-ads.txt` unter `https://robinrehbein.github.io/app-ads.txt` aktiv und mit AdMob-Publisher-ID verknüpft.
+  - [ ] Datenschutzerklärung (`https://robinrehbein.github.io/birdy/privacy/`) deckt Analytics/Crashlytics, AdMob/Mediation und Play Billing in DE + EN (und ggf. Links für weitere Märkte) ab.
+  - [ ] Play-Datensicherheit, Alterszielgruppe (13+ / 16+ für Ads) und `AD_ID`-Deklaration stimmen mit dem Release-AAB überein.
+

@@ -1,54 +1,86 @@
 package de.robinrehbein.birdy.ui.screens
 
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalUriHandler
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.robinrehbein.birdy.game.AchievementsUi
 import de.robinrehbein.birdy.game.MissionUi
 import de.robinrehbein.birdy.game.StartMenuUi
 import de.robinrehbein.birdy.game.UiCommand
+import de.robinrehbein.birdy.meta.LeagueStanding
 import de.robinrehbein.birdy.meta.Strings
+import de.robinrehbein.birdy.platform.RewardKind
 import de.robinrehbein.birdy.ui.BirdyColors
 import de.robinrehbein.birdy.ui.ButtonStyle
-import de.robinrehbein.birdy.ui.CoinChip
 import de.robinrehbein.birdy.ui.GameButton
 import de.robinrehbein.birdy.ui.GameIcon
+import de.robinrehbein.birdy.ui.Heading
+import de.robinrehbein.birdy.ui.IconStyle
 import de.robinrehbein.birdy.ui.OutlinedText
 import de.robinrehbein.birdy.ui.Panel
 import de.robinrehbein.birdy.ui.ProgressBar
 import de.robinrehbein.birdy.ui.RichText
-import de.robinrehbein.birdy.ui.TextLink
+import de.robinrehbein.birdy.ui.Scrim
 import de.robinrehbein.birdy.ui.bodyFont
 import de.robinrehbein.birdy.ui.displayFont
 
 /** index.html `.privacy-link` target. */
 const val PRIVACY_URL = "https://robinrehbein.github.io/birdy/privacy/"
 
-/** Start menu (`#start`, main-b.md §6): title, best, how-to/missions, gift/streak, main buttons. */
+private val ICON_PREFIX = Regex("^\\[\\w+\\]\\s*")
+
+/**
+ * Decluttered hero start menu: keeps the central 3/4-front 3D bird completely unobstructed,
+ * with a pulsing PLAY CTA, contextual Gift / Daily Box / Start-Boost pills, and compact icon
+ * badges with notification dots for Shop, Missions, Weekly League, and Achievements.
+ */
 @Composable
 fun StartMenuScreen(
     ui: StartMenuUi,
@@ -58,8 +90,12 @@ fun StartMenuScreen(
     shortScreen: Boolean,
     onCommand: (UiCommand) -> Unit,
     modifier: Modifier = Modifier,
+    league: LeagueStanding? = null,
+    achievements: AchievementsUi = AchievementsUi(),
 ) {
     val frame = de.robinrehbein.birdy.ui.rememberMenuFrameReporter(de.robinrehbein.birdy.game.Menu.Start, onCommand)
+    var missionsOpen by remember { mutableStateOf(false) }
+
     Box(
         modifier
             .fillMaxSize()
@@ -67,14 +103,14 @@ fun StartMenuScreen(
             .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Top))
             .clickable(
                 indication = null,
-                interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                interactionSource = remember { MutableInteractionSource() },
             ) { onCommand(UiCommand.Play) },
     ) {
+        // Top hero header
         Column(
-            Modifier.align(Alignment.TopCenter).padding(top = 60.dp).then(frame.title),
+            Modifier.align(Alignment.TopCenter).padding(top = 56.dp).then(frame.title),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            // `#start h1` pointerdown: counts toward the 5-tap dev overlay and still starts the run.
             TitleHeading(
                 Modifier.pointerInput(Unit) {
                     awaitEachGesture {
@@ -83,43 +119,267 @@ fun StartMenuScreen(
                     }
                 },
             )
-            OutlinedText("${strings.t("best")}: ${ui.best}", size = 20.sp, thickness = 2.dp, down = 2.dp)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    Modifier
+                        .background(BirdyColors.Ink.copy(alpha = 0.65f), RoundedCornerShape(50))
+                        .border(2.dp, BirdyColors.Ink, RoundedCornerShape(50))
+                        .padding(horizontal = 12.dp, vertical = 3.dp),
+                ) {
+                    OutlinedText("${strings.t("best")}: ${ui.best}", size = 16.sp, thickness = 1.5.dp, down = 1.5.dp)
+                }
+                if (!ui.firstRuns && league != null) {
+                    Box(
+                        Modifier
+                            .background(BirdyColors.Gold, RoundedCornerShape(50))
+                            .border(2.dp, BirdyColors.Ink, RoundedCornerShape(50))
+                            .clickable { onCommand(UiCommand.OpenLeague(true)) }
+                            .padding(horizontal = 10.dp, vertical = 3.dp),
+                    ) {
+                        OutlinedText("#${league.playerRank}", size = 16.sp, thickness = 1.5.dp, down = 1.5.dp)
+                    }
+                }
+            }
         }
 
-        Panel(
+        // Airy bottom action dock leaving the center bird clear
+        Column(
             Modifier
                 .align(Alignment.BottomCenter)
-                .padding(start = 16.dp, end = 16.dp, bottom = 20.dp)
+                .widthIn(max = 380.dp)
+                .padding(start = 16.dp, end = 16.dp, bottom = if (shortScreen) 14.dp else 22.dp)
                 .then(frame.panel)
                 .clickable(
                     indication = null,
-                    interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
-                ) {}, // swallow taps inside the panel so it doesn't also trigger Play
+                    interactionSource = remember { MutableInteractionSource() },
+                ) {},
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (ui.firstRuns) {
-                RichText(strings.t("howto"), size = 15.sp, font = bodyFont())
-                RichText(strings.t("keys"), size = 12.sp)
-                RichText(strings.t("legend"), size = 13.sp)
-            }
-            if (ui.giftLabel != null) {
-                GameButton(ui.giftLabel, { onCommand(UiCommand.ClaimGift) }, Modifier.fillMaxWidth().padding(bottom = 12.dp), ButtonStyle.Gift)
-            } else if (ui.streakLabel != null) {
-                RichText(ui.streakLabel, Modifier.fillMaxWidth().padding(bottom = 10.dp), size = 16.sp, color = BirdyColors.Orange, font = displayFont(), center = true)
-            }
-            if (!ui.firstRuns) MissionsBlock(ui.missions, strings)
-            GameButton(strings.t("play"), { onCommand(UiCommand.Play) }, Modifier.fillMaxWidth())
-            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                GameButton(strings.t("shop"), { onCommand(UiCommand.OpenShop(true)) }, Modifier.weight(1f), ButtonStyle.Secondary)
-                GameButton(strings.t("achievements"), { onCommand(UiCommand.OpenAchievements(true)) }, Modifier.weight(1f), ButtonStyle.Secondary)
-            }
-            Row(Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.Center) {
-                val uri = LocalUriHandler.current
-                TextLink(strings.t("privacy"), { runCatching { uri.openUri(PRIVACY_URL) } })
-                Box(Modifier.padding(start = 12.dp)) { TextLink(strings.t("adAgeSettings"), { onCommand(UiCommand.AdAgeSettings) }) }
-                if (ui.adPrivacy) {
-                    Box(Modifier.padding(start = 12.dp)) { TextLink(strings.t("adPrivacy"), { onCommand(UiCommand.AdPrivacy) }) }
+                Panel(Modifier.fillMaxWidth(), padH = 16.dp, padV = 14.dp) {
+                    RichText(strings.t("howto"), size = 14.sp, font = bodyFont(), center = true)
+                    RichText(strings.t("legend"), Modifier.padding(top = 6.dp), size = 12.sp, center = true)
+                }
+            } else {
+                // Contextual Gift / Daily Box / Start-Boost pills
+                val hasActionPills = ui.giftLabel != null || ui.dailyBoxAd != null || ui.startBoostAd != null
+                if (hasActionPills) {
+                    Column(
+                        Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (ui.giftLabel != null) {
+                            GameButton(
+                                ui.giftLabel,
+                                { onCommand(UiCommand.ClaimGift) },
+                                Modifier.fillMaxWidth(),
+                                ButtonStyle.Gift,
+                            )
+                        }
+                        if (ui.dailyBoxAd != null || ui.startBoostAd != null) {
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ui.dailyBoxAd?.let { boxBtn ->
+                                    GameButton(
+                                        boxBtn.label,
+                                        { onCommand(UiCommand.RequestRewardedAd(RewardKind.DailyBox)) },
+                                        Modifier.weight(1f),
+                                        ButtonStyle.Purple,
+                                        enabled = boxBtn.enabled,
+                                    )
+                                }
+                                ui.startBoostAd?.let { boostBtn ->
+                                    GameButton(
+                                        if (ui.startBoostArmed) "✓ [magnet]" else boostBtn.label,
+                                        { onCommand(UiCommand.RequestRewardedAd(RewardKind.StartBoost)) },
+                                        Modifier.weight(1f),
+                                        if (ui.startBoostArmed) ButtonStyle.Secondary else ButtonStyle.Blue,
+                                        enabled = boostBtn.enabled && !ui.startBoostArmed,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
+
+            // Prominent pulsing PLAY CTA
+            val pulse = rememberInfiniteTransition(label = "playPulse")
+            val playScale by pulse.animateFloat(
+                initialValue = 1f,
+                targetValue = 1.032f,
+                animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+                label = "playScale",
+            )
+            GameButton(
+                strings.t("play"),
+                { onCommand(UiCommand.Play) },
+                Modifier.fillMaxWidth().graphicsLayer { scaleX = playScale; scaleY = playScale },
+                ButtonStyle.Primary,
+            )
+
+            // Compact 4-icon navigation dock with notification dots
+            val doneMissions = ui.missions.count { it.done }
+            val totalMissions = ui.missions.size
+            val missionsDot = ui.missions.any { !it.done || it.isNew }
+            val leagueDot = league?.pendingReward != null
+
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                DockBadge(
+                    icon = "bird",
+                    label = cleanLabel(strings.t("shop")),
+                    badgeText = null,
+                    showDot = ui.dailyBoxAd != null,
+                    accent = BirdyColors.Green,
+                    onClick = { onCommand(UiCommand.OpenShop(true)) },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
+                if (!ui.firstRuns) {
+                    DockBadge(
+                        icon = "check",
+                        label = cleanLabel(strings.t("missions")),
+                        badgeText = if (totalMissions > 0) "$doneMissions/$totalMissions" else null,
+                        showDot = missionsDot,
+                        accent = BirdyColors.Orange,
+                        onClick = { missionsOpen = true },
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                    DockBadge(
+                        icon = "trophy",
+                        label = cleanLabel(strings.t("leagueTitle")),
+                        badgeText = league?.let { "#${it.playerRank}" },
+                        showDot = leagueDot,
+                        accent = BirdyColors.Gold,
+                        onClick = { onCommand(UiCommand.OpenLeague(true)) },
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
+                    )
+                }
+                DockBadge(
+                    icon = "star",
+                    label = cleanLabel(strings.t("achievements")),
+                    badgeText = if (achievements.list.isNotEmpty()) "${achievements.doneCount}/${achievements.list.size}" else null,
+                    showDot = false,
+                    accent = BirdyColors.Purple,
+                    onClick = { onCommand(UiCommand.OpenAchievements(true)) },
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                )
+            }
+        }
+
+        if (missionsOpen) {
+            MissionsModal(
+                missions = ui.missions,
+                streakLabel = ui.streakLabel,
+                strings = strings,
+                onDismiss = { missionsOpen = false },
+            )
+        }
+    }
+}
+
+@Composable
+private fun DockBadge(
+    icon: String,
+    label: String,
+    badgeText: String?,
+    showDot: Boolean,
+    accent: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(14.dp)
+    Box(modifier.clickable(onClick = onClick)) {
+        Box(Modifier.matchParentSize().offset(y = 3.dp).background(BirdyColors.Ink, shape))
+        Column(
+            Modifier
+                .fillMaxSize()
+                .background(BirdyColors.Panel, shape)
+                .border(3.dp, BirdyColors.Ink, shape)
+                .padding(horizontal = 4.dp, vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
+        ) {
+            GameIcon(icon, size = 24.dp, style = IconStyle.Badge)
+            BasicText(
+                label,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                style = TextStyle(
+                    fontFamily = displayFont(),
+                    fontSize = 10.sp,
+                    lineHeight = 11.sp,
+                    color = BirdyColors.Ink,
+                    textAlign = TextAlign.Center,
+                ),
+            )
+            if (badgeText != null) {
+                Box(
+                    Modifier
+                        .background(accent.copy(alpha = 0.25f), RoundedCornerShape(50))
+                        .padding(horizontal = 6.dp, vertical = 1.dp),
+                ) {
+                    BasicText(
+                        badgeText,
+                        maxLines = 1,
+                        style = TextStyle(fontFamily = bodyFont(), fontSize = 10.sp, color = BirdyColors.Ink),
+                    )
+                }
+            }
+        }
+        if (showDot) {
+            Box(
+                Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 2.dp, y = (-2).dp)
+                    .size(12.dp)
+                    .background(BirdyColors.Danger, CircleShape)
+                    .border(2.dp, BirdyColors.Ink, CircleShape),
+            )
+        }
+    }
+}
+
+@Composable
+private fun MissionsModal(
+    missions: List<MissionUi>,
+    streakLabel: String?,
+    strings: Strings,
+    onDismiss: () -> Unit,
+) {
+    val source = remember { MutableInteractionSource() }
+    Box(
+        Modifier.fillMaxSize().clickable(source, indication = null) { onDismiss() },
+        contentAlignment = Alignment.Center,
+    ) {
+        Scrim(Modifier.fillMaxSize())
+        Panel(
+            Modifier
+                .padding(16.dp)
+                .clickable(remember { MutableInteractionSource() }, indication = null) {},
+            padV = 18.dp,
+        ) {
+            Heading(strings.t("missions"), Modifier.padding(bottom = 10.dp), size = 30.sp)
+            if (streakLabel != null) {
+                RichText(
+                    streakLabel,
+                    Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    size = 15.sp,
+                    color = BirdyColors.Orange,
+                    font = displayFont(),
+                    center = true,
+                )
+            }
+            Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                for (m in missions) MissionRow(m)
+            }
+            GameButton(strings.t("back"), onDismiss, Modifier.fillMaxWidth(), ButtonStyle.Secondary)
         }
     }
 }
@@ -140,34 +400,22 @@ private fun TitleHeading(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun MissionsBlock(missions: List<MissionUi>, strings: Strings) {
-    // `.missions`: centred orange h3, rows 6px apart, 14px below the block.
-    Column(Modifier.fillMaxWidth().padding(bottom = 14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        androidx.compose.foundation.text.BasicText(
-            strings.t("missions"),
-            Modifier.padding(bottom = 3.dp),
-            style = androidx.compose.ui.text.TextStyle(fontFamily = displayFont(), fontSize = 18.sp, color = BirdyColors.Orange),
-        )
-        for (m in missions) MissionRow(m)
-    }
-}
-
-@Composable
 internal fun MissionRow(m: MissionUi, modifier: Modifier = Modifier) {
-    // `.mission`: inset card, text + reward on one row, the progress bar spanning below it.
     Column(
         modifier
             .fillMaxWidth()
-            .padding(vertical = 3.dp)
+            .padding(vertical = 2.dp)
             .background(if (m.done) BirdyColors.MissionDone else BirdyColors.PanelInset, RoundedCornerShape(10.dp))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            if (m.done) GameIcon("check", size = 16.dp)
+            if (m.done) GameIcon("check", size = 16.dp, modifier = Modifier.padding(end = 4.dp))
             RichText(m.text, Modifier.weight(1f).padding(end = 8.dp), size = 14.sp)
             OutlinedText("+${m.reward}", size = 15.sp, thickness = 0.dp, down = 2.dp)
         }
         ProgressBar(m.percent, Modifier.fillMaxWidth())
     }
 }
+
+internal fun cleanLabel(raw: String): String = raw.replace(ICON_PREFIX, "").trim()

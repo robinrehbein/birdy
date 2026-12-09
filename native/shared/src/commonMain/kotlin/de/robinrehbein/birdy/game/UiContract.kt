@@ -2,6 +2,7 @@ package de.robinrehbein.birdy.game
 
 import de.robinrehbein.birdy.meta.Kind
 import de.robinrehbein.birdy.meta.Lang
+import de.robinrehbein.birdy.meta.LeagueStanding
 import de.robinrehbein.birdy.meta.ProgressData
 import de.robinrehbein.birdy.platform.AdsStatus
 import de.robinrehbein.birdy.platform.BillingStatus
@@ -91,6 +92,18 @@ data class UiState(
     val drawCalls: Int = 0,
     /** Ready-made dev overlay text `"{fps} fps · {dc} dc · Q{q}"`, null while hidden. */
     val fpsText: String? = null,
+    /** Current weekly league standing (for menu/game-over league UI). */
+    val league: LeagueStanding? = null,
+    /** Active near-miss combo multiplier (1x, 2x, 3x, 5x). */
+    val comboMultiplier: Int = 1,
+    /** True while near-miss Fever mode is active. */
+    val feverActive: Boolean = false,
+    /** Progress 0f..1f within the current 10-row zone. */
+    val zoneProgress: Float = 0f,
+    /** True while the Settings modal is open. */
+    val settingsOpen: Boolean = false,
+    /** True while the Weekly League modal is open. */
+    val leagueOpen: Boolean = false,
 )
 
 /** A toast line (i18n key + params, may contain [icon] tags); [id] restarts the animation. */
@@ -165,6 +178,11 @@ data class StartMenuUi(
     val streakLabel: String? = null,
     /** UMP requires a privacy-options entry point. */
     val adPrivacy: Boolean = false,
+    /** Optional rewarded Start-Boost button (Magnet at run start). */
+    val startBoostAd: ButtonUi? = null,
+    val startBoostArmed: Boolean = false,
+    /** Optional daily bonus box rewarded button (+50 coins once/day). */
+    val dailyBoxAd: ButtonUi? = null,
 )
 
 /** One achievement row (`renderAchievements`). */
@@ -206,6 +224,19 @@ enum class ShopTab(val id: String, val icon: String, val kind: Kind?) {
     }
 }
 
+/** Consolidated 4-tab shop categories (`ShopCategory`). */
+enum class ShopCategory(val titleKey: String, val icon: String, val tabs: List<ShopTab>) {
+    Bird("shopCatBird", "bird", listOf(ShopTab.Skin, ShopTab.Pattern, ShopTab.Hat, ShopTab.Eyes, ShopTab.Beak)),
+    Style("shopCatStyle", "globe", listOf(ShopTab.Trail, ShopTab.World, ShopTab.Pipe)),
+    Power("shopCatPower", "bolt", listOf(ShopTab.Upgrade)),
+    Deals("shopCatDeals", "star", emptyList()),
+    ;
+
+    companion object {
+        fun of(tab: ShopTab): ShopCategory = entries.firstOrNull { tab in it.tabs } ?: Bird
+    }
+}
+
 /** A button's label (rich text) and enabled state. */
 data class ButtonUi(val label: String, val enabled: Boolean = true)
 
@@ -232,6 +263,7 @@ data class ShopTileUi(
 
 /** Everything `renderShop()` / `renderUpgrades()` shows. */
 data class ShopUi(
+    val category: ShopCategory = ShopCategory.Bird,
     val tab: ShopTab,
     val selectedId: String,
     val tiles: List<ShopTileUi>,
@@ -251,6 +283,9 @@ data class ShopUi(
     val realBuy: ButtonUi?,
     val realBuyProductId: String?,
     val removeAdsBuy: ButtonUi? = null,
+    val starterPackBuy: ButtonUi? = null,
+    val starterPackOwned: Boolean = false,
+    val dailyBoxAd: ButtonUi? = null,
     val billingBusy: Boolean,
 )
 
@@ -264,6 +299,8 @@ data class ReviveUi(
     val accept: ButtonUi,
     val coins: Boolean,
     val decline: String,
+    val declineLocked: Boolean = false,
+    val freeDaily: Boolean = false,
 )
 
 /** Game-over details (`showGameOver`, `renderNextUnlock`). */
@@ -291,6 +328,9 @@ data class GameOverUi(
     val missionsSummary: String? = null,
     /** Gold "+N coins (ad)" button, null unless eligible (see `MenuTexts.doubleCoins`). */
     val doubleCoins: ButtonUi? = null,
+    /** Optional rewarded Start-Boost CTA for the next run. */
+    val startBoostAd: ButtonUi? = null,
+    val startBoostArmed: Boolean = false,
 )
 
 /** The cheapest cosmetic not owned yet; [ready] = affordable (glowing shortcut into the shop). */
@@ -348,6 +388,12 @@ sealed class UiCommand {
     data object NextUnlock : UiCommand()
     /** Shop tab including upgrades. */
     data class SelectShopTab(val tab: de.robinrehbein.birdy.game.ShopTab) : UiCommand()
+    /** Consolidated shop category tab. */
+    data class SelectShopCategory(val category: ShopCategory) : UiCommand()
+    /** Open or close the Settings modal. */
+    data class OpenSettings(val open: Boolean) : UiCommand()
+    /** Open or close the Weekly League modal. */
+    data class OpenLeague(val open: Boolean) : UiCommand()
     /** The shop's main button (buy / select / upgrade) for the selected tile. */
     data object ShopAction : UiCommand()
     /** Reward-ad or style-pass button: the game checks the guards and emits [UiEffect.ShowRewardedAd]. */
@@ -376,6 +422,10 @@ sealed class UiCommand {
     data object ReviveAccept : UiCommand()
     /** Revive offer: "No thanks" or a tap outside the panel; the normal game over follows. */
     data object ReviveDecline : UiCommand()
+    /** Share the game-over score card via the native OS share sheet. */
+    data object ShareScore : UiCommand()
+    /** Claim any pending weekly league coin reward. */
+    data object ClaimLeagueReward : UiCommand()
 }
 
 /** One-off requests from the game to the app shell (need an Activity). */
@@ -386,6 +436,8 @@ sealed class UiEffect {
     data class LaunchPurchase(val productId: String) : UiEffect()
     data object ShowPrivacyOptions : UiEffect()
     data object ShowAgeSettings : UiEffect()
+    data object RequestReview : UiEffect()
+    data class ShareScore(val score: Int, val best: Int, val isNewBest: Boolean, val lang: Lang) : UiEffect()
 }
 
 /** JS `Math.round` (half up, also for negatives). */

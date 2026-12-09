@@ -10,9 +10,9 @@ enum class Kind(val id: String) {
     }
 }
 
-/** `{ de, en }` text pair (i18n.js `L()` picks one). */
+/** `{ de, en }` text pair (`DE -> de`, all other languages fall back to `en`). */
 data class LocalizedText(val de: String, val en: String) {
-    fun get(lang: Lang): String = if (lang == Lang.EN) en else de
+    fun get(lang: Lang): String = if (lang == Lang.DE) de else en
 }
 
 /** One shop entry; colours are exact JS `0xRRGGBB` ints. See docs/native/golden/meta-catalog.json. */
@@ -103,7 +103,9 @@ data class ZoneBiome(
  * Static shop data (catalog.js). Every kind's first entry is free and always owned.
  */
 object Catalog {
-    const val UPGRADE_MAX = 3
+    const val UPGRADE_MAX = 5
+
+    fun coinMultiplier(level: Int): Double = 1.0 + 0.2 * level.coerceIn(0, UPGRADE_MAX)
 
     val skins: List<SkinItem> = listOf(
         SkinItem("sunny", LocalizedText("Sunny", "Sunny"), 0, 0xf7d23e, 0xfff3c4, 0xfff6d5, 0xf6e3a1, 0xf2c230, 0xf57c21, 0xe0521b),
@@ -249,14 +251,15 @@ object Catalog {
         PipeItem("candy", LocalizedText("Bonbon", "Candy"), 1100, PipeColors(0xff6fa8, 0xffffff, 0xd9407c)),
         PipeItem("ice", LocalizedText("Eis", "Ice"), 1300, PipeColors(0x5fc6e6, 0xe6fbff, 0x3a93b8)),
         PipeItem("lava", LocalizedText("Lava", "Lava"), 1600, PipeColors(0xe0452e, 0xffc93c, 0x8f2418)),
-        PipeItem("gold", LocalizedText("Gold", "Gold"), 2200, PipeColors(0xffc629, 0xfff1b0, 0xd99a00)),
+        PipeItem("gold", LocalizedText("Gold", "Gold"), 2200, PipeColors(0xffc629, 0xfff1b0, 0xd99a00, metal = true)),
     )
 
     val upgrades: List<Upgrade> = listOf(
-        Upgrade("star", "rainbow", LocalizedText("Regenbogen", "Rainbow"), LocalizedText("+1,5 s unverwundbar pro Stufe", "+1.5 s invincible per level"), listOf(300, 800, 1800)),
-        Upgrade("magnet", "magnet", LocalizedText("Magnet", "Magnet"), LocalizedText("+3 s und größere Reichweite pro Stufe", "+3 s and wider reach per level"), listOf(300, 800, 1800)),
-        Upgrade("mini", "mushroom", LocalizedText("Mini-Vogel", "Mini Bird"), LocalizedText("+3 s klein pro Stufe", "+3 s tiny per level"), listOf(300, 800, 1800)),
-        Upgrade("luck", "clover", LocalizedText("Glückspilz", "Lucky"), LocalizedText("Power-ups tauchen öfter auf", "Power-ups show up more often"), listOf(500, 1200, 2500)),
+        Upgrade("star", "rainbow", LocalizedText("Regenbogen", "Rainbow"), LocalizedText("+1,5 s unverwundbar pro Stufe", "+1.5 s invincible per level"), listOf(300, 800, 1800, 3500, 6000)),
+        Upgrade("magnet", "magnet", LocalizedText("Magnet", "Magnet"), LocalizedText("+3 s und größere Reichweite pro Stufe", "+3 s and wider reach per level"), listOf(300, 800, 1800, 3500, 6000)),
+        Upgrade("mini", "mushroom", LocalizedText("Mini-Vogel", "Mini Bird"), LocalizedText("+3 s klein pro Stufe", "+3 s tiny per level"), listOf(300, 800, 1800, 3500, 6000)),
+        Upgrade("luck", "clover", LocalizedText("Glückspilz", "Lucky"), LocalizedText("Power-ups tauchen öfter auf", "Power-ups show up more often"), listOf(500, 1200, 2500, 4500, 7500)),
+        Upgrade("coins", "coin", LocalizedText("Münz-Boost", "Coin Boost"), LocalizedText("+20 % mehr Münzen pro Stufe", "+20% more coins per level"), listOf(400, 1000, 2200, 4200, 7000)),
     )
 
     /** biomes.js `BIOMES`: 4 fixed zones the run rotates through every ~10-15 rows. */

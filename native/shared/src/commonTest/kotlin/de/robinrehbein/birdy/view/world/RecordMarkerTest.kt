@@ -25,6 +25,21 @@ class RecordMarkerTest {
     }
 
     @Test
+    fun accentedAndNonLatinLabelsProduceReadableGeometry() {
+        for (text in listOf("RÉCORD 42", "RECORDE 15", "RECORD 8", "REKOR 11", "ベスト 32", "최고 32")) {
+            val g = RecordMarker.labelGeometry(text)
+            val b = g.computeBoundingBox()
+            assertTrue(!b.isEmpty, text)
+            assertTrue(b.max.x - b.min.x <= RecordMarker.BANNER_W - 0.5f, "$text is wider than the banner")
+            assertTrue(b.max.y - b.min.y <= RecordMarker.BANNER_H - 0.8f, "$text is taller than the banner")
+            assertTrue(b.max.y - b.min.y > 0.5f, "$text must render real letter strokes, not a 0.001 box")
+        }
+        val jp = RecordMarker.labelGeometry("ベスト 32")
+        val best = RecordMarker.labelGeometry("BEST 32")
+        assertTrue(jp.vertexCount == best.vertexCount, "non-Latin prefix falls back cleanly to BEST")
+    }
+
+    @Test
     fun bannerHangsAboveTheFlightCeiling() {
         // The bird (centre clamped to the ceiling) never flies through the banner.
         val birdTop = Tuning.CEILING + Tuning.BIRD_RADIUS

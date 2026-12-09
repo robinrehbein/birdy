@@ -41,19 +41,37 @@ class BlobShadow {
 
 /**
  * Height marker (main.js `updateMarker`): a ring at the next row, in the bird's lane and at the
- * bird's height; green = would pass right now, red = would hit. Always on top and billboarded.
+ * bird's height; green = would pass right now, red = would hit. Always on top, billboarded, and
+ * backed by a dark high-contrast outline ring so it stays readable over bright zones and cacti.
  */
 class HeightMarker {
+    private val outlineMat = BasicMaterial().apply {
+        color.setHex(0x11161c)
+        transparent = true
+        opacity = 0f
+        depthTest = false
+        depthWrite = false
+        fog = false
+    }
+    val outline = Mesh(
+        Primitives.ring(0.14, 0.56, 24),
+        outlineMat,
+        "marker-outline",
+    ).apply {
+        renderOrder = 9
+    }
+
     val mesh = Mesh(
-        Primitives.ring(0.2, 0.36, 20),
+        Primitives.ring(0.22, 0.48, 24),
         BasicMaterial().apply {
-            color.setHex(OK); transparent = true; opacity = 0f; depthTest = false; depthWrite = false
+            color.setHex(OK); transparent = true; opacity = 0f; depthTest = false; depthWrite = false; fog = false
         },
         "marker",
     ).apply {
         renderOrder = 10
         visible = false
         quaternionOverride = Quat()
+        add(outline)
     }
 
     fun hide() {
@@ -72,8 +90,10 @@ class HeightMarker {
         if (!mesh.visible || next == null) return
         val l = next.lanes[lane]
         val ok = passes(l.blocked, birdY, r, l.hitLow, l.hitHigh)
+        val alpha = opacityFor(z).toFloat()
         mesh.material.color.setHex(if (ok) OK else BAD)
-        mesh.material.opacity = opacityFor(z).toFloat()
+        mesh.material.opacity = alpha
+        outlineMat.opacity = alpha * 0.85f
         mesh.position.set(WorldConst.LANES[lane].toFloat(), birdY.toFloat(), (z + WorldConst.PIPE_RADIUS + 0.3).toFloat())
         mesh.scale.setScalar(scaleFor(z, tutorial, time).toFloat())
         mesh.quaternionOverride!!.set(cameraQuat)

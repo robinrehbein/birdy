@@ -32,6 +32,12 @@ object StorageKeys {
     const val REMINDER_ASKED = "birdy-reminder-asked"
     /** Native-only: set once the WebView localStorage import has completed ("1"). */
     const val MIGRATED = "birdy-native-migrated"
+    /** Native-only: in-app review gating (`newBestCount|lastRequestedMillis`). */
+    const val REVIEW_STATE = "birdy-review-state"
+    /** Native-only: weekly league state JSON. */
+    const val LEAGUE_STATE = "birdy-league-state"
+    /** Native-only: day key of the last claimed rewarded daily bonus box. */
+    const val DAILY_BOX_DAY = "birdy-daily-box-day"
 
     val LEGACY_KEYS = listOf(PROGRESS, LEGACY_BEST, MUTED, LANG, QUALITY, FPS)
 }

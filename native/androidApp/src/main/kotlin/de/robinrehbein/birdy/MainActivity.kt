@@ -24,6 +24,7 @@ import de.robinrehbein.birdy.audio.AudioTrackOut
 import de.robinrehbein.birdy.engine.gl.AndroidGl
 import de.robinrehbein.birdy.engine.gl.GlRenderer
 import de.robinrehbein.birdy.game.BirdyGame
+import de.robinrehbein.birdy.game.GameMode
 import de.robinrehbein.birdy.game.UiCommand
 import de.robinrehbein.birdy.game.UiEffect
 import de.robinrehbein.birdy.game.createBirdyGame
@@ -33,9 +34,13 @@ import de.robinrehbein.birdy.platform.PlatformServices
 import de.robinrehbein.birdy.platform.SharedPrefsKeyValueStore
 import de.robinrehbein.birdy.platform.WebViewLegacyMigration
 import de.robinrehbein.birdy.platform.ads.AdMobAds
+import de.robinrehbein.birdy.platform.analytics.BirdyAnalytics
 import de.robinrehbein.birdy.platform.reminders.AndroidReminders
 import de.robinrehbein.birdy.platform.billing.PlayBilling
+import de.robinrehbein.birdy.platform.purchase.ProductIds
 import de.robinrehbein.birdy.platform.purchase.PurchaseProcessor
+import de.robinrehbein.birdy.platform.review.PlayReview
+import de.robinrehbein.birdy.platform.share.AndroidShare
 import de.robinrehbein.birdy.ui.BirdyApp
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
@@ -54,6 +59,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var ads: AdMobAds
     private lateinit var billing: PlayBilling
     private lateinit var purchases: PurchaseProcessor
+    private lateinit var analytics: BirdyAnalytics
+    private lateinit var review: PlayReview
+    private lateinit var share: AndroidShare
+    private var adsInitTriggered = false
     private var permissionCallback: ((Boolean) -> Unit)? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -70,6 +79,9 @@ class MainActivity : ComponentActivity() {
 
         ads = AdMobAds(applicationContext, isDebug = BuildConfig.DEBUG, activity = activityProvider)
         billing = PlayBilling(applicationContext, activity = activityProvider)
+        analytics = BirdyAnalytics(applicationContext)
+        review = PlayReview(applicationContext, activity = activityProvider)
+        share = AndroidShare(applicationContext, activity = activityProvider)
 
         val reminders = AndroidReminders(this)
         reminders.permissionRequester = { onResult ->
@@ -91,6 +103,9 @@ class MainActivity : ComponentActivity() {
             migration = WebViewLegacyMigration(this),
             deviceLanguage = Locale.getDefault().toLanguageTag(),
             reminders = reminders,
+            analytics = analytics,
+            review = review,
+            share = share,
         )
         game = createBirdyGame(services, GlRenderer(AndroidGl()))
         game.displayDensity = resources.displayMetrics.density.toDouble()
@@ -106,11 +121,20 @@ class MainActivity : ComponentActivity() {
             billing = billing,
             progress = { game.progress },
             runOnGame = { game.runOnGameThread(it) },
-            onGrant = { game.post(UiCommand.PurchaseGranted) },
+            onGrant = { grant ->
+                analytics.logIapPurchase(grant.productId)
+                if (grant.productId == ProductIds.STARTER_PACK) {
+                    analytics.logSkinUnlocked(ProductIds.STARTER_PACK_SKIN, "starter_pack")
+                } else if (grant.productId.startsWith("birdy_skin_")) {
+                    analytics.logSkinUnlocked(grant.productId.removePrefix("birdy_skin_"), "iap")
+                }
+                game.post(UiCommand.PurchaseGranted)
+            },
         )
         billing.onPurchaseFlowEnded = { failed -> game.post(UiCommand.PurchaseEnded(failed)) }
         billing.onRestore = { owned -> purchases.syncOwnedPurchases(owned) }
-        ads.init()
+        // Zero-Friction FTUE: ads.init() is NOT called in onCreate(); it runs once tutorialDone is true
+        // and the player is in the menu or at game over (see LaunchedEffect below).
         purchases.start()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -122,6 +146,16 @@ class MainActivity : ComponentActivity() {
         val overlay = ComposeView(this).apply {
             setContent {
             val state by game.ui.collectAsState()
+            LaunchedEffect(state.booted, state.progress.tutorialDone, state.mode) {
+                if (!adsInitTriggered &&
+                    state.booted &&
+                    state.progress.tutorialDone &&
+                    (state.mode == GameMode.Ready || state.mode == GameMode.Over)
+                ) {
+                    adsInitTriggered = true
+                    ads.init()
+                }
+            }
             LaunchedEffect(Unit) {
                 game.effects.collect { effect ->
                     when (effect) {
@@ -133,15 +167,17 @@ class MainActivity : ComponentActivity() {
                             // The effect can reach Compose before the render thread publishes
                             // its GameOver snapshot. Never show if the player has restarted.
                             val over = withTimeoutOrNull(1000) {
-                                game.ui.first { it.mode == de.robinrehbein.birdy.game.GameMode.Over }
+                                game.ui.first { it.mode == GameMode.Over }
                             } != null
-                            if (over && game.ui.value.mode == de.robinrehbein.birdy.game.GameMode.Over) {
+                            if (over && game.ui.value.mode == GameMode.Over) {
                                 ads.showInterstitial { shown -> game.post(UiCommand.InterstitialShown(shown)) }
                             }
                         }
                         is UiEffect.LaunchPurchase -> billing.launchPurchase(effect.productId)
                         UiEffect.ShowPrivacyOptions -> ads.showPrivacyOptions()
                         UiEffect.ShowAgeSettings -> ads.showAgeSettings()
+                        UiEffect.RequestReview -> review.requestReview()
+                        is UiEffect.ShareScore -> share.shareScore(effect.score, effect.best, effect.isNewBest, effect.lang)
                     }
                 }
             }

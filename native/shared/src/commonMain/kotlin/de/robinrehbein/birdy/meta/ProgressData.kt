@@ -22,6 +22,8 @@ data class ProgressData(
     /** Epoch millis; style pass active while now < this. */
     val stylePassUntil: Long = 0,
     val paidProducts: List<String> = emptyList(),
+    /** Idempotent one-time guard so Starter-Pack bonus coins are never re-granted on restore. */
+    val starterPackCoinsGranted: Boolean = false,
     val tutorialDone: Boolean = false,
     val trails: List<String> = listOf("none"),
     val trail: String = "none",

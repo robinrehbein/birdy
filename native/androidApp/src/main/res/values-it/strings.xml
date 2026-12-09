@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Birdy</string>
+    <string name="reminder_channel_name">Promemoria</string>
+    <string name="reminder_channel_description">Promemoria per regalo giornaliero e serie</string>
+</resources>

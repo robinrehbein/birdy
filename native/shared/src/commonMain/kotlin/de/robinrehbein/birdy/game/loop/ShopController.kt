@@ -3,6 +3,7 @@ package de.robinrehbein.birdy.game.loop
 import de.robinrehbein.birdy.audio.Sfx
 import de.robinrehbein.birdy.game.ButtonUi
 import de.robinrehbein.birdy.game.PowerType
+import de.robinrehbein.birdy.game.ShopCategory
 import de.robinrehbein.birdy.game.ShopTab
 import de.robinrehbein.birdy.game.ShopTileUi
 import de.robinrehbein.birdy.game.ShopUi
@@ -74,7 +75,10 @@ class ShopController(
     private val preview: ShopPreview,
     private val feedback: ShopFeedback,
     private val random: Random = Random.Default,
+    private val onSkinUnlocked: (skinId: String, source: String) -> Unit = { _, _ -> },
 ) {
+    var category: ShopCategory = ShopCategory.Bird
+        private set
     var tab: ShopTab = ShopTab.Skin
         private set
     var sel: String = progress.equipped(Kind.Skin).id
@@ -103,6 +107,7 @@ class ShopController(
 
     /** `openShop(open)` minus the menu state (the game sets `state.menu`). */
     fun open(open: Boolean) {
+        category = ShopCategory.of(tab)
         sel = defaultSel()
         if (open) {
             applyPreview()
@@ -118,13 +123,25 @@ class ShopController(
     /** Jump to [tab]/[id] (next-unlock shortcut, surprise result). */
     fun show(tab: ShopTab, id: String) {
         this.tab = tab
+        this.category = ShopCategory.of(tab)
         sel = id
         applyPreview()
     }
 
     fun selectTab(tab: ShopTab) {
         this.tab = tab
+        this.category = ShopCategory.of(tab)
         sel = defaultSel()
+        feedback.sfx(Sfx.Swoosh)
+        applyPreview()
+    }
+
+    fun selectCategory(cat: ShopCategory) {
+        this.category = cat
+        if (cat.tabs.isNotEmpty() && tab !in cat.tabs) {
+            tab = cat.tabs.first()
+            sel = defaultSel()
+        }
         feedback.sfx(Sfx.Swoosh)
         applyPreview()
     }
@@ -146,6 +163,7 @@ class ShopController(
         if (progress.owns(kind, item.id)) {
             progress.select(kind, item.id)
         } else if (progress.buy(kind, item.id)) {
+            if (kind == Kind.Skin) onSkinUnlocked(item.id, "shop_coins")
             feedback.celebrateLater(400)
             feedback.sfx(Sfx.PowerUp(PowerType.Star))
             val colors = when {
@@ -191,7 +209,9 @@ class ShopController(
         if (pool.isEmpty() || !progress.buySurprise(SURPRISE_PRICE)) return
         val (kind, item) = pool[random.nextInt(pool.size)]
         progress.grant(kind, item.id)
+        if (kind == Kind.Skin) onSkinUnlocked(item.id, "surprise")
         tab = ShopTab.of(kind)
+        category = ShopCategory.of(tab)
         sel = item.id
         feedback.sfx(Sfx.PowerUp(PowerType.Star))
         feedback.burst(MenuBurst.Confetti)
@@ -214,6 +234,7 @@ class ShopController(
             }
             RewardKind.Revive -> return // offered by the game-over flow, not the shop
             RewardKind.DoubleCoins -> return // game-over bonus, handled by GameSession
+            RewardKind.StartBoost, RewardKind.DailyBox -> return // handled by GameSession
         }
         feedback.effect(UiEffect.ShowRewardedAd(kind))
     }
@@ -239,6 +260,7 @@ class ShopController(
             }
             RewardKind.Revive -> return
             RewardKind.DoubleCoins -> return // game-over bonus, handled by GameSession
+            RewardKind.StartBoost, RewardKind.DailyBox -> return
         }
         applyPreview()
     }
@@ -261,6 +283,7 @@ class ShopController(
     /** Billing grant callback: re-apply the newly owned cosmetic. */
     fun purchaseGranted(shopOpen: Boolean) {
         feedback.toast(t("purchaseGranted"))
+        feedback.walletBump()
         preview.applyBird()
         if (shopOpen) applyPreview()
     }
@@ -268,16 +291,27 @@ class ShopController(
     private fun price(productId: String): String? = if (billing.ready) billing.products[productId]?.formattedPrice else null
 
     private fun removeAdsBuy(): ButtonUi? {
-        if (ProductIds.REMOVE_ADS in progress.data.value.paidProducts) return ButtonUi(t("removeAdsOwned"), false)
+        if (ProductIds.isAdFree(progress.data.value.paidProducts)) return ButtonUi(t("removeAdsOwned"), false)
         val formatted = price(ProductIds.REMOVE_ADS) ?: return null
         return ButtonUi(t("removeAdsBuy", "price" to formatted), !billingBusy)
     }
+
+    private fun starterPackOwned(): Boolean = ProductIds.STARTER_PACK in progress.data.value.paidProducts
+
+    private fun starterPackBuy(): ButtonUi? {
+        if (starterPackOwned()) return ButtonUi(t("selected"), false)
+        val formatted = price(ProductIds.STARTER_PACK) ?: return null
+        return ButtonUi(t("realBuy", "price" to formatted), !billingBusy)
+    }
+
+    private fun dailyBoxAd(): ButtonUi? =
+        if (progress.dailyBoxAvailable() && RewardKind.DailyBox in ads.ready) ButtonUi(t("dailyBoxAd"), true) else null
 
     // --- 3D preview and snapshot ----------------------------------------------------------------
 
     /** The 3D part of `renderShop()` / `renderUpgrades()`. */
     fun applyPreview() {
-        val kind = tab.kind
+        val kind = if (category == ShopCategory.Deals) null else tab.kind
         if (kind == null) {
             preview.applyBird()
             preview.previewTrail(trail())
@@ -364,10 +398,12 @@ class ShopController(
             isBuy = false
         }
         return ShopUi(
-            tab = tab, selectedId = item.id, tiles = tiles, name = L(item.name), desc = desc,
+            category = category, tab = tab, selectedId = item.id, tiles = tiles, name = L(item.name), desc = desc,
             action = action, actionIsBuy = isBuy, diceEnabled = diceEnabled(), surprise = surprise,
             rewardAd = rewardAd, stylePass = stylePass, adPrivacy = adPrivacy,
-            realBuy = realBuy, realBuyProductId = realBuyId, removeAdsBuy = removeAdsBuy(), billingBusy = billingBusy,
+            realBuy = realBuy, realBuyProductId = realBuyId, removeAdsBuy = removeAdsBuy(),
+            starterPackBuy = starterPackBuy(), starterPackOwned = starterPackOwned(),
+            dailyBoxAd = dailyBoxAd(), billingBusy = billingBusy,
         )
     }
 
@@ -386,11 +422,13 @@ class ShopController(
         val action = if (price == null) ButtonUi(t("maxed"), false)
         else ButtonUi(if (coins < price) t("needMore", "n" to price - coins) else t("upgrade", "n" to price), coins >= price)
         return ShopUi(
-            tab = tab, selectedId = u.id, tiles = tiles, name = L(u.name),
+            category = category, tab = tab, selectedId = u.id, tiles = tiles, name = L(u.name),
             desc = "${L(u.text)} · ${t("level", "n" to lvl, "max" to Catalog.UPGRADE_MAX)}",
             action = action, actionIsBuy = price != null, diceEnabled = diceEnabled(), surprise = surprise,
             rewardAd = rewardAd, stylePass = stylePass, adPrivacy = adPrivacy,
-            realBuy = null, realBuyProductId = null, removeAdsBuy = removeAdsBuy(), billingBusy = billingBusy,
+            realBuy = null, realBuyProductId = null, removeAdsBuy = removeAdsBuy(),
+            starterPackBuy = starterPackBuy(), starterPackOwned = starterPackOwned(),
+            dailyBoxAd = dailyBoxAd(), billingBusy = billingBusy,
         )
     }
 

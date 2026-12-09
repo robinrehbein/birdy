@@ -107,9 +107,9 @@ class ReviveTest {
     }
 
     @Test
-    fun crashBelowEightyPercentGoesStraightToGameOver() {
+    fun crashBelowThresholdGoesStraightToGameOver() {
         val h = harness(best = 20)
-        emptyRun(h, score = 15) // 15 < 16
+        emptyRun(h, score = 4) // 4 * 2 < 20 and 4 < 5
         crash(h)
         assertNull(h.state.revive)
         assertEquals(GameMode.Over, h.state.mode)
@@ -117,20 +117,37 @@ class ReviveTest {
 
     @Test
     fun eligibilityRules() {
-        // Record below 10: never.
-        harness(best = 9).let { h ->
-            emptyRun(h, score = 9)
+        assertEquals(3, Tuning.REVIVE_MIN_BEST)
+        assertEquals(5.5, Tuning.REVIVE_OFFER_TIME)
+        assertEquals(0.6, Tuning.REVIVE_DECLINE_LOCK)
+        assertEquals(50, Tuning.REVIVE_COINS)
+
+        // Prior record below 3: never.
+        harness(best = 2).let { h ->
+            emptyRun(h, score = 5)
             crash(h)
             assertEquals(GameMode.Over, h.state.mode)
         }
-        // Exactly 80 % of the record (and a new record) qualify.
-        harness(best = 10).let { h ->
-            emptyRun(h, score = 8)
-            assertTrue(h.sim.reviveEligible())
-            h.state.score = 12
-            assertTrue(h.sim.reviveEligible())
-            h.state.score = 7
+        // Score below 3: never even when prior best >= 3.
+        harness(best = 3).let { h ->
+            emptyRun(h, score = 2)
             assertFalse(h.sim.reviveEligible())
+            h.state.score = 3
+            assertTrue(h.sim.reviveEligible())
+        }
+        // Newer player (best = 8): 50 % of best (score = 4) qualifies, 3 does not.
+        harness(best = 8).let { h ->
+            emptyRun(h, score = 3)
+            assertFalse(h.sim.reviveEligible())
+            h.state.score = 4
+            assertTrue(h.sim.reviveEligible())
+        }
+        // Higher best (best = 20): score >= 5 qualifies even below 50 %.
+        harness(best = 20).let { h ->
+            emptyRun(h, score = 4)
+            assertFalse(h.sim.reviveEligible())
+            h.state.score = 5
+            assertTrue(h.sim.reviveEligible())
         }
         // No way to pay (no ad loaded, ads not removed): no offer.
         harness(best = 20, pay = null).let { h ->
@@ -142,25 +159,35 @@ class ReviveTest {
     }
 
     @Test
-    fun timeoutDeclineAndFailedPaymentEndTheRun() {
-        // Countdown runs out: normal game over.
+    fun timeoutDeclineLockAndFailedPaymentEndTheRun() {
+        // Countdown runs out (5.5 s): normal game over.
         harness().let { h ->
             emptyRun(h, score = 18)
             crash(h)
-            assertNotNull(h.state.revive)
+            val offer = assertNotNull(h.state.revive)
+            assertEquals(Tuning.REVIVE_OFFER_TIME, offer.timeLeft, 0.1)
+            assertTrue(offer.isDeclineLocked)
             h.run(Tuning.REVIVE_OFFER_TIME + 0.1)
             assertNull(h.state.revive)
             assertEquals(GameMode.Over, h.state.mode)
             assertEquals(1, h.progress.finished.size)
         }
-        // "No thanks".
+        // Decline is locked for 0.6 s after crash, then allowed once the lock clears.
         harness().let { h ->
             emptyRun(h, score = 18)
             crash(h)
             h.sim.declineRevive()
+            assertNotNull(h.state.revive, "immediate reflex decline ignored")
+            assertEquals(GameMode.Dead, h.state.mode)
+            h.run(0.4)
+            h.sim.declineRevive()
+            assertNotNull(h.state.revive, "still locked before 0.6 s")
+            h.run(0.3)
+            assertFalse(h.state.revive!!.isDeclineLocked)
+            h.sim.declineRevive()
             assertEquals(GameMode.Over, h.state.mode)
         }
-        // Ad dismissed without the reward.
+        // Failed coin payment ends the run.
         harness(pay = RevivePay.Coins).let { h ->
             emptyRun(h, score = 18)
             crash(h)
@@ -168,6 +195,15 @@ class ReviveTest {
             h.sim.reviveResult(false)
             assertEquals(GameMode.Over, h.state.mode)
             assertFalse(h.state.revived)
+        }
+        // FreeDaily revive works immediately and emits Revived(FreeDaily).
+        harness(pay = RevivePay.FreeDaily).let { h ->
+            emptyRun(h, score = 18)
+            crash(h)
+            assertEquals(RevivePay.FreeDaily, h.sim.acceptRevive())
+            h.sim.reviveResult(true)
+            assertEquals(GameMode.Playing, h.state.mode)
+            assertTrue(h.events.any { it == GameEvent.Revived(RevivePay.FreeDaily) })
         }
     }
 

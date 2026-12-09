@@ -201,6 +201,9 @@ class WorldPartsTest {
         assertEquals(5, g.bottomLips.instances!!.count)
         assertEquals(5, g.topBodies.instances!!.count)
         assertEquals(5, g.topLips.instances!!.count)
+        // Row 0 is the next active row and has 2 open gaps -> 4 bright gap rim rings.
+        assertTrue(g.gapRims.visible)
+        assertEquals(4, g.gapRims.instances!!.count)
         assertTrue(g.rows[0].bank.visible && g.rows[0].group.visible)
         assertFalse(g.rows[1].bank.visible)
         assertFalse(g.rows[2].group.visible)
@@ -213,6 +216,16 @@ class WorldPartsTest {
         assertEquals(3, g.bottomBodies.instances!!.count)
         assertTrue(g.rows[1].fadeMat.transparent && !g.rows[1].fadeMat.depthWrite)
         assertEquals(0.5f, g.rows[1].fadeMat.opacity)
+        // Marking row 0 passed too leaves no unpassed row -> gap rims hide.
+        rows[0].passed = true
+        world.sync(1.0 / 30, 0.0, rows, emptyList())
+        assertFalse(g.gapRims.visible)
+        assertEquals(0, g.gapRims.instances!!.count)
+    }
+
+    @Test
+    fun depthFogTightenedForDistanceReadability() {
+        assertTrue(WorldLook.FOG_NEAR < 50f && WorldLook.FOG_FAR <= 140f)
     }
 
     @Test

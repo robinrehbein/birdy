@@ -1,59 +1,95 @@
 package de.robinrehbein.birdy.ui.screens
 
-import de.robinrehbein.birdy.ui.displayFont
-import de.robinrehbein.birdy.ui.RichText
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.only
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.robinrehbein.birdy.game.GameMode
 import de.robinrehbein.birdy.game.PowerType
+import de.robinrehbein.birdy.game.UiCommand
 import de.robinrehbein.birdy.game.UiState
 import de.robinrehbein.birdy.meta.Strings
 import de.robinrehbein.birdy.ui.BirdyColors
+import de.robinrehbein.birdy.ui.CoinIcon
 import de.robinrehbein.birdy.ui.GameIcon
-import de.robinrehbein.birdy.ui.IconStyle
 import de.robinrehbein.birdy.ui.OutlinedText
+import de.robinrehbein.birdy.ui.RichText
+import de.robinrehbein.birdy.ui.displayFont
 
-/** In-run HUD (`#hud`, main-b.md §12): score top centre, coins top right, power pills, lane dots. */
+/**
+ * In-run HUD: top-left Pause button + glowing Combo/FEVER badge, top-center Score + sleek
+ * Zone Progress bar + record countdown, top-right Coins + active power pills, bottom LaneDots.
+ */
 @Composable
-fun HudScreen(state: UiState, strings: Strings, modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier.fillMaxSize().then(Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)))) {
-        // `font-size: clamp(48px, 10vw, 80px)`, `#score.pop` 1.25 -> 1 over 0.2 s.
-        val scoreSize = (maxWidth.value * 0.10f).coerceIn(48f, 80f)
+fun HudScreen(
+    state: UiState,
+    strings: Strings,
+    onCommand: (UiCommand) -> Unit = {},
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(
+        modifier
+            .fillMaxSize()
+            .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)),
+    ) {
+        // Top-left: Pause chip + Combo/Fever badge
+        Column(
+            Modifier.align(Alignment.TopStart).padding(start = 14.dp, top = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalAlignment = Alignment.Start,
+        ) {
+            if (state.mode == GameMode.Playing && !state.paused) {
+                PauseChip(onClick = { onCommand(UiCommand.SetPaused(true)) })
+            }
+            if (state.comboMultiplier > 1 || state.feverActive) {
+                ComboFeverBadge(state.comboMultiplier, state.feverActive, strings)
+            }
+        }
+
+        // Top-center: score + sleek Zone Progress bar + record countdown
+        val scoreSize = (maxWidth.value * 0.10f).coerceIn(46f, 76f)
         val pop = remember { Animatable(1f) }
         LaunchedEffect(state.scorePop) {
             if (state.scorePop > 0) {
@@ -61,35 +97,50 @@ fun HudScreen(state: UiState, strings: Strings, modifier: Modifier = Modifier) {
                 pop.animateTo(1f, tween(200, easing = LinearOutSlowInEasing))
             }
         }
-        OutlinedText(
-            state.score.toString(),
-            Modifier.align(Alignment.TopCenter).padding(top = 16.dp).graphicsLayer {
-                scaleX = pop.value
-                scaleY = pop.value
-            },
-            size = scoreSize.sp,
-            thickness = 3.dp,
-        )
-        state.recordHint?.let { hint ->
-            RichText(
-                hint,
-                Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = (24 + scoreSize * 1.1f).dp)
-                    .background(BirdyColors.Ink.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-                    .padding(horizontal = 12.dp, vertical = 4.dp),
-                size = 18.sp,
-                color = BirdyColors.White,
-                font = displayFont(),
-                center = true,
+        Column(
+            Modifier.align(Alignment.TopCenter).padding(top = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            OutlinedText(
+                state.score.toString(),
+                Modifier.graphicsLayer { scaleX = pop.value; scaleY = pop.value },
+                size = scoreSize.sp,
+                thickness = 3.dp,
             )
+            ZoneProgressBar(state.zone, state.zoneProgress, strings)
+            state.recordHint?.let { hint ->
+                RichText(
+                    hint,
+                    Modifier
+                        .padding(top = 2.dp)
+                        .background(BirdyColors.Ink.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 4.dp),
+                    size = 16.sp,
+                    color = BirdyColors.White,
+                    font = displayFont(),
+                    center = true,
+                )
+            }
+        }
+
+        // Top-right: run coins with bump + active power-up pills
+        val coinPop = remember { Animatable(1f) }
+        LaunchedEffect(state.coinBump) {
+            if (state.coinBump > 0) {
+                coinPop.snapTo(1.26f)
+                coinPop.animateTo(1f, tween(220, easing = LinearOutSlowInEasing))
+            }
         }
         Row(
-            Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 20.dp),
+            Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 20.dp, end = 20.dp)
+                .graphicsLayer { scaleX = coinPop.value; scaleY = coinPop.value },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            de.robinrehbein.birdy.ui.CoinIcon(24.dp)
+            CoinIcon(24.dp)
             OutlinedText(state.runCoins.toString(), size = 28.sp, thickness = 2.dp)
         }
         Column(
@@ -104,7 +155,97 @@ fun HudScreen(state: UiState, strings: Strings, modifier: Modifier = Modifier) {
                 }
             }
         }
+
         LaneDots(state.lane, Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp))
+    }
+}
+
+@Composable
+private fun PauseChip(onClick: () -> Unit) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(Modifier.size(44.dp).clickable(onClick = onClick)) {
+        Box(Modifier.matchParentSize().offset(y = 3.dp).background(BirdyColors.Ink, shape))
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(BirdyColors.Panel.copy(alpha = 0.94f), shape)
+                .border(3.dp, BirdyColors.Ink, shape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(Modifier.size(18.dp)) {
+                val barW = size.width * 0.28f
+                val barH = size.height * 0.78f
+                val top = (size.height - barH) / 2f
+                val r = CornerRadius(3.dp.toPx())
+                drawRoundRect(BirdyColors.Ink, Offset(size.width * 0.14f, top), Size(barW, barH), r)
+                drawRoundRect(BirdyColors.Ink, Offset(size.width * 0.58f, top), Size(barW, barH), r)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ZoneProgressBar(zone: Int, progress: Float, strings: Strings) {
+    val animated by animateFloatAsState(progress.coerceIn(0f, 1f), tween(200), label = "zoneProgress")
+    val pct = (animated * 100).toInt()
+    val shape = RoundedCornerShape(50)
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        OutlinedText(
+            strings.t("zoneProgress", mapOf("n" to zone + 1, "pct" to pct)),
+            size = 11.sp,
+            thickness = 1.dp,
+            down = 1.dp,
+            color = BirdyColors.White,
+        )
+        Box(
+            Modifier
+                .width(126.dp)
+                .height(8.dp)
+                .background(BirdyColors.Ink.copy(alpha = 0.55f), shape)
+                .border(1.5.dp, BirdyColors.Ink, shape)
+                .padding(1.dp),
+        ) {
+            Box(
+                Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(animated.coerceAtLeast(0.04f))
+                    .background(
+                        Brush.horizontalGradient(listOf(BirdyColors.Gold, BirdyColors.Green)),
+                        shape,
+                    ),
+            )
+        }
+    }
+}
+
+@Composable
+private fun ComboFeverBadge(multiplier: Int, feverActive: Boolean, strings: Strings) {
+    val pulse = rememberInfiniteTransition(label = "fever")
+    val feverScale by pulse.animateFloat(
+        initialValue = 1f,
+        targetValue = if (feverActive) 1.08f else 1f,
+        animationSpec = infiniteRepeatable(tween(340), RepeatMode.Reverse),
+        label = "feverScale",
+    )
+    val shape = RoundedCornerShape(50)
+    val bg = if (feverActive) {
+        Brush.horizontalGradient(listOf(BirdyColors.FeverOrange, BirdyColors.FeverGold))
+    } else {
+        Brush.horizontalGradient(listOf(BirdyColors.Gold, BirdyColors.Gold))
+    }
+    val text = if (feverActive) {
+        "${strings.t("fever")} ×$multiplier"
+    } else {
+        strings.t("comboX", mapOf("n" to multiplier))
+    }
+    Box(
+        Modifier
+            .graphicsLayer { scaleX = feverScale; scaleY = feverScale }
+            .background(bg, shape)
+            .border(2.5.dp, BirdyColors.Ink, shape)
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+    ) {
+        OutlinedText(text, size = 14.sp, thickness = 1.5.dp, down = 1.5.dp, color = BirdyColors.White)
     }
 }
 
@@ -114,7 +255,7 @@ private fun PowerPill(power: PowerType, remaining: Float, ending: Boolean) {
         Modifier
             .padding(vertical = 2.dp)
             .alpha(if (ending && blinkOff()) 0.35f else 1f)
-            .background(BirdyColors.Ink.copy(alpha = 0.55f), RoundedCornerShape(50))
+            .background(BirdyColors.Ink.copy(alpha = 0.65f), RoundedCornerShape(50))
             .padding(start = 4.dp, top = 3.dp, bottom = 3.dp, end = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -132,14 +273,14 @@ private fun PowerPill(power: PowerType, remaining: Float, ending: Boolean) {
 }
 
 /**
- * `#lanes`: three lane pills (11x16, radius 5, 2px ink border) in a plum 45 % capsule; the bird's
- * lane is gold and 22 tall, bottom-aligned (style.css "Current lane" override).
+ * `#lanes`: three lane pills (11x16, radius 5, 2px ink border) in a plum capsule; the bird's
+ * lane is gold and 22 tall, bottom-aligned.
  */
 @Composable
 fun LaneDots(lane: Int, modifier: Modifier = Modifier) {
     Row(
         modifier
-            .background(BirdyColors.Ink.copy(alpha = 0.45f), RoundedCornerShape(50))
+            .background(BirdyColors.Ink.copy(alpha = 0.55f), RoundedCornerShape(50))
             .padding(horizontal = 9.dp, vertical = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.Bottom,

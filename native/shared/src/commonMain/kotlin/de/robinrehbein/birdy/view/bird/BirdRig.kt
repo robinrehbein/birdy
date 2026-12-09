@@ -26,7 +26,7 @@ class BirdRig {
     private val beakLowMat = flatMat(0xe0521b)
     private val wingMat = flatMat(0xfff6d5)
     private val coverMat = flatMat(0xf6e3a1)
-    private val tailMat = smoothMat(0xf2c230)
+    private val tailMat = flatMat(0xf2c230, roughness = 0.45f)
     private val patDark = flatMat(0xf2c230)
     private val patLight = flatMat(0xfff3c4)
 
@@ -54,6 +54,7 @@ class BirdRig {
         for (side in listOf(-1.0, 1.0)) {
             root.add(Mesh(Primitives.sphere(0.22, 12, 8), white, "eye").at(side * 0.38, 0.25, -0.38))
             root.add(Mesh(Primitives.sphere(0.09, 8, 6), black, "pupil").at(side * 0.5, 0.27, -0.5))
+            root.add(Mesh(Primitives.sphere(0.032, 6, 4), white, "eyeHighlight").at(side * 0.535, 0.305, -0.540))
         }
         // Beak: two rounded mandibles, faceted like the body.
         val beakTop = Mesh(Primitives.sphere(0.26, 10, 7), beakMat).scaled(1.15, 0.5, 1.25).at(0.0, 0.0, -0.66)
@@ -76,10 +77,14 @@ class BirdRig {
             wings += pivot
         }
 
-        // Tail: three rounded feathers fanned out.
-        val tailGeo = Primitives.sphere(0.2, 14, 10)
-        for ((x, rotY) in listOf(-0.12 to 0.35, 0.0 to 0.0, 0.12 to -0.35)) {
-            root.add(Mesh(tailGeo, tailMat, "tail").scaled(0.7, 0.3, 1.5).at(x * 1.2, 0.2, 0.8, 0.45, rotY))
+        // Tail: three sculpted low-poly feathers fanned out.
+        val tailGeo = Primitives.sphere(0.2, 10, 7)
+        for ((x, zLen, rotY) in listOf(
+            Triple(-0.13, 1.42, 0.36),
+            Triple(0.0, 1.65, 0.0),
+            Triple(0.13, 1.42, -0.36),
+        )) {
+            root.add(Mesh(tailGeo, tailMat, "tail").scaled(0.7, 0.3, zLen).at(x * 1.2, 0.2, 0.8, 0.45, rotY))
         }
 
         parts = BirdParts.build(beakMat, beakLowMat, patDark, patLight, roundBeak)

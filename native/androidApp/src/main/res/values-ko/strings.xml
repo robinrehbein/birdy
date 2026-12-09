@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Birdy</string>
+    <string name="reminder_channel_name">알림</string>
+    <string name="reminder_channel_description">일일 선물 및 연속 접속 알림</string>
+</resources>

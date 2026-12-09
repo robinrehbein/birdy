@@ -61,6 +61,8 @@ kotlin {
     compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
 }
 
+val hasGoogleServices = file("google-services.json").exists()
+
 dependencies {
     implementation(project(":shared"))
     implementation(libs.androidx.activity.compose)
@@ -70,5 +72,12 @@ dependencies {
     implementation(libs.play.services.ads)
     implementation(libs.ump)
     implementation(libs.billing.ktx)
+    implementation(libs.play.review.ktx)
+    if (hasGoogleServices) {
+        // When google-services.json is dropped into native/androidApp/, enable Firebase BOM + Analytics/Crashlytics.
+        implementation(platform("com.google.firebase:firebase-bom:33.12.0"))
+        implementation("com.google.firebase:firebase-analytics")
+        implementation("com.google.firebase:firebase-crashlytics")
+    }
     testImplementation(libs.junit)
 }

@@ -80,4 +80,38 @@ class CameraTest {
         assertEquals(0.0, h.game.game.rig.viewShift)
         assertEquals(null, h.game.camera.view)
     }
+
+    @Test
+    fun startMenuFramesBirdFromThreeQuarterFrontAndEasesBehindOnRunStart() {
+        val rig = CameraRig(PerspectiveCamera(), Random(1))
+        rig.resize(1080, 1920)
+        val s = GameState().apply { mode = GameMode.Ready; menu = Menu.Start; y = 5.0 }
+        repeat(120) { rig.update(1.0 / 60, s, MenuFrameInfo.DEFAULT) }
+        // 3/4 front hero angle: in front of bird (z < 0) and offset sideways (x > 0), looking at bird.
+        assertTrue(rig.camera.position.z < -2.0f, "camera in front of bird: z=${rig.camera.position.z}")
+        assertTrue(rig.camera.position.x > 1.5f, "camera offset sideways: x=${rig.camera.position.x}")
+        assertEquals(0f, rig.lookCur.z, 0.2f)
+
+        // Starting the run smoothly eases behind the bird (+Z) looking down the track (-Z).
+        s.mode = GameMode.Playing
+        s.hold = true
+        repeat(15) { rig.update(1.0 / 60, s, null) }
+        // Mid-transition: still moving smoothly, not snapped instantaneously.
+        assertTrue(rig.camera.position.z < 13.5f, "smoothly easing behind bird")
+        s.hold = false
+        repeat(180) { rig.update(1.0 / 60, s, null) }
+        assertEquals(14f, rig.camera.position.z, 0.1f)
+        assertEquals(0f, rig.camera.position.x, 0.1f)
+        assertEquals(-22f, rig.lookCur.z, 0.2f)
+    }
+
+    @Test
+    fun feverWidensFovDuringActiveFlight() {
+        val rig = CameraRig(PerspectiveCamera(), Random(1))
+        rig.resize(1080, 1920)
+        val s = GameState().apply { mode = GameMode.Playing; hold = false; speed = 18.0; nearChain = 3 }
+        assertTrue(s.feverActive)
+        repeat(180) { rig.update(1.0 / 60, s, null) }
+        assertTrue(rig.camera.fov > 71.5f, "expected fever FOV boost, got ${rig.camera.fov}")
+    }
 }

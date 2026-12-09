@@ -3,6 +3,7 @@ package de.robinrehbein.birdy.platform.ads
 import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
+import android.widget.Toast
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AgeRestrictedTreatment
 import com.google.android.gms.ads.FullScreenContentCallback
@@ -50,12 +51,18 @@ class AdMobAds(
     private var consent: ConsentInformation? = null
     private var initialized = false
     private var disabledForSession = false
+    private var deferredThisSession = false
+    private var ageDialogShowing = false
     private val agePreferences = context.getSharedPreferences("birdy_ad_age", Context.MODE_PRIVATE)
 
+    /** True once [init] has run and at least one consent/SDK setup path has begun. */
+    val isConsentFlowStarted: Boolean get() = consent != null || initialized || deferredThisSession
+
     override fun init() {
+        if (disabledForSession) return
         val age = agePreferences.getString("group", null)
         if (age == null) {
-            showAgeDialog(firstRun = true)
+            if (!deferredThisSession) showAgeDialog(firstRun = true)
             return
         }
         startForAge(age)
@@ -65,9 +72,12 @@ class AdMobAds(
     fun showAgeSettings() = showAgeDialog(firstRun = false)
 
     private fun showAgeDialog(firstRun: Boolean) {
-        val act = activity() ?: return
+        if (ageDialogShowing) return
+        val act = activity()?.takeUnless { it.isFinishing || it.isDestroyed } ?: return
         val german = context.resources.configuration.locales[0].language == "de"
+        ageDialogShowing = true
         val choose: (String) -> Unit = { chosen ->
+            deferredThisSession = false
             agePreferences.edit().putString("group", chosen).apply()
             if (firstRun) startForAge(chosen) else {
                 // Previously loaded ads must never be shown with the wrong age treatment.
@@ -78,13 +88,34 @@ class AdMobAds(
                 act.recreate()
             }
         }
+        val deferOnFirstRun: () -> Unit = {
+            if (firstRun) {
+                deferredThisSession = true
+                val msg = if (german) {
+                    "Keine Altersgruppe gewählt – Anzeigen bleiben vorerst aus. Jederzeit unter „Altersgruppe“ änderbar."
+                } else {
+                    "No age group chosen — ads stay off for now. Change anytime under “Age group”."
+                }
+                Toast.makeText(act, msg, Toast.LENGTH_LONG).show()
+                publishStatus()
+            }
+        }
+        val message = if (german) {
+            "Ab 16 zeigt Birdy nach längerer Spielzeit gelegentlich eine Anzeige zwischen Runden. Freiwillige Belohnungsanzeigen bleiben verfügbar.\n\nOhne Auswahl bleiben alle Anzeigen (auch freiwillige Belohnungen) deaktiviert. Du kannst dies jederzeit im Menü/Shop unter „Altersgruppe“ ändern."
+        } else {
+            "At 16+, Birdy occasionally shows an ad between rounds after extended play. Optional reward ads remain available.\n\nWithout a choice, all ads (including optional rewards) remain off. You can change this anytime in the menu/shop under “Age group”."
+        }
         AlertDialog.Builder(act)
             .setTitle(if (german) "Altersgruppe für Werbung" else "Age group for ads")
-            .setMessage(if (german) "Ab 16 zeigt Birdy nach längerer Spielzeit gelegentlich eine Anzeige zwischen Runden. Freiwillige Belohnungsanzeigen bleiben verfügbar. Wähle deine Altersgruppe für passende Anzeigen und Einwilligung. Die Auswahl bleibt auf diesem Gerät."
-                else "At 16+, Birdy occasionally shows an ad between rounds after extended play. Optional reward ads remain available. Choose your age group for appropriate ads and consent. This choice stays on this device.")
+            .setMessage(message)
             .setNegativeButton("13–15") { _, _ -> choose("13-15") }
             .setPositiveButton("16+") { _, _ -> choose("16+") }
-            .setNeutralButton(if (german) "Später" else "Later") { _, _ -> }
+            .setNeutralButton(
+                if (firstRun) (if (german) "Später (Ads aus)" else "Later (ads off)")
+                else (if (german) "Abbrechen" else "Cancel"),
+            ) { _, _ -> deferOnFirstRun() }
+            .setOnCancelListener { deferOnFirstRun() }
+            .setOnDismissListener { ageDialogShowing = false }
             .show()
     }
 
@@ -131,6 +162,8 @@ class AdMobAds(
         RewardKind.Coins, RewardKind.DoubleCoins -> RewardKind.Coins
         RewardKind.Pass -> RewardKind.Pass
         RewardKind.Revive -> RewardKind.Revive
+        RewardKind.StartBoost -> RewardKind.StartBoost
+        RewardKind.DailyBox -> RewardKind.DailyBox
     }
 
     override fun showRewarded(kind: RewardKind, onResult: (earned: Boolean) -> Unit) {
@@ -229,9 +262,9 @@ class AdMobAds(
         if (rewardedAds.containsKey(kind) || loading.contains(kind)) return
         loading += kind
         val unit = if (isDebug) TEST_UNIT else when (adSlot(kind)) {
-            // The revive and the x2 bonus reuse the coin reward's unit; the revive keeps its own
-            // preloaded instance, the x2 bonus shares the coin ad.
-            RewardKind.Coins, RewardKind.Revive, RewardKind.DoubleCoins -> LIVE_COINS_UNIT
+            // Revive, x2 bonus, StartBoost, and DailyBox reuse the coin reward's AdMob unit ID
+            // while keeping dedicated preloaded instances for StartBoost, DailyBox, and Revive.
+            RewardKind.Coins, RewardKind.Revive, RewardKind.DoubleCoins, RewardKind.StartBoost, RewardKind.DailyBox -> LIVE_COINS_UNIT
             RewardKind.Pass -> LIVE_PASS_UNIT
         }
         RewardedAd.load(context, unit, AdRequest.Builder().build(), object : RewardedAdLoadCallback() {

@@ -5,10 +5,33 @@ import de.robinrehbein.birdy.platform.StorageKeys
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
-enum class Lang(val code: String) { DE("de"), EN("en") }
+enum class Lang(val code: String, val nativeName: String) {
+    DE("de", "Deutsch"),
+    EN("en", "English"),
+    ES("es", "Español"),
+    PT("pt", "Português"),
+    FR("fr", "Français"),
+    IT("it", "Italiano"),
+    TR("tr", "Türkçe"),
+    ID("id", "Bahasa Indonesia"),
+    JA("ja", "日本語"),
+    KO("ko", "한국어"),
+    ;
+
+    companion object {
+        /** Resolves a language tag or code (including Android's legacy `in` for Indonesian and `pt-BR`). */
+        fun fromCode(raw: String?): Lang? {
+            if (raw.isNullOrBlank()) return null
+            val norm = raw.trim().lowercase()
+            val primary = norm.substringBefore('-').substringBefore('_')
+            if (primary == "in") return ID
+            return entries.firstOrNull { it.code == norm || it.code == primary }
+        }
+    }
+}
 
 /**
- * DE/EN string table (i18n.js). Semantics to preserve (meta.md §3.2): lookup falls back
+ * Multi-language string table. Semantics preserved from i18n.js (meta.md §3.2): lookup falls back
  * current language -> German -> the raw key; `{name}` placeholders are replaced from [params],
  * missing params become "". Text may contain `[icon]` tags rendered by the UI's rich-text helper.
  */
@@ -28,10 +51,14 @@ class KeyEchoStrings(initial: Lang = Lang.DE) : Strings {
 }
 
 /**
- * i18n.js's full DE/EN table (100 keys), `t()`/`L()`/detect()/setLang() semantics (meta.md §3).
+ * Full 10-language table (`Lang.DE..Lang.KO`) preserving i18n.js's 95-key [STRINGS] contract
+ * verbatim for DE/EN (`docs/native/golden/meta-i18n.json`) plus [NATIVE_STRINGS] for native UI/UX.
  *
- * Lookup order: current language -> German -> the raw key (never falls to English). `{name}`
- * placeholders are substituted with an empty string when missing from [params] (never throws,
+ * Lookup order:
+ * - For DE/EN: [STRINGS] / [NATIVE_STRINGS] -> [Translations.TABLE] -> German -> raw key.
+ * - For ES/PT/FR/IT/TR/ID/JA/KO: [Translations.TABLE] -> German -> raw key.
+ *
+ * `{name}` placeholders are substituted with `""` when missing from [params] (never throws,
  * never leaves the literal `{name}`). Some values embed `[iconName]` tags; splitting those into
  * text/icon runs is the UI's job ([RichText]).
  */
@@ -40,8 +67,13 @@ class TableStrings(private val storage: KeyValueStore, deviceLanguage: String) :
     override val lang: StateFlow<Lang> = state
 
     override fun t(key: String, params: Map<String, Any?>): String {
-        val entry = STRINGS[key] ?: NATIVE_STRINGS[key]
-        val s = entry?.get(state.value) ?: entry?.de ?: key
+        val current = state.value
+        val s = when (current) {
+            Lang.DE, Lang.EN -> (STRINGS[key] ?: NATIVE_STRINGS[key])?.get(current)
+                ?: Translations.TABLE[key]?.get(current)
+            else -> Translations.TABLE[key]?.get(current)
+                ?: (STRINGS[key] ?: NATIVE_STRINGS[key])?.de
+        } ?: key
         return substitute(s, params)
     }
 
@@ -74,12 +106,13 @@ class TableStrings(private val storage: KeyValueStore, deviceLanguage: String) :
             return out.toString()
         }
 
-        /** i18n.js `detect()`: `birdy-lang` if valid, else device language startsWith "de". */
+        /**
+         * Resolves initial language: persisted `birdy-lang` if valid, else matching supported
+         * [deviceLanguage], else [Lang.EN].
+         */
         fun detect(storage: KeyValueStore, deviceLanguage: String): Lang {
-            val saved = storage.getString(StorageKeys.LANG)
-            if (saved == "de") return Lang.DE
-            if (saved == "en") return Lang.EN
-            return if (deviceLanguage.lowercase().startsWith("de")) Lang.DE else Lang.EN
+            Lang.fromCode(storage.getString(StorageKeys.LANG))?.let { return it }
+            return Lang.fromCode(deviceLanguage) ?: Lang.EN
         }
 
         /** Keys added by the native app only; kept apart so [STRINGS] still mirrors the legacy table. */
@@ -94,6 +127,55 @@ class TableStrings(private val storage: KeyValueStore, deviceLanguage: String) :
             "remindOn" to LocalizedText("Erinnerungen an", "Reminders on"),
             "remindOff" to LocalizedText("Erinnerungen aus", "Reminders off"),
             "remindBlocked" to LocalizedText("Mitteilungen in den Systemeinstellungen erlauben", "Allow notifications in system settings"),
+            // Phase 5 UI/UX, Progression, Social, Shop & Privacy keys
+            "settings" to LocalizedText("Einstellungen", "Settings"),
+            "language" to LocalizedText("Sprache", "Language"),
+            "zoneProgress" to LocalizedText("Zone {n} · {pct}%", "Zone {n} · {pct}%"),
+            "comboX" to LocalizedText("Kombo ×{n}", "Combo ×{n}"),
+            "fever" to LocalizedText("FEVER!", "FEVER!"),
+            "reviveFreeDaily" to LocalizedText("Gratis-Revive (1× täglich)", "Free revive (1/day)"),
+            "shareScore" to LocalizedText("[trophy] Score teilen", "[trophy] Share score"),
+            "shareChallenge" to LocalizedText(
+                "Ich habe {score} Punkte bei Birdy geschafft! Schaffst du mehr? {url}",
+                "I scored {score} in Birdy! Can you beat me? {url}",
+            ),
+            "leagueTitle" to LocalizedText("Wöchentliche Liga", "Weekly League"),
+            "leagueBronze" to LocalizedText("Bronze-Liga", "Bronze League"),
+            "leagueSilver" to LocalizedText("Silber-Liga", "Silver League"),
+            "leagueGold" to LocalizedText("Gold-Liga", "Gold League"),
+            "leagueDiamond" to LocalizedText("Diamant-Liga", "Diamond League"),
+            "leagueMaster" to LocalizedText("Meister-Liga", "Master League"),
+            "leaguePromote" to LocalizedText("Top {n} steigen auf", "Top {n} promote"),
+            "leagueReward" to LocalizedText("Belohnung: +{n} [coin]", "Reward: +{n} [coin]"),
+            "leagueClaim" to LocalizedText("Abholen · +{n} [coin]", "Claim · +{n} [coin]"),
+            "starterPackTitle" to LocalizedText("Starter-Paket", "Starter Pack"),
+            "starterPackDesc" to LocalizedText("Werbefrei + exklusiver Vogel + 500 [coin]", "Ad-free + exclusive bird + 500 [coin]"),
+            "startBoostAd" to LocalizedText("[bolt] Start-Boost · Werbung", "[bolt] Start boost · ad"),
+            "dailyBoxAd" to LocalizedText("[gift] Bonus-Kiste · Werbung", "[gift] Daily bonus box · ad"),
+            "shopCatBird" to LocalizedText("[bird] Vogel", "[bird] Bird"),
+            "shopCatStyle" to LocalizedText("[globe] Welten", "[globe] Worlds"),
+            "shopCatPower" to LocalizedText("[bolt] Power", "[bolt] Power"),
+            "shopCatDeals" to LocalizedText("[star] Angebote", "[star] Deals"),
+            "adAgeTitle" to LocalizedText("Altersgruppe", "Age group"),
+            "adAgeBody" to LocalizedText(
+                "Wähle deine Altersgruppe für passende Anzeigen- und Datenschutzeinstellungen.",
+                "Choose your age group for appropriate ad and privacy settings.",
+            ),
+            "adAgeUnder16" to LocalizedText("13–15 Jahre (keine automatischen Anzeigen)", "13–15 years (no automatic ads)"),
+            "adAge16Plus" to LocalizedText("16+ Jahre", "16+ years"),
+            "adAgeLater" to LocalizedText("Später entscheiden", "Decide later"),
+            "adAgeLaterInfo" to LocalizedText(
+                "Solange keine Altersgruppe gewählt ist, bleiben automatische Anzeigen pausiert.",
+                "Automatic ads stay paused until you choose an age group.",
+            ),
+            "privacySummary" to LocalizedText(
+                "Kein Konto nötig. Spielstände bleiben lokal auf deinem Gerät; Anzeigen & Käufe nutzen Google Play / AdMob.",
+                "No account required. Progress stays locally on your device; ads & purchases use Google Play / AdMob.",
+            ),
+            "adFrequencyNote" to LocalizedText(
+                "Automatische Anzeigen erscheinen ab 16 Jahren nur zwischen Runden nach längerem Flug – nie direkt nach belohnten Videos.",
+                "For 16+, automatic ads only appear between runs after extended play – never right after a rewarded video.",
+            ),
         )
 
         val STRINGS: Map<String, LocalizedText> = mapOf(

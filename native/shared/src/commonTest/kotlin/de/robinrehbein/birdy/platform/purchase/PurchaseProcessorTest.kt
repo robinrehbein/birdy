@@ -117,8 +117,8 @@ class PurchaseProcessorTest {
         val golden = Golden.json("platform-product-ids.json").jsonObject
         fun ids(key: String) = golden[key]!!.jsonArray.map { it.jsonPrimitive.content }
         assertEquals(ids("itemIds"), ProductIds.itemIds)
-        assertEquals(ids("ids") + ProductIds.REMOVE_ADS, ProductIds.ids)
-        assertEquals(golden["count"]!!.jsonPrimitive.int + 1, ProductIds.ids.size)
+        assertEquals(ids("ids") + ProductIds.REMOVE_ADS + ProductIds.STARTER_PACK, ProductIds.ids)
+        assertEquals(golden["count"]!!.jsonPrimitive.int + 2, ProductIds.ids.size)
     }
 
     @Test
@@ -157,6 +157,44 @@ class PurchaseProcessorTest {
 
         processor.syncOwnedPurchases(emptyList())
         assertFalse(id in progress.data.value.paidProducts)
+    }
+
+    @Test
+    fun starterPackGrantsAdFreeBirdCrownTrailAnd500CoinsIdempotently() {
+        val id = ProductIds.STARTER_PACK
+        assertTrue(ProductIds.isPermanent(id))
+        val store = MemoryKeyValueStore()
+        val progress = LocalProgressRepository(store, FakeClock())
+        val billing = FakeBilling()
+        val grants = ArrayList<PurchaseGrant>()
+        val processor = PurchaseProcessor(billing, { progress }, { it() }) { grants += it }
+
+        processor.handlePurchase(purchase(listOf(id), "starter-tok-1"))
+        val d1 = progress.data.value
+        assertTrue(ProductIds.isAdFree(d1.paidProducts))
+        assertTrue(progress.permanentlyOwns(Kind.Skin, ProductIds.STARTER_PACK_SKIN))
+        assertTrue(progress.permanentlyOwns(Kind.Hat, ProductIds.STARTER_PACK_HAT))
+        assertTrue(progress.permanentlyOwns(Kind.Trail, ProductIds.STARTER_PACK_TRAIL))
+        assertEquals(ProductIds.STARTER_PACK_SKIN, progress.equipped(Kind.Skin).id)
+        assertEquals(ProductIds.STARTER_PACK_HAT, progress.equipped(Kind.Hat).id)
+        assertEquals(ProductIds.STARTER_PACK_TRAIL, progress.equipped(Kind.Trail).id)
+        assertEquals(500, d1.coins)
+        assertTrue(d1.starterPackCoinsGranted)
+        assertEquals(listOf(PurchaseGrant(id)), grants)
+        assertEquals(listOf("starter-tok-1"), billing.acknowledged)
+
+        // Restoring / replaying Starter Pack must NOT grant another 500 coins.
+        processor.syncOwnedPurchases(listOf(purchase(listOf(id), "starter-tok-1", acknowledged = false)))
+        val reloaded = LocalProgressRepository(store, FakeClock())
+        assertEquals(500, reloaded.data.value.coins)
+        assertTrue(reloaded.data.value.starterPackCoinsGranted)
+
+        // Even if revoked via sync and re-granted, coins are never granted twice.
+        processor.syncOwnedPurchases(emptyList())
+        assertFalse(ProductIds.isAdFree(progress.data.value.paidProducts))
+        processor.handlePurchase(purchase(listOf(id), "starter-tok-2"))
+        assertTrue(ProductIds.isAdFree(progress.data.value.paidProducts))
+        assertEquals(500, progress.data.value.coins)
     }
 
     @Test

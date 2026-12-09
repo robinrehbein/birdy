@@ -26,18 +26,23 @@ enum class HandMode { None, Flap, Side }
  */
 enum class ZonesHint { None, Hold, Show }
 
-/** How a revive is paid: a rewarded ad, or coins once automatic ads were removed. */
-enum class RevivePay { Ad, Coins }
+/** How a revive is paid: a rewarded ad, coins, or the once-per-day ad-free free revive. */
+enum class RevivePay { Ad, Coins, FreeDaily }
 
 /**
  * The "Weiterfliegen?" offer shown after a crash near the record (mode stays [GameMode.Dead]).
- * [timeLeft] counts down to an automatic decline; [pending] = accepted, waiting for the payment.
+ * [timeLeft] counts down to an automatic decline; [declineLock] prevents accidental reflex taps
+ * right after crash from dismissing the offer; [pending] = accepted, waiting for the payment.
  */
 class ReviveOffer(val pay: RevivePay) {
     var timeLeft = Tuning.REVIVE_OFFER_TIME
+    var declineLock = Tuning.REVIVE_DECLINE_LOCK
     var pending = false
     /** Visible game time spent waiting for the payment; frames stop while the ad covers the game. */
     var pendingTime = 0.0
+
+    /** True while accidental post-crash taps to decline should be ignored. */
+    val isDeclineLocked: Boolean get() = declineLock > 0.0
 }
 
 /** main.js `lastRun`: snapshot taken in `die()` (or by the bot harness on timeout, cause = null). */
@@ -135,4 +140,10 @@ class GameState {
 
     /** `invincible()` (main.js:741). */
     val invincible: Boolean get() = power(PowerType.Star) > 0 || grace > 0 || god
+
+    /** Active coin multiplier from the consecutive near-miss chain (1x, 2x, 3x, 5x). */
+    val comboMultiplier: Int get() = Tuning.comboMultiplier(nearChain)
+
+    /** True once the near-miss chain reaches [Tuning.FEVER_CHAIN] (3+). */
+    val feverActive: Boolean get() = nearChain >= Tuning.FEVER_CHAIN
 }

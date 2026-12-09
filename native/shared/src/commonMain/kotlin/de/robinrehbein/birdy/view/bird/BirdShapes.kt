@@ -77,11 +77,16 @@ internal object BirdShapes {
         bezierCurveTo(0.6 * s, 1 * s, 1.3 * s, 0.0, 0.0, -0.9 * s)
     }
 
-    fun heartGeometry(s: Double): Geometry =
-        Primitives.extrude(heartShape(s), ExtrudeOptions(depth = 0.03, bevelEnabled = false))
+    fun heartGeometry(s: Double): Geometry = Primitives.extrude(
+        heartShape(s),
+        ExtrudeOptions(
+            depth = 0.028, bevelEnabled = true, bevelThickness = 0.012, bevelSize = 0.01,
+            bevelSegments = 1, curveSegments = 6,
+        ),
+    ).translate(0.0, 0.0, -0.014)
 
     /** bird.js `disc(r)`: a flat cylinder (axis Y). */
-    fun disc(r: Double): Geometry = Primitives.cylinder(r, r, 0.03, 10)
+    fun disc(r: Double): Geometry = Primitives.cylinder(r, r, 0.03, 12)
 
     fun sphere(r: Double, material: Material, sx: Double = 1.0, sy: Double = sx, sz: Double = sx): Mesh =
         Mesh(Primitives.sphere(r, 8, 6), material).scaled(sx, sy, sz)
@@ -98,10 +103,13 @@ internal object BirdShapes {
     }
 
     /** A ring around the body at depth [z] (a slice of the ellipsoid). */
-    fun bodyRing(material: Material, z: Double, tube: Double, arc: Double = PI * 2, y: Double = 0.0): Mesh {
+    fun bodyRing(
+        material: Material, z: Double, tube: Double, arc: Double = PI * 2, y: Double = 0.0,
+        radialSegments: Int = 6,
+    ): Mesh {
         val bz = BODY.z.toDouble(); val by = BODY.y.toDouble()
         val f = sqrt(max(0.0, 1 - (z / bz) * (z / bz) - (y / by) * (y / by)))
-        return Mesh(Primitives.torus(1.0, tube, 4, 18, arc), material).apply {
+        return Mesh(Primitives.torus(1.0, tube, radialSegments, 18, arc), material).apply {
             scale.set((BODY.x * f + 0.01).toFloat(), (by * f + 0.01).toFloat(), 1f)
             position.set(0f, y.toFloat(), z.toFloat())
         }
