@@ -3,7 +3,7 @@ package de.robinrehbein.birdy.ui
 import de.robinrehbein.birdy.game.ShopTab
 import de.robinrehbein.birdy.meta.Icons
 import kotlin.test.Test
-import kotlin.test.assertTrue
+import kotlin.test.assertNotNull
 
 /** Sanity coverage for the icon path parser and shop-tile brush selection (main-b.md §7.2, §13). */
 class IconAndTileTest {
@@ -28,7 +28,7 @@ class IconAndTileTest {
     fun everyShopTabHasATileBrush() {
         for (tab in ShopTab.entries) {
             val brush = tileBrush(tab, flatColor = 0xff0000, trailColors = listOf(0x112233, 0x445566))
-            assertTrue(brush is androidx.compose.ui.graphics.Brush)
+            assertNotNull(brush)
         }
     }
 }

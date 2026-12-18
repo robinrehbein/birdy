@@ -33,6 +33,12 @@ object Bursts {
     /** Continuous energetic Fever flight trail while chain >= 3. */
     val feverTrail = EmitOptions(count = 2, colors = listOf(0xffd400, 0xff8c24, 0xff4f8b, 0xffffff), speed = 1.4, size = 0.15, life = 0.42, gravity = 0.0)
 
+    /** Ground bounce sparkle when invincible Rainbow bird rebounds off the track. */
+    val bounce = EmitOptions(count = 14, colors = listOf(0xfff176, 0xffd400, 0xffffff, 0x7be07b), speed = 5.5, size = 0.11, life = 0.45, gravity = -5.0)
+
+    /** Breezy celebratory shimmer when crossing into a new biome/zone. */
+    val zone = EmitOptions(count = 16, colors = listOf(0xffffff, 0xfff176, 0x5ad1ff), speed = 6.0, size = 0.11, life = 0.55, gravity = -1.5)
+
     /** main.js:1584 power-up picked up. */
     fun powerUp(type: PowerType) = EmitOptions(count = 24, colors = listOf(type.color, 0xffffff), speed = 7.0, size = 0.13, life = 0.6, gravity = 0.0)
 

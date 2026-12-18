@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -77,8 +78,8 @@ fun ShopScreen(
     thumbnails: Map<String, ThumbnailUi> = emptyMap(),
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val panelMax = minOf(maxHeight * 0.66f, 580.dp)
-        val gridMax = minOf(maxHeight * 0.25f, 185.dp)
+        val panelMax = minOf(maxHeight * 0.68f, 600.dp)
+        val gridMax = minOf(maxHeight * 0.29f, 212.dp)
         val headingText = if (ui.category == ShopCategory.Deals) cleanLabel(strings.t(ShopCategory.Deals.titleKey)) else ui.name
 
         MenuLayout(
@@ -86,7 +87,7 @@ fun ShopScreen(
             onCommand = onCommand,
             title = { Heading(headingText, size = 40.sp) },
         ) { frame ->
-            Panel(frame.heightIn(max = panelMax).verticalScroll(rememberScrollState()), padV = 16.dp) {
+            Panel(frame.heightIn(max = panelMax), padV = 16.dp, scrollable = true) {
                 ShopCategoriesBar(ui.category, strings, onCommand)
 
                 if (ui.category == ShopCategory.Deals) {
@@ -103,6 +104,7 @@ fun ShopScreen(
                             .padding(bottom = 12.dp)
                             .heightIn(max = gridMax)
                             .fadeBottom(ui.tiles.size > 15),
+                        contentPadding = PaddingValues(bottom = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
@@ -382,13 +384,13 @@ private fun DealsContent(ui: ShopUi, strings: Strings, onCommand: (UiCommand) ->
     }
 }
 
-/** `.skins.more`: `mask-image: linear-gradient(#000 78%, transparent)` while the grid scrolls. */
+/** Subtle bottom fade while the grid has more rows below without washing out visible prices. */
 private fun Modifier.fadeBottom(on: Boolean): Modifier = if (!on) this else this
     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
     .drawWithContent {
         drawContent()
         drawRect(
-            Brush.verticalGradient(0.78f to Color.Black, 1f to Color.Transparent),
+            Brush.verticalGradient(0.86f to Color.Black, 1f to Color.Black.copy(alpha = 0.18f)),
             blendMode = BlendMode.DstIn,
         )
     }

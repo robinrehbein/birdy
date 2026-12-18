@@ -47,9 +47,15 @@ fun OutlinedText(
 ) {
     val base = TextStyle(fontFamily = font, fontSize = size, textAlign = align ?: TextAlign.Unspecified)
     val plain = AnnotatedString(text.text)
+    val outlineStyle = base.copy(color = outline)
     Box(modifier) {
-        for ((dx, dy) in listOf(0.dp to down, thickness to 0.dp, -thickness to 0.dp, 0.dp to -thickness)) {
-            BasicText(plain, Modifier.offset(dx, dy), style = base.copy(color = outline))
+        if (down != 0.dp) {
+            BasicText(plain, Modifier.offset(0.dp, down), style = outlineStyle)
+        }
+        if (thickness > 0.dp) {
+            BasicText(plain, Modifier.offset(thickness, 0.dp), style = outlineStyle)
+            BasicText(plain, Modifier.offset(-thickness, 0.dp), style = outlineStyle)
+            BasicText(plain, Modifier.offset(0.dp, -thickness), style = outlineStyle)
         }
         BasicText(text, style = base.copy(color = color))
     }

@@ -14,6 +14,7 @@ import de.robinrehbein.birdy.game.Tuning
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
+import kotlin.math.sign
 import kotlin.math.sin
 
 /**
@@ -62,7 +63,7 @@ internal class RecordMarker(private val haze: ShaderPatch) {
             stars += star
             overhead.add(star)
             // Pennant hanging outward from the beam end, swinging in the wind.
-            val flag = Mesh(flagGeo, orange, "record-flag").apply { position.set(sx + Math.signum(sx) * 0.5f, TOP - 0.2f, 0f); castShadow = false }
+            val flag = Mesh(flagGeo, orange, "record-flag").apply { position.set(sx + sign(sx) * 0.5f, TOP - 0.2f, 0f); castShadow = false }
             if (sx < 0) flag.rotation.y = PI.toFloat()
             flags += flag
             overhead.add(flag)

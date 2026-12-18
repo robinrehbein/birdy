@@ -10,6 +10,7 @@ import de.robinrehbein.birdy.meta.SkinItem
 import de.robinrehbein.birdy.meta.TrailItem
 import de.robinrehbein.birdy.view.FrameInfo
 import de.robinrehbein.birdy.view.SceneView
+import kotlin.math.sin
 
 /**
  * The game bird (main.js `updateBirdVisual`, bird-fx.md §2). Copies the simulation's bird pose
@@ -63,19 +64,20 @@ class BirdView : SceneView {
         val pose = s.pose
         val g = rig.root
         g.position.set(s.x.toFloat(), s.y.toFloat(), 0f)
-        g.rotation.set(pose.rotX.toFloat(),
-            if (s.mode == GameMode.Ready && s.menu == Menu.Shop) shopYaw else 0f,
-            pose.rotZ.toFloat())
+        val yaw = if (s.mode == GameMode.Ready && s.menu == Menu.Shop) shopYaw else 0f
+        g.rotation.set(pose.rotX.toFloat(), yaw, pose.rotZ.toFloat())
         g.scale.set(pose.scaleX.toFloat(), pose.scaleY.toFloat(), pose.scaleZ.toFloat())
         g.visible = pose.visible
         if (s.mode != GameMode.Over) {
             rig.animateWings(s.wingPhase)
             rig.skinFx.tick(s.time)
         }
-        // Rainbow glow while the star is active; JS clears it on star end, death, reset and menu,
-        // which are exactly the cases where this condition turns false.
+        // Rainbow glow while the star is active, warm pulsing golden glow during Fever mode.
         if (s.mode == GameMode.Playing && s.power(PowerType.Star) > 0) {
             setGlow(glowColor.setHSL(starHue(s.time), 1.0, 0.5), 0.7f)
+        } else if (s.mode == GameMode.Playing && !s.hold && s.feverActive) {
+            val pulse = 0.28f + 0.14f * sin(s.time * 9.0).toFloat()
+            setGlow(glowColor.setHex(0xff9e1b), pulse)
         } else if (glowOn) {
             setGlow(null)
         }

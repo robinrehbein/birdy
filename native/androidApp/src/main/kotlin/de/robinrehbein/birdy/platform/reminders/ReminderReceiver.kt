@@ -12,13 +12,14 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import androidx.core.content.edit
 import de.robinrehbein.birdy.MainActivity
 import de.robinrehbein.birdy.R
 
 /** Posts the reminder notification when the alarm fires; tapping it opens [MainActivity]. */
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        context.getSharedPreferences(AndroidReminders.PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+        context.getSharedPreferences(AndroidReminders.PREFS, Context.MODE_PRIVATE).edit { clear() }
         val title = intent.getStringExtra(AndroidReminders.EXTRA_TITLE) ?: return
         val body = intent.getStringExtra(AndroidReminders.EXTRA_BODY) ?: return
         if (Build.VERSION.SDK_INT >= 33 &&

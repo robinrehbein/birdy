@@ -4,6 +4,7 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.content.Context
 import android.widget.Toast
+import androidx.core.content.edit
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AgeRestrictedTreatment
 import com.google.android.gms.ads.FullScreenContentCallback
@@ -77,9 +78,12 @@ class AdMobAds(
         val german = context.resources.configuration.locales[0].language == "de"
         ageDialogShowing = true
         val choose: (String) -> Unit = { chosen ->
+            val previous = agePreferences.getString("group", null)
             deferredThisSession = false
-            agePreferences.edit().putString("group", chosen).apply()
-            if (firstRun) startForAge(chosen) else {
+            agePreferences.edit { putString("group", chosen) }
+            if (firstRun) {
+                startForAge(chosen)
+            } else if (chosen != previous) {
                 // Previously loaded ads must never be shown with the wrong age treatment.
                 disabledForSession = true
                 rewardedAds.clear()

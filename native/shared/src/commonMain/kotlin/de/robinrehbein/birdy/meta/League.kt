@@ -79,14 +79,10 @@ object LeagueWeek {
         val isoDow = isoDayOfWeek(days) // 1 = Mon .. 7 = Sun
         val thursdayDays = days + (4 - isoDow)
         val (isoYear, _, _) = civilFromDays(thursdayDays)
-        val jan1Days = daysFromCivil(isoYear, 1, 1)
-        val jan1Dow = isoDayOfWeek(jan1Days)
         // Monday of ISO week 1 is the Monday on or before Jan 4.
         val week1Monday = daysFromCivil(isoYear, 1, 4) - (isoDayOfWeek(daysFromCivil(isoYear, 1, 4)) - 1)
         val mondayDays = days - (isoDow - 1)
         val week = ((mondayDays - week1Monday) / 7) + 1
-        // Keep jan1Dow referenced cleanly via standard formula:
-        val _unused = jan1Dow
         val ww = week.toString().padStart(2, '0')
         return "$isoYear-W$ww"
     }

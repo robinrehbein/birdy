@@ -28,6 +28,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.robinrehbein.birdy.game.UiCommand
+import de.robinrehbein.birdy.meta.Lang
 import de.robinrehbein.birdy.meta.LeagueEntry
 import de.robinrehbein.birdy.meta.LeagueStanding
 import de.robinrehbein.birdy.meta.LeagueTier
@@ -64,7 +65,11 @@ fun LeagueScreen(
         contentAlignment = Alignment.Center,
     ) {
         Scrim(Modifier.fillMaxSize())
-        val listMax = minOf(maxHeight * 0.42f, 340.dp)
+        val listMax = if (standing?.pendingReward != null) {
+            minOf(maxHeight * 0.44f, 360.dp)
+        } else {
+            minOf(maxHeight * 0.56f, 440.dp)
+        }
         Panel(
             Modifier
                 .padding(16.dp)
@@ -156,7 +161,7 @@ fun LeagueScreen(
                         val rank = index + 1
                         val promo = standing.tier.promotionSlots > 0 && rank <= standing.tier.promotionSlots
                         val demote = standing.tier.demotionSlots > 0 && rank > standing.groupSize - standing.tier.demotionSlots
-                        LeagueRow(rank, entry, promo, demote)
+                        LeagueRow(rank, entry, promo, demote, strings.lang.value)
                     }
                 }
             }
@@ -172,7 +177,7 @@ fun LeagueScreen(
 }
 
 @Composable
-private fun LeagueRow(rank: Int, entry: LeagueEntry, promo: Boolean, demote: Boolean) {
+private fun LeagueRow(rank: Int, entry: LeagueEntry, promo: Boolean, demote: Boolean, lang: Lang) {
     val bg = when {
         entry.isPlayer -> BirdyColors.Gold
         promo -> BirdyColors.MissionDone
@@ -203,7 +208,7 @@ private fun LeagueRow(rank: Int, entry: LeagueEntry, promo: Boolean, demote: Boo
                 down = 1.dp,
             )
         }
-        val label = if (entry.isPlayer) "★ ${entry.name}" else entry.name
+        val label = if (entry.isPlayer) "★ ${playerDisplayName(lang)}" else entry.name
         BasicText(
             label,
             maxLines = 1,
@@ -224,6 +229,19 @@ private fun LeagueRow(rank: Int, entry: LeagueEntry, promo: Boolean, demote: Boo
             align = TextAlign.End,
         )
     }
+}
+
+internal fun playerDisplayName(lang: Lang): String = when (lang) {
+    Lang.DE -> "Du"
+    Lang.EN -> "You"
+    Lang.ES -> "Tú"
+    Lang.PT -> "Você"
+    Lang.FR -> "Toi"
+    Lang.IT -> "Tu"
+    Lang.TR -> "Sen"
+    Lang.ID -> "Kamu"
+    Lang.JA -> "あなた"
+    Lang.KO -> "나"
 }
 
 internal fun tierStringKey(tier: LeagueTier): String = when (tier) {

@@ -6,10 +6,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -23,6 +26,7 @@ import androidx.compose.ui.unit.dp
 /**
  * Crisp high-contrast arcade card: 4px ink border, 18px radius, 6dp ink drop shadow,
  * subtle top specular highlight and bottom bevel inset.
+ * Set [scrollable] to scroll content inside the card frame without clipping the border or shadow.
  */
 @Composable
 fun Panel(
@@ -32,12 +36,14 @@ fun Panel(
     maxWidth: Dp = 360.dp,
     padH: Dp = 20.dp,
     padV: Dp = 20.dp,
+    scrollable: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val shape = RoundedCornerShape(18.dp)
     Column(
         modifier
             .widthIn(max = maxWidth)
+            .padding(bottom = 6.dp)
             .drawBehind {
                 val r = CornerRadius(18.dp.toPx())
                 val lip = 6.dp.toPx()
@@ -51,6 +57,8 @@ fun Panel(
                 }
             }
             .border(4.dp, BirdyColors.Ink, shape)
+            .clip(shape)
+            .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
             .padding(horizontal = padH, vertical = padV),
         horizontalAlignment = Alignment.CenterHorizontally,
         content = content,

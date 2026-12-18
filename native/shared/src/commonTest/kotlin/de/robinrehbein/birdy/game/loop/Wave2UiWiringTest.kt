@@ -1,8 +1,12 @@
 package de.robinrehbein.birdy.game.loop
 
 import de.robinrehbein.birdy.audio.NullAudioOut
+import de.robinrehbein.birdy.audio.Sfx
 import de.robinrehbein.birdy.game.BirdyGame
+import de.robinrehbein.birdy.game.GameEvent
 import de.robinrehbein.birdy.game.GameMode
+import de.robinrehbein.birdy.game.PowerType
+import de.robinrehbein.birdy.game.RevivePay
 import de.robinrehbein.birdy.game.ShopCategory
 import de.robinrehbein.birdy.game.ShopTab
 import de.robinrehbein.birdy.game.Tuning
@@ -205,5 +209,120 @@ class Wave2UiWiringTest {
         game.flush()
         assertNull(game.ui.value.revive)
         assertEquals(GameMode.Over, game.ui.value.mode)
+    }
+
+    @Test
+    fun feverModeSyncsAudioHypeAndPowerEventsTriggerHaptics() {
+        val store = MemoryKeyValueStore(
+            mapOf(StorageKeys.PROGRESS to """{"coins":200,"best":20,"runs":6,"tutorialDone":true}"""),
+        )
+        val clock = FakeClock(millis = 1_790_000_000_000L, day = LocalDay(2026, 9, 28))
+        val haptics = RecordingHaptics()
+        val audio = FakeAudio()
+        val services = PlatformServices(store, clock, haptics, NullAudioOut, FullAds(), null, deviceLanguage = "en-US")
+        val progress = LocalProgressRepository(store, clock)
+        val strings = TableStrings(store, "en-US")
+        val game = BirdyGame(services, FakeRenderer(), progress, strings, audio, Random(3))
+        game.onSurfaceChanged(1080, 2400)
+        game.frame(0L)
+
+        game.post(UiCommand.Play)
+        game.flush()
+        game.post(UiCommand.Touch(0.5f, 0.5f))
+        game.flush()
+
+        // Reaching Fever chain enables music hype and fires a celebratory haptic pulse.
+        audio.log.clear()
+        haptics.calls.clear()
+        game.sim.state.nearChain = Tuning.FEVER_CHAIN
+        game.game.inject(GameEvent.NearMiss(Tuning.FEVER_CHAIN, 3, fever = true))
+        assertEquals("hype:true", audio.log.lastOrNull { it.startsWith("hype:") }, "Fever mode should enable music hype")
+        assertTrue(haptics.calls.contains(24), "Fever entry should buzz")
+
+        // Losing the chain on a normal pipe pass turns hype back off when Star is inactive.
+        game.sim.state.nearChain = 0
+        game.game.inject(GameEvent.Point(5))
+        assertEquals("hype:false", audio.log.lastOrNull { it.startsWith("hype:") }, "Losing Fever without Star should turn hype off")
+
+        // PowerUp, Bounce, and ZoneEntered trigger tactile haptics.
+        haptics.calls.clear()
+        game.game.inject(GameEvent.PowerUp(PowerType.Magnet))
+        game.game.inject(GameEvent.Bounce)
+        game.game.inject(GameEvent.ZoneEntered(1))
+        assertTrue(haptics.calls.contains(18), "PowerUp should buzz")
+        assertTrue(haptics.calls.contains(16), "Bounce should buzz")
+        assertTrue(haptics.calls.contains(14), "ZoneEntered should buzz")
+        assertTrue(audio.sfxLog.contains(Sfx.Bounce))
+    }
+
+    @Test
+    fun purchaseGrantedClearsBillingBusySoFollowUpPurchasesWork() {
+        val store = MemoryKeyValueStore(
+            mapOf(StorageKeys.PROGRESS to """{"coins":200,"best":10,"runs":4,"tutorialDone":true}"""),
+        )
+        val clock = FakeClock(millis = 1_790_000_000_000L, day = LocalDay(2026, 9, 28))
+        val services = PlatformServices(store, clock, RecordingHaptics(), NullAudioOut, FullAds(), FullBilling(), deviceLanguage = "en-US")
+        val progress = LocalProgressRepository(store, clock)
+        val strings = TableStrings(store, "en-US")
+        val game = BirdyGame(services, FakeRenderer(), progress, strings, FakeAudio(), Random(4))
+        game.onSurfaceChanged(1080, 2400)
+        game.frame(0L)
+
+        game.post(UiCommand.OpenShop(true))
+        game.post(UiCommand.SelectShopCategory(ShopCategory.Deals))
+        game.flush()
+        assertFalse(game.ui.value.shop?.billingBusy == true)
+
+        game.post(UiCommand.BuyReal(ProductIds.REMOVE_ADS))
+        game.flush()
+        assertTrue(game.ui.value.shop?.billingBusy == true)
+
+        game.post(UiCommand.PurchaseGranted)
+        game.flush()
+        assertFalse(game.ui.value.shop?.billingBusy == true, "PurchaseGranted must clear billingBusy")
+    }
+
+    @Test
+    fun backgroundResumeResetsFrameDeltaClock() {
+        val store = MemoryKeyValueStore(
+            mapOf(StorageKeys.PROGRESS to """{"coins":100,"best":10,"runs":4,"tutorialDone":true}"""),
+        )
+        val clock = FakeClock(millis = 1_790_000_000_000L, day = LocalDay(2026, 9, 28))
+        val services = PlatformServices(store, clock, RecordingHaptics(), NullAudioOut, FullAds(), null, deviceLanguage = "en-US")
+        val progress = LocalProgressRepository(store, clock)
+        val strings = TableStrings(store, "en-US")
+        val game = BirdyGame(services, FakeRenderer(), progress, strings, FakeAudio(), Random(5))
+        game.onSurfaceChanged(1080, 2400)
+        game.frame(1_000_000_000L)
+        game.frame(1_016_666_666L)
+        val beforeMs = game.game.realTimeMs
+
+        // Simulate 10 minutes in background via handleWhileStopped(AppVisible(false)).
+        game.handleWhileStopped(UiCommand.AppVisible(false))
+        game.frame(601_016_666_666L)
+        assertEquals(beforeMs, game.game.realTimeMs, 1e-3, "First frame after resume should not inject 600s delta")
+    }
+
+    @Test
+    fun openMissionsAndBackDismissesWithoutExiting() {
+        val store = MemoryKeyValueStore(
+            mapOf(StorageKeys.PROGRESS to """{"coins":100,"best":10,"runs":4,"tutorialDone":true}"""),
+        )
+        val clock = FakeClock(millis = 1_790_000_000_000L, day = LocalDay(2026, 9, 28))
+        val services = PlatformServices(store, clock, RecordingHaptics(), NullAudioOut, FullAds(), null, deviceLanguage = "en-US")
+        val progress = LocalProgressRepository(store, clock)
+        val strings = TableStrings(store, "en-US")
+        val game = BirdyGame(services, FakeRenderer(), progress, strings, FakeAudio(), Random(6))
+        game.onSurfaceChanged(1080, 2400)
+        game.frame(0L)
+
+        game.post(UiCommand.OpenMissions(true))
+        game.flush()
+        assertTrue(game.ui.value.missionsOpen)
+
+        game.post(UiCommand.Back)
+        game.flush()
+        assertFalse(game.ui.value.missionsOpen, "Back should close Daily Missions modal instead of exiting")
+        assertNull(game.pollEffect(), "Back while missionsOpen should not emit ExitApp")
     }
 }

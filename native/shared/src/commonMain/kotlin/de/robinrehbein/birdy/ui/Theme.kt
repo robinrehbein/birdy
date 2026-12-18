@@ -1,6 +1,7 @@
 package de.robinrehbein.birdy.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import de.robinrehbein.birdy.ui.res.Res
@@ -32,8 +33,14 @@ object BirdyColors {
 
 /** Display font (Lilita One 400): headings, score, buttons. */
 @Composable
-fun displayFont(): FontFamily = FontFamily(Font(Res.font.lilita_one))
+fun displayFont(): FontFamily {
+    val f = Font(Res.font.lilita_one)
+    return remember(f) { FontFamily(f) }
+}
 
 /** Body font (Fredoka 600): descriptions and small print. */
 @Composable
-fun bodyFont(): FontFamily = FontFamily(Font(Res.font.fredoka_semibold))
+fun bodyFont(): FontFamily {
+    val f = Font(Res.font.fredoka_semibold)
+    return remember(f) { FontFamily(f) }
+}

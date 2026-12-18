@@ -147,6 +147,7 @@ class GameSession(
     private var startBoostArmed = false
     private var settingsOpen = false
     private var leagueOpen = false
+    private var missionsOpen = false
     private var tutorialStartedLogged = false
     private var lastReviveOffer: ReviveOffer? = null
     private var leagueStanding: LeagueStanding = league.standing()
@@ -319,6 +320,7 @@ class GameSession(
             is UiCommand.Restart, is UiCommand.GameOverTap -> {
                 settingsOpen = false
                 leagueOpen = false
+                missionsOpen = false
                 startAudio()
                 sim.tryRestart()
             }
@@ -326,6 +328,7 @@ class GameSession(
             is UiCommand.NextUnlock -> {
                 settingsOpen = false
                 leagueOpen = false
+                missionsOpen = false
                 startAudio()
                 val next = texts.nextUnlock()
                 goToMenu()
@@ -335,18 +338,21 @@ class GameSession(
             is UiCommand.Play -> {
                 settingsOpen = false
                 leagueOpen = false
+                missionsOpen = false
                 startAudio()
                 sim.flap()
             }
             is UiCommand.OpenShop -> {
                 settingsOpen = false
                 leagueOpen = false
+                missionsOpen = false
                 if (cmd.open) startAudio()
                 openShop(cmd.open)
             }
             is UiCommand.OpenAchievements -> {
                 settingsOpen = false
                 leagueOpen = false
+                missionsOpen = false
                 if (cmd.open) {
                     startAudio()
                     audio.sfx(Sfx.Swoosh)
@@ -355,13 +361,24 @@ class GameSession(
             }
             is UiCommand.OpenSettings -> {
                 settingsOpen = cmd.open
-                if (cmd.open) leagueOpen = false
+                if (cmd.open) {
+                    leagueOpen = false
+                    missionsOpen = false
+                }
             }
             is UiCommand.OpenLeague -> {
                 leagueOpen = cmd.open
                 if (cmd.open) {
                     settingsOpen = false
+                    missionsOpen = false
                     leagueStanding = league.standing()
+                }
+            }
+            is UiCommand.OpenMissions -> {
+                missionsOpen = cmd.open
+                if (cmd.open) {
+                    settingsOpen = false
+                    leagueOpen = false
                 }
             }
             is UiCommand.ShopTab -> shop.selectTab(ShopTab.of(cmd.kind))
@@ -421,11 +438,17 @@ class GameSession(
             }
             is UiCommand.ClaimLeagueReward -> {
                 val reward = league.claimWeeklyReward() ?: return
+                startAudio()
                 if (reward.coins > 0) {
                     progress.grantBonusCoins(reward.coins)
                     walletBump++
+                    toasts.push("[trophy] +${reward.coins} [coin]")
+                    audio.sfx(Sfx.PowerUp(PowerType.Star))
+                    for (i in 0 until 4) scheduler.after(100 + i * 70) { audio.sfx(Sfx.Coin) }
+                    burst(MenuBurst.Confetti)
                 }
                 leagueStanding = league.standing()
+                menuDirty = true
             }
             is UiCommand.AppVisible -> visibility(cmd.visible)
             is UiCommand.MenuFrame -> {
@@ -461,8 +484,7 @@ class GameSession(
     }
 
     private fun swipe(dir: Int) {
-        val before = sim.state.lane
-        if (sim.swipe(dir)) laneFx(sign(sim.state.lane - before))
+        sim.swipe(dir)
     }
 
     /** Ripple at the bird's (new) lane: [dir] -1 ◀, 0 ▲, +1 ▶ (the finger would hide the bird). */
@@ -479,6 +501,10 @@ class GameSession(
         }
         if (leagueOpen) {
             leagueOpen = false
+            return
+        }
+        if (missionsOpen) {
+            missionsOpen = false
             return
         }
         val s = sim.state
@@ -571,6 +597,7 @@ class GameSession(
                 if (earned) {
                     startBoostArmed = true
                     audio.sfx(Sfx.PowerUp(PowerType.Magnet))
+                    burst(MenuBurst.Upgrade(PowerType.Magnet.color))
                     menuDirty = true
                 } else {
                     toasts.push(t("rewardUnavailable"))
@@ -616,6 +643,7 @@ class GameSession(
     fun goToMenu() {
         settingsOpen = false
         leagueOpen = false
+        missionsOpen = false
         sim.goToMenu()
         routeEvents()
     }
@@ -703,6 +731,8 @@ class GameSession(
         } else if (!doubleCoinsUsed && progress.grantDoubleCoins(coins) > 0) {
             doubleCoinsUsed = true
             toasts.push(t("doubleCoinsGranted"))
+            for (i in 0 until 3) scheduler.after(i * 75) { audio.sfx(Sfx.Coin) }
+            burst(MenuBurst.Gift)
             walletBump++
             menuDirty = true
         }
@@ -769,6 +799,15 @@ class GameSession(
 
     private fun zoneBiome(zone: Int): Biome = WorldPicks.zoneBiome(zone, progress)
 
+    private fun vibrate(millis: Int) {
+        if (!audio.muted) runCatching { services.haptics.vibrate(millis) }
+    }
+
+    private fun syncHype() {
+        val s = sim.state
+        audio.setHype(s.mode == GameMode.Playing && (s.power(PowerType.Star) > 0 || s.feverActive))
+    }
+
     private fun route(e: GameEvent) {
         views.fx?.onEvent(e, sim)
         val s = sim.state
@@ -777,26 +816,33 @@ class GameSession(
                 audio.sfx(Sfx.Flap)
                 if (s.mode == GameMode.Playing && !s.hold) laneFx(0)
             }
-            is GameEvent.LaneSwitch -> audio.sfx(Sfx.Swoosh)
+            is GameEvent.LaneSwitch -> {
+                audio.sfx(Sfx.Swoosh)
+                if (s.mode == GameMode.Playing) laneFx(sign(e.to - e.from))
+            }
             is GameEvent.Point -> {
                 scorePop++
                 audio.sfx(Sfx.Point)
+                syncHype()
             }
             is GameEvent.CoinCollected -> {
                 coinBump++
                 audio.sfx(Sfx.Coin)
             }
             is GameEvent.PowerUp -> {
-                if (e.type == PowerType.Star) audio.setHype(true)
+                syncHype()
                 audio.sfx(Sfx.PowerUp(e.type))
+                vibrate(18)
             }
             is GameEvent.PowerDown -> {
                 audio.sfx(Sfx.PowerDown)
-                if (e.type == PowerType.Star) audio.setHype(false)
+                syncHype()
             }
             is GameEvent.NearMiss -> {
                 coinBump++
                 audio.sfx(Sfx.Near(e.chain - 1))
+                syncHype()
+                if (e.chain == Tuning.FEVER_CHAIN) vibrate(24)
                 val p = rig.project(s.x, s.y + 1.2, 0.0)
                 val label = when {
                     e.fever -> "${t("near")} ×${e.multiplier} ${t("fever")}"
@@ -811,8 +857,12 @@ class GameSession(
                 audio.setTheme(e.zone)
                 hud.banner(t("zone", mapOf("n" to e.zone + 1)), L(b.name))
                 audio.sfx(Sfx.Zone)
+                vibrate(14)
             }
-            GameEvent.Bounce -> audio.sfx(Sfx.Bounce)
+            GameEvent.Bounce -> {
+                audio.sfx(Sfx.Bounce)
+                vibrate(16)
+            }
             is GameEvent.Revived -> {
                 audio.sfx(Sfx.PowerUp(PowerType.Star))
                 zones.invalidate()
@@ -870,7 +920,7 @@ class GameSession(
                 toasts.push("[trophy] ${L(a.name)} +${a.reward}")
                 audio.sfx(Sfx.PowerUp(PowerType.Star))
             }
-            is GameEvent.Buzz -> if (!audio.muted) runCatching { services.haptics.vibrate(e.millis) }
+            is GameEvent.Buzz -> vibrate(e.millis)
             is GameEvent.Toast -> {
                 if (e.key == "tutDone") services.analytics.logTutorialComplete()
                 if (e.key == "recordBonus") {
@@ -1029,6 +1079,7 @@ class GameSession(
             zoneProgress = (((s.score + s.unscoredRows) - s.zone * Tuning.ZONE_ROWS).toFloat() / Tuning.ZONE_ROWS).coerceIn(0f, 1f),
             settingsOpen = settingsOpen,
             leagueOpen = leagueOpen,
+            missionsOpen = missionsOpen,
         )
     }
 

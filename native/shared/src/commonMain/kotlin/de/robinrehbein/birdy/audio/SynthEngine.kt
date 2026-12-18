@@ -27,6 +27,7 @@ class SynthEngine(val sampleRate: Int, rng: Random, masterGain: Double = 1.0) : 
     private val comp = Compressor(sampleRate)
     val musicGain = DuckParam(MUSIC_VOLUME, sampleRate)
     private var master = masterGain
+    private var lastMaster = masterGain
 
     private val voices = Array(MAX_VOICES) { Voice() }
     private val musicBuf = FloatArray(QUANTUM)
@@ -112,12 +113,16 @@ class SynthEngine(val sampleRate: Int, rng: Random, masterGain: Double = 1.0) : 
             sendBuf[i] = lp * MUSIC_SEND + sfxBuf[i] * SFX_SEND
         }
         reverb.process(sendBuf, wetBuf)
-        val m = master.toFloat()
+        val m0 = lastMaster.toFloat()
+        val m1 = master.toFloat()
+        val mStep = (m1 - m0) / QUANTUM
         for (i in 0 until QUANTUM) {
+            val m = m0 + mStep * (i + 1)
             val mix = musicBuf[i] + sfxBuf[i] + wetBuf[i] * WET
             val y = comp.process(mix) * m
             outBuf[i] = if (y > 1f) 1f else if (y < -1f) -1f else y
         }
+        lastMaster = master
         frame += QUANTUM
         if (playing) {
             publishedBeat = beatAt(currentTime - startTime)

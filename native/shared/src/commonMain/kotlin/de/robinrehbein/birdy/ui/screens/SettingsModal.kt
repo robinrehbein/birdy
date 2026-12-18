@@ -9,9 +9,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -91,20 +94,20 @@ fun SettingsModal(
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 // Quick audio & reminders row
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ToggleTile(
                         icon = if (state.muted) "mute" else "sound",
                         label = strings.t(if (state.muted) "muteOff" else "muteOn"),
                         active = !state.muted,
                         onClick = { onCommand(UiCommand.SetMuted(!state.muted)) },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                     ToggleTile(
                         icon = "gift",
                         label = strings.t(if (state.remindersOn) "remindOn" else "remindOff"),
                         active = state.remindersOn,
                         onClick = { onCommand(UiCommand.SetReminders(!state.remindersOn)) },
-                        modifier = Modifier.weight(1f),
+                        modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                 }
 
@@ -152,21 +155,21 @@ fun SettingsModal(
                         style = TextStyle(fontFamily = bodyFont(), fontSize = 11.sp, color = BirdyColors.Ink.copy(alpha = 0.78f)),
                     )
                     Row(
-                        Modifier.fillMaxWidth().padding(top = 4.dp),
+                        Modifier.fillMaxWidth().padding(top = 4.dp).height(IntrinsicSize.Max),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         GameButton(
                             strings.t("adAgeSettings"),
                             { onCommand(UiCommand.AdAgeSettings) },
-                            Modifier.weight(1f),
+                            Modifier.weight(1f).fillMaxHeight(),
                             ButtonStyle.Blue,
                         )
                         if (state.start.adPrivacy) {
                             GameButton(
                                 strings.t("adPrivacy"),
                                 { onCommand(UiCommand.AdPrivacy) },
-                                Modifier.weight(1f),
+                                Modifier.weight(1f).fillMaxHeight(),
                                 ButtonStyle.Purple,
                             )
                         }

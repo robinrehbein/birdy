@@ -88,6 +88,6 @@ class CoinField(scene: Scene, capacity: Int) {
         }
         data.count = n
         mesh.visible = n > 0
-        data.markDirty()
+        if (n > 0) data.markDirty()
     }
 }

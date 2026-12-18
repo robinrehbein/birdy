@@ -48,7 +48,7 @@ class CameraRig(val camera: PerspectiveCamera, private val random: Random = Rand
     private val tmp = Vec3()
 
     init {
-        camera.position.set(3.6f, 5.85f, -4.8f)
+        camera.position.set(4.3f, 6.0f, -5.8f)
     }
 
     /** `resize()`: aspect and the base FOV (narrow screens see more). */
@@ -70,9 +70,10 @@ class CameraRig(val camera: PerspectiveCamera, private val random: Random = Rand
             target.set((5.6 * far).toFloat(), (y + 0.9).toFloat(), (-2.1 * far).toFloat())
             look.set(0f, (y - 0.3).toFloat(), 0f)
         } else if (s.mode == GameMode.Ready && s.menu == Menu.Start) {
-            // Start menu: charming 3/4 front hero framing of the bird (bird faces -Z).
+            // Start menu: charming 3/4 front hero framing of the bird (bird faces -Z),
+            // pulled back enough that both wings stay cleanly inside narrow portrait screens.
             val far = (menuFrame ?: MenuFrameInfo.DEFAULT).far
-            target.set((3.6 * far).toFloat(), (y + 0.85 * far).toFloat(), (-4.8 * far).toFloat())
+            target.set((4.3 * far).toFloat(), (y + 1.0 * far).toFloat(), (-5.8 * far).toFloat())
             look.set(0f, (y - 0.25).toFloat(), 0f)
         } else if (s.mode == GameMode.Ready) {
             val far = (menuFrame ?: MenuFrameInfo.DEFAULT).far

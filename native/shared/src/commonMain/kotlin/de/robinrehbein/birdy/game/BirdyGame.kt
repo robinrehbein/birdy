@@ -141,7 +141,7 @@ class BirdyGame(
 
     /** Runs one frame; [nanos] is a monotonic timestamp (Choreographer / System.nanoTime). */
     fun frame(nanos: Long) {
-        val rawDt = if (lastNanos < 0) 0.0 else ((nanos - lastNanos) / 1e9).coerceAtLeast(0.0)
+        val rawDt = if (lastNanos < 0) 0.0 else ((nanos - lastNanos) / 1e9).coerceIn(0.0, MAX_FRAME_DT)
         lastNanos = nanos
         val s = ensureBooted()
         if (s == null) {
@@ -185,6 +185,7 @@ class BirdyGame(
      * run until the app comes back (e.g. suspending the music when the app goes to background).
      */
     fun handleWhileStopped(command: UiCommand) {
+        if (command == UiCommand.AppVisible(false)) lastNanos = -1L
         val s = session ?: return
         s.handle(command)
         publish(s)
@@ -237,6 +238,7 @@ class BirdyGame(
         }
         while (true) {
             val cmd = commands.tryReceive().getOrNull() ?: break
+            if (cmd == UiCommand.AppVisible(false)) lastNanos = -1L
             s.handle(cmd)
         }
     }
@@ -249,6 +251,8 @@ class BirdyGame(
     companion object {
         /** JS `advance()` step. */
         const val STEP = 1.0 / 30
+        /** Cap per-frame wall delta so app/ad pauses never trigger spurious quality downgrades. */
+        const val MAX_FRAME_DT = 0.25
         /** Park sky horizon, shown before the world is built. */
         const val SKY = 0xa6e4ea
     }

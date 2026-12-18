@@ -19,6 +19,7 @@ import de.robinrehbein.birdy.platform.StoreProduct
 import de.robinrehbein.birdy.platform.StorePurchase
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Port of `billing.js` + `BirdyBillingPlugin.java` (platform.md §2.8) onto Play Billing Library
@@ -52,16 +53,17 @@ class PlayBilling(
     var onRestore: (List<StorePurchase>) -> Unit = {}
 
     /** Product details cached by [refresh]/init's `getProducts`, keyed by id (needed for launch). */
-    private val details = HashMap<String, ProductDetails>()
+    private val details = ConcurrentHashMap<String, ProductDetails>()
     private var connecting = false
     private var productIds: List<String> = emptyList()
 
     private val client = BillingClient.newBuilder(context)
         .setListener { result, purchases ->
-            if (result.responseCode == BillingClient.BillingResponseCode.OK && purchases != null) {
-                purchases.forEach { onPurchase(it.toStorePurchase()) }
-            } else if (result.responseCode != BillingClient.BillingResponseCode.OK) {
-                onPurchaseFlowEnded?.invoke(true)
+            if (result.responseCode == BillingClient.BillingResponseCode.OK) {
+                purchases?.forEach { onPurchase(it.toStorePurchase()) }
+                onPurchaseFlowEnded?.invoke(false)
+            } else {
+                onPurchaseFlowEnded?.invoke(result.responseCode != BillingClient.BillingResponseCode.USER_CANCELED)
             }
         }
         .enablePendingPurchases(PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())

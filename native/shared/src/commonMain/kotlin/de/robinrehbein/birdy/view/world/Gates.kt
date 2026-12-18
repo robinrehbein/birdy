@@ -214,8 +214,8 @@ internal class GateLayer(
     private fun finish(mesh: Mesh, n: Int) {
         val d = mesh.instances!!
         d.count = n
-        d.markDirty()
         mesh.visible = n > 0
+        if (n > 0) d.markDirty()
     }
 }
 

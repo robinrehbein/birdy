@@ -220,14 +220,18 @@ class GlRenderer(internal val gl: GlApi) : RenderBackend {
 
         passStamp++
         bindPassTextures()
-        for (item in opaque) drawItem(item.mesh, scene, camera, item.mesh.material.side)
-        for (item in transparent) {
-            val mat = item.mesh.material
+        for (i in 0 until opaque.size) {
+            val mesh = opaque[i].mesh
+            drawItem(mesh, scene, camera, mesh.material.side)
+        }
+        for (i in 0 until transparent.size) {
+            val mesh = transparent[i].mesh
+            val mat = mesh.material
             if (mat.side == Side.Double) {
-                drawItem(item.mesh, scene, camera, Side.Back)
-                drawItem(item.mesh, scene, camera, Side.Front)
+                drawItem(mesh, scene, camera, Side.Back)
+                drawItem(mesh, scene, camera, Side.Front)
             } else {
-                drawItem(item.mesh, scene, camera, mat.side)
+                drawItem(mesh, scene, camera, mat.side)
             }
         }
         gl.bindVertexArray(0)
@@ -250,16 +254,19 @@ class GlRenderer(internal val gl: GlApi) : RenderBackend {
     }
 
     private fun findLights(n: Node) {
-        if (!n.visible) return
+        if (!n.visible || (hemi != null && sun != null)) return
         if (n is HemisphereLight && hemi == null) hemi = n
         if (n is DirectionalLight && sun == null) sun = n
-        for (c in n.children) findLights(c)
+        if (hemi != null && sun != null) return
+        val kids = n.children
+        for (i in 0 until kids.size) findLights(kids[i])
     }
 
     private fun collect(node: Node) {
         if (!node.visible) return
         if (node is Mesh && node.material.visible) addItem(node)
-        for (c in node.children) collect(c)
+        val kids = node.children
+        for (i in 0 until kids.size) collect(kids[i])
     }
 
     private fun addItem(mesh: Mesh) {
@@ -503,7 +510,8 @@ class GlRenderer(internal val gl: GlApi) : RenderBackend {
     private fun drawShadowCasters(node: Node) {
         if (!node.visible) return
         if (node is Mesh && node.castShadow && node.material.visible) drawShadowCaster(node)
-        for (c in node.children) drawShadowCasters(c)
+        val kids = node.children
+        for (i in 0 until kids.size) drawShadowCasters(kids[i])
     }
 
     private fun drawShadowCaster(mesh: Mesh) {

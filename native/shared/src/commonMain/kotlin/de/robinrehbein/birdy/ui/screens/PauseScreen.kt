@@ -43,7 +43,11 @@ fun PauseScreen(state: UiState, strings: Strings, onCommand: (UiCommand) -> Unit
         contentAlignment = Alignment.Center,
     ) {
         Scrim(Modifier.fillMaxSize())
-        Panel(Modifier.padding(16.dp)) {
+        Panel(
+            Modifier
+                .padding(16.dp)
+                .clickable(remember { MutableInteractionSource() }, indication = null) {},
+        ) {
             Heading(strings.t("pause"), Modifier.padding(bottom = 14.dp))
             StatsGrid(
                 listOf(

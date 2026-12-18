@@ -1,10 +1,13 @@
 package de.robinrehbein.birdy.ui.screens
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.heightIn
 import de.robinrehbein.birdy.game.Menu
+import de.robinrehbein.birdy.ui.CoinIcon
 import de.robinrehbein.birdy.ui.MenuLayout
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,11 +61,13 @@ fun AchievementsScreen(ui: AchievementsUi, strings: Strings, onCommand: (UiComma
 
 @Composable
 private fun AchievementRow(a: AchievementUi) {
+    val shape = RoundedCornerShape(10.dp)
     Row(
         Modifier
             .fillMaxWidth()
             .padding(vertical = 3.dp)
-            .background(if (a.done) BirdyColors.MissionDone else BirdyColors.PanelInset, RoundedCornerShape(10.dp))
+            .background(if (a.done) BirdyColors.MissionDone else BirdyColors.PanelInset, shape)
+            .then(if (a.done) Modifier.border(1.5.dp, BirdyColors.Green.copy(alpha = 0.6f), shape) else Modifier)
             .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -73,6 +78,13 @@ private fun AchievementRow(a: AchievementUi) {
             if (a.skinReward != null) RichText(a.skinReward, size = 12.sp, color = BirdyColors.RareTag)
             ProgressBar(a.percent, Modifier.fillMaxWidth().padding(top = 2.dp))
         }
-        if (a.done) GameIcon("check", size = 20.dp) else OutlinedText("+${a.reward}", size = 14.sp, thickness = 1.dp)
+        if (a.done) {
+            GameIcon("check", size = 20.dp)
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                OutlinedText("+${a.reward}", size = 14.sp, thickness = 1.dp)
+                CoinIcon(14.dp)
+            }
+        }
     }
 }

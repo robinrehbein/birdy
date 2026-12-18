@@ -41,7 +41,8 @@ fun ReviveScreen(ui: ReviveUi, onCommand: (UiCommand) -> Unit, modifier: Modifie
 
         Panel(Modifier.padding(16.dp)) {
             Heading(ui.title, Modifier.padding(bottom = 12.dp), size = 38.sp)
-            ProgressBar(ui.percent, Modifier.fillMaxWidth().padding(bottom = 16.dp), height = 10.dp, fill = BirdyColors.Orange)
+            val barColor = if (ui.percent < 30) BirdyColors.Danger else BirdyColors.Orange
+            ProgressBar(ui.percent, Modifier.fillMaxWidth().padding(bottom = 16.dp), height = 10.dp, fill = barColor)
             val acceptStyle = when {
                 ui.freeDaily -> ButtonStyle.Secondary
                 ui.coins -> ButtonStyle.Gold
@@ -57,8 +58,8 @@ fun ReviveScreen(ui: ReviveUi, onCommand: (UiCommand) -> Unit, modifier: Modifie
             GameButton(
                 ui.decline,
                 { onCommand(UiCommand.ReviveDecline) },
-                Modifier.fillMaxWidth().padding(top = 10.dp),
-                ButtonStyle.Secondary,
+                Modifier.fillMaxWidth().padding(top = 12.dp),
+                ButtonStyle.Muted,
                 enabled = !ui.declineLocked,
             )
         }

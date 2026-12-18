@@ -68,6 +68,9 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
             is GameEvent.PowerUp -> particles.emit(s.x, s.y, 0.0, Bursts.powerUp(event.type))
             is GameEvent.NearMiss ->
                 particles.emit(s.x, s.y, 0.0, if (event.fever) Bursts.feverNearMiss else Bursts.nearMiss)
+            GameEvent.Bounce -> particles.emit(s.x, s.radius, 0.0, Bursts.bounce)
+            is GameEvent.Revived -> particles.emit(s.x, s.y, 0.0, Bursts.celebrate)
+            is GameEvent.ZoneEntered -> particles.emit(s.x, s.y, 0.0, Bursts.zone)
             is GameEvent.Died -> {
                 marker.hide()
                 particles.emit(s.x, s.y, 0.0, Bursts.death(bird.skin))
@@ -119,6 +122,7 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
         particles.update(dt, dz)
         val rush = SpeedLines.rush(playing, s.hold, s.speed, star)
         val feverRush = if (playing && !s.hold && s.feverActive) 0.55 else 0.0
+        speedLines.setTint(if (playing && !s.hold && s.feverActive && !star) 0xffe599 else 0xffffff)
         speedLines.update(dz, kotlin.math.max(rush, feverRush))
         impact.update(dt, camQuat)
 

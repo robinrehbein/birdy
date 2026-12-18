@@ -71,14 +71,14 @@ open class Node(var name: String = "") {
     /** Depth-first visit of this node and all descendants (including invisible ones). */
     fun traverse(visit: (Node) -> Unit) {
         visit(this)
-        for (c in _children) c.traverse(visit)
+        for (i in 0 until _children.size) _children[i].traverse(visit)
     }
 
     /** Like [traverse] but skips invisible nodes and their subtrees (three.js `traverseVisible`). */
     fun traverseVisible(visit: (Node) -> Unit) {
         if (!visible) return
         visit(this)
-        for (c in _children) c.traverseVisible(visit)
+        for (i in 0 until _children.size) _children[i].traverseVisible(visit)
     }
 
     /** Visits all ancestors, nearest first (three.js `traverseAncestors`). */
@@ -90,7 +90,7 @@ open class Node(var name: String = "") {
     /** First node in this subtree with the given [name] (depth-first). */
     fun findByName(name: String): Node? {
         if (this.name == name) return this
-        for (c in _children) c.findByName(name)?.let { return it }
+        for (i in 0 until _children.size) _children[i].findByName(name)?.let { return it }
         return null
     }
 
@@ -105,7 +105,7 @@ open class Node(var name: String = "") {
     fun updateWorldMatrix(parentWorld: Mat4?) {
         if (matrixAutoUpdate) updateLocalMatrix()
         if (parentWorld == null) worldMatrix.set(localMatrix) else worldMatrix.multiply(parentWorld, localMatrix)
-        for (c in _children) c.updateWorldMatrix(worldMatrix)
+        for (i in 0 until _children.size) _children[i].updateWorldMatrix(worldMatrix)
     }
 
     /**
@@ -117,7 +117,7 @@ open class Node(var name: String = "") {
         if (updateParents && p != null) p.updateWorldMatrix(true, false)
         if (matrixAutoUpdate) updateLocalMatrix()
         if (p == null) worldMatrix.set(localMatrix) else worldMatrix.multiply(p.worldMatrix, localMatrix)
-        if (updateChildren) for (c in _children) c.updateWorldMatrix(worldMatrix)
+        if (updateChildren) for (i in 0 until _children.size) _children[i].updateWorldMatrix(worldMatrix)
     }
 
     /** Local orientation as a quaternion (three.js `object.quaternion`). */

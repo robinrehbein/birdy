@@ -46,9 +46,10 @@ enum class ButtonStyle(
     Gift(BirdyColors.Gold, 19, 9, 16),
     Gold(BirdyColors.Gold, 25, 11, 24, disabledAlpha = 0.78f, disabledBg = Color(0xFFCFC8B8)),
     Surprise(BirdyColors.Purple, 16, 6, 10, lip = 3),
-    Purple(BirdyColors.Purple, 15, 7, 10, disabledAlpha = 0.65f),
+    Purple(BirdyColors.Purple, 15, 8, 10, disabledAlpha = 0.65f),
     RealMoney(BirdyColors.RealMoney, 15, 8, 10),
-    Blue(BirdyColors.RealMoney, 17, 8, 14),
+    Blue(BirdyColors.RealMoney, 16, 8, 12),
+    Muted(Color(0xFF938A9B), 16, 7, 16, lip = 3, disabledAlpha = 0.45f),
     CoinPack(BirdyColors.Green, 12, 6, 4),
 }
 

@@ -7,9 +7,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -67,9 +70,9 @@ fun GameOverScreen(
         Panel(
             Modifier
                 .padding(16.dp)
-                .heightIn(max = maxPanelH)
-                .verticalScroll(rememberScrollState()),
+                .heightIn(max = maxPanelH),
             padV = if (short) 14.dp else 18.dp,
+            scrollable = true,
         ) {
             Heading(strings.t("gameOver"), Modifier.padding(bottom = 0.dp), size = if (short) 26.sp else 32.sp)
             OutlinedText(ui.score.toString(), size = if (short) 56.sp else 76.sp, color = BirdyColors.White, thickness = 4.dp, down = 5.dp)
@@ -126,19 +129,19 @@ fun GameOverScreen(
 
             // Share Score + Menu row
             Row(
-                Modifier.fillMaxWidth().padding(top = 10.dp),
+                Modifier.fillMaxWidth().padding(top = 10.dp).height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 GameButton(
                     strings.t("shareScore"),
                     { onCommand(UiCommand.ShareScore) },
-                    Modifier.weight(1f),
+                    Modifier.weight(1f).fillMaxHeight(),
                     ButtonStyle.Blue,
                 )
                 GameButton(
                     strings.t("menu"),
                     { onCommand(UiCommand.GoToMenu) },
-                    Modifier.weight(0.8f),
+                    Modifier.weight(0.8f).fillMaxHeight(),
                     ButtonStyle.Secondary,
                 )
             }
@@ -158,8 +161,8 @@ private fun AchievementLine(line: String, reward: Int) {
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GameIcon("check", size = 17.dp, modifier = Modifier.padding(end = 4.dp))
-        RichText(line, Modifier.weight(1f).padding(end = 8.dp), size = 14.sp, color = BirdyColors.White, outline = BirdyColors.Ink, outlineWidth = 0.dp, shadowDown = 1.dp)
-        OutlinedText("+$reward", size = 15.sp, thickness = 0.dp, down = 2.dp)
+        RichText(line, Modifier.weight(1f).padding(end = 8.dp), size = 14.sp, color = BirdyColors.White, outline = BirdyColors.Ink, outlineWidth = 1.dp, shadowDown = 2.dp, font = displayFont())
+        OutlinedText("+$reward", size = 15.sp, thickness = 1.dp, down = 2.dp)
     }
 }
 

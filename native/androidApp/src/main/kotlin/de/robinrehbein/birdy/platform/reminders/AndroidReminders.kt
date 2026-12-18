@@ -5,6 +5,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.content.edit
 import de.robinrehbein.birdy.platform.ReminderPermission
 import de.robinrehbein.birdy.platform.ReminderPlan
 import de.robinrehbein.birdy.platform.Reminders
@@ -26,15 +27,16 @@ class AndroidReminders(context: Context) : Reminders {
 
     override fun schedule(plan: ReminderPlan) {
         runCatching {
-            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-                .putLong(KEY_AT, plan.fireAtMillis).putString(KEY_TITLE, plan.title).putString(KEY_BODY, plan.body).apply()
+            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
+                putLong(KEY_AT, plan.fireAtMillis).putString(KEY_TITLE, plan.title).putString(KEY_BODY, plan.body)
+            }
             arm(app, plan)
         }
     }
 
     override fun cancelAll() {
         runCatching {
-            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear().apply()
+            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit { clear() }
             alarmManager(app)?.cancel(pendingIntent(app, null))
         }
     }

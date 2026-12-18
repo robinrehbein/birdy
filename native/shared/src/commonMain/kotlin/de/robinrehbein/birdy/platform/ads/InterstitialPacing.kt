@@ -63,8 +63,8 @@ class InterstitialPacing(
         val thresholdMet = state.flightMillis >= intervalMs || state.runsSinceAd >= minRuns
         if (!thresholdMet) return false
         val now = clock.nowMillis()
-        if (state.lastShownMillis >= 0L && now - state.lastShownMillis < cooldownMs) return false
-        if (state.lastRewardedMillis >= 0L && now - state.lastRewardedMillis < cooldownMs) return false
+        if (state.lastShownMillis >= 0L && (now - state.lastShownMillis) in 0L until cooldownMs) return false
+        if (state.lastRewardedMillis >= 0L && (now - state.lastRewardedMillis) in 0L until cooldownMs) return false
         return true
     }
 

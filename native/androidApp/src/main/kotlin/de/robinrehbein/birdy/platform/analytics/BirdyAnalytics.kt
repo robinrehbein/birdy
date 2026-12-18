@@ -16,6 +16,10 @@ class BirdyAnalytics(
 ) : Analytics {
     private val firebaseAnalytics: Any? = resolveFirebaseAnalytics(context)
     private val firebaseCrashlytics: Any? = resolveFirebaseCrashlytics()
+    private val logEventMethod = firebaseAnalytics?.let { runCatching { it.javaClass.getMethod("logEvent", String::class.java, Bundle::class.java) }.getOrNull() }
+    private val setUserPropMethod = firebaseAnalytics?.let { runCatching { it.javaClass.getMethod("setUserProperty", String::class.java, String::class.java) }.getOrNull() }
+    private val crashLogMethod = firebaseCrashlytics?.let { runCatching { it.javaClass.getMethod("log", String::class.java) }.getOrNull() }
+    private val crashRecordMethod = firebaseCrashlytics?.let { runCatching { it.javaClass.getMethod("recordException", Throwable::class.java) }.getOrNull() }
 
     val isFirebaseActive: Boolean get() = firebaseAnalytics != null
 
@@ -36,8 +40,7 @@ class BirdyAnalytics(
                         }
                     }
                 }
-                val method = fa.javaClass.getMethod("logEvent", String::class.java, Bundle::class.java)
-                method.invoke(fa, name, bundle)
+                logEventMethod?.invoke(fa, name, bundle)
             }.onFailure { err ->
                 logSink("W", TAG, "Firebase logEvent failed for $name, falling back to log", err)
             }
@@ -50,8 +53,7 @@ class BirdyAnalytics(
         val fa = firebaseAnalytics
         if (fa != null) {
             runCatching {
-                val method = fa.javaClass.getMethod("setUserProperty", String::class.java, String::class.java)
-                method.invoke(fa, name, value)
+                setUserPropMethod?.invoke(fa, name, value)
             }
         }
         logSink("D", TAG, "user_property $name=$value", null)
@@ -61,11 +63,9 @@ class BirdyAnalytics(
         val fc = firebaseCrashlytics
         if (fc != null) {
             runCatching {
-                val logMethod = fc.javaClass.getMethod("log", String::class.java)
-                logMethod.invoke(fc, message)
+                crashLogMethod?.invoke(fc, message)
                 if (throwable != null) {
-                    val recMethod = fc.javaClass.getMethod("recordException", Throwable::class.java)
-                    recMethod.invoke(fc, throwable)
+                    crashRecordMethod?.invoke(fc, throwable)
                 }
             }
         }

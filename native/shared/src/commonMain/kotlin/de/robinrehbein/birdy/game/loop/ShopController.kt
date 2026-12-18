@@ -162,8 +162,10 @@ class ShopController(
         val item = Catalog.find(kind, sel) ?: return
         if (progress.owns(kind, item.id)) {
             progress.select(kind, item.id)
+            feedback.sfx(Sfx.Point)
         } else if (progress.buy(kind, item.id)) {
             if (kind == Kind.Skin) onSkinUnlocked(item.id, "shop_coins")
+            feedback.walletBump()
             feedback.celebrateLater(400)
             feedback.sfx(Sfx.PowerUp(PowerType.Star))
             val colors = when {
@@ -178,6 +180,7 @@ class ShopController(
 
     fun buyUpgrade(id: String) {
         if (progress.buyUpgrade(id)) {
+            feedback.walletBump()
             feedback.celebrateLater(400)
             feedback.sfx(Sfx.PowerUp(PowerType.Star))
             feedback.burst(MenuBurst.Upgrade(PowerType.entries.firstOrNull { it.id == id }?.color ?: 0x7be07b))
@@ -213,6 +216,7 @@ class ShopController(
         tab = ShopTab.of(kind)
         category = ShopCategory.of(tab)
         sel = item.id
+        feedback.walletBump()
         feedback.sfx(Sfx.PowerUp(PowerType.Star))
         feedback.burst(MenuBurst.Confetti)
         feedback.toast(t("surpriseGot", "name" to L(item.name)))
@@ -243,6 +247,8 @@ class ShopController(
         when (kind) {
             RewardKind.Coins -> {
                 if (earned && progress.grantRewardedCoins() > 0) {
+                    feedback.sfx(Sfx.Coin)
+                    feedback.burst(MenuBurst.Gift)
                     feedback.toast(t("rewardGranted"))
                     feedback.walletBump()
                 } else if (!earned) {
@@ -252,6 +258,8 @@ class ShopController(
             }
             RewardKind.Pass -> {
                 if (earned && progress.grantStylePass()) {
+                    feedback.sfx(Sfx.PowerUp(PowerType.Star))
+                    feedback.burst(MenuBurst.Confetti)
                     feedback.toast(t("stylePassGranted"))
                 } else if (!earned) {
                     feedback.toast(t("rewardUnavailable"))
@@ -280,8 +288,11 @@ class ShopController(
         billingBusy = false
     }
 
-    /** Billing grant callback: re-apply the newly owned cosmetic. */
+    /** Billing grant callback: re-apply the newly owned cosmetic and clear in-flight lock. */
     fun purchaseGranted(shopOpen: Boolean) {
+        billingBusy = false
+        feedback.sfx(Sfx.PowerUp(PowerType.Star))
+        feedback.burst(MenuBurst.Confetti)
         feedback.toast(t("purchaseGranted"))
         feedback.walletBump()
         preview.applyBird()

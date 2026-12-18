@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
@@ -251,6 +252,11 @@ private fun ComboFeverBadge(multiplier: Int, feverActive: Boolean, strings: Stri
 
 @Composable
 private fun PowerPill(power: PowerType, remaining: Float, ending: Boolean) {
+    val barColor = when (power) {
+        PowerType.Star -> BirdyColors.Gold
+        PowerType.Magnet -> BirdyColors.Danger
+        PowerType.Mini -> BirdyColors.Purple
+    }
     Row(
         Modifier
             .padding(vertical = 2.dp)
@@ -266,7 +272,7 @@ private fun PowerPill(power: PowerType, remaining: Float, ending: Boolean) {
                 Modifier
                     .fillMaxWidth(remaining.coerceIn(0f, 1f))
                     .height(8.dp)
-                    .background(BirdyColors.Gold, RoundedCornerShape(4.dp)),
+                    .background(barColor, RoundedCornerShape(4.dp)),
             )
         }
     }
@@ -274,7 +280,7 @@ private fun PowerPill(power: PowerType, remaining: Float, ending: Boolean) {
 
 /**
  * `#lanes`: three lane pills (11x16, radius 5, 2px ink border) in a plum capsule; the bird's
- * lane is gold and 22 tall, bottom-aligned.
+ * lane is gold and smoothly bounces to 22 tall, bottom-aligned.
  */
 @Composable
 fun LaneDots(lane: Int, modifier: Modifier = Modifier) {
@@ -287,11 +293,12 @@ fun LaneDots(lane: Int, modifier: Modifier = Modifier) {
     ) {
         for (i in 0..2) {
             val on = i == lane
+            val pillHeight by animateDpAsState(if (on) 22.dp else 16.dp, tween(120), label = "laneDot$i")
             val shape = RoundedCornerShape(5.dp)
             Box(
                 Modifier
                     .width(11.dp)
-                    .height(if (on) 22.dp else 16.dp)
+                    .height(pillHeight)
                     .background(if (on) BirdyColors.Gold else BirdyColors.White.copy(alpha = 0.45f), shape)
                     .border(2.dp, BirdyColors.Ink, shape),
             )

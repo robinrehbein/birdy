@@ -46,7 +46,10 @@ class Particles(private val random: Random, val max: Int = 300) {
     private var cursor = 0
 
     private val instances = InstanceData(max, withColors = true)
-    val mesh = Mesh(Primitives.icosahedron(1.0, 0), BasicMaterial(), "particles").also { it.instances = instances }
+    val mesh = Mesh(Primitives.icosahedron(1.0, 0), BasicMaterial(), "particles").also {
+        it.instances = instances
+        it.visible = false
+    }
 
     private val m = Mat4()
     private val q = Quat()
@@ -84,7 +87,10 @@ class Particles(private val random: Random, val max: Int = 300) {
             val hex = o.colors[floor(random.nextDouble() * o.colors.size).toInt()]
             instances.setColor(i, color.setHex(hex))
         }
-        instances.markDirty()
+        if (o.count > 0) {
+            mesh.visible = true
+            instances.markDirty()
+        }
     }
 
     /** effects.js `emitColor`: single-colour burst. */
@@ -92,8 +98,11 @@ class Particles(private val random: Random, val max: Int = 300) {
 
     /** Advances live particles by [dt]; [dz] is how far the world scrolled this frame. */
     fun update(dt: Double, dz: Double) {
+        var anyUpdated = false
+        var anyAlive = false
         for (i in 0 until max) {
             if (life[i] <= 0) continue
+            anyUpdated = true
             life[i] -= dt
             vel[i * 3 + 1] += gravity[i] * dt
             val damp = max(0.0, 1 - drag[i] * dt)
@@ -102,19 +111,23 @@ class Particles(private val random: Random, val max: Int = 300) {
                 pos[i * 3 + c] += vel[i * 3 + c] * dt
             }
             pos[i * 3 + 2] += dz
+            val aliveNow = life[i] > 0
+            if (aliveNow) anyAlive = true
             val k = max(0.0, life[i] / maxLife[i])
             p.set(pos[i * 3].toFloat(), pos[i * 3 + 1].toFloat(), pos[i * 3 + 2].toFloat())
             q.setFromEulerXYZ(spin[i] * k, spin[i] * 1.3 * k, 0.0)
-            s.setScalar(if (life[i] > 0) renderScale(size[i], k).toFloat() else 0f)
+            s.setScalar(if (aliveNow) renderScale(size[i], k).toFloat() else 0f)
             m.compose(p, q, s)
             instances.setMatrix(i, m)
         }
-        instances.markDirty()
+        mesh.visible = anyAlive
+        if (anyUpdated) instances.markDirty()
     }
 
     /** Kills every particle and hides all instances. */
     fun clear() {
         life.fill(0.0)
+        mesh.visible = false
         s.setScalar(0f)
         p.set(0f, 0f, 0f)
         q.identity()

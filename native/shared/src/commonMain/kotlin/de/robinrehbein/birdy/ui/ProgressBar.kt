@@ -9,6 +9,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -22,13 +26,22 @@ fun ProgressBar(
     fill: Color = BirdyColors.Green,
     track: Color = BirdyColors.Ink.copy(alpha = 0.25f),
 ) {
-    Box(modifier.fillMaxWidth().height(height).background(track, RoundedCornerShape(height / 2))) {
+    val shape = RoundedCornerShape(height / 2)
+    Box(modifier.fillMaxWidth().height(height).background(track, shape)) {
         Box(
             Modifier
                 .fillMaxHeight()
                 .fillMaxWidth(percent.coerceIn(0, 100) / 100f)
                 .align(Alignment.CenterStart)
-                .background(fill, RoundedCornerShape(height / 2)),
+                .clip(shape)
+                .background(fill, shape)
+                .drawBehind {
+                    drawRect(
+                        Color.White.copy(alpha = 0.28f),
+                        topLeft = Offset.Zero,
+                        size = Size(size.width, size.height * 0.38f),
+                    )
+                },
         )
     }
 }

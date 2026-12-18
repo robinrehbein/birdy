@@ -17,9 +17,16 @@ class AndroidHaptics(context: Context) : Haptics {
 
     override fun vibrate(millis: Int) {
         val v = vibrator ?: return
+        if (millis <= 0) return
         runCatching {
+            if (!v.hasVibrator()) return
             if (Build.VERSION.SDK_INT >= 26) {
-                v.vibrate(VibrationEffect.createOneShot(millis.toLong(), VibrationEffect.DEFAULT_AMPLITUDE))
+                val amp = when {
+                    millis <= 20 -> 140
+                    millis <= 45 -> 210
+                    else -> 255
+                }
+                v.vibrate(VibrationEffect.createOneShot(millis.toLong(), amp))
             } else {
                 @Suppress("DEPRECATION")
                 v.vibrate(millis.toLong())

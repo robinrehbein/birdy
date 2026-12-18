@@ -104,6 +104,8 @@ data class UiState(
     val settingsOpen: Boolean = false,
     /** True while the Weekly League modal is open. */
     val leagueOpen: Boolean = false,
+    /** True while the Daily Missions modal is open. */
+    val missionsOpen: Boolean = false,
 )
 
 /** A toast line (i18n key + params, may contain [icon] tags); [id] restarts the animation. */
@@ -394,6 +396,8 @@ sealed class UiCommand {
     data class OpenSettings(val open: Boolean) : UiCommand()
     /** Open or close the Weekly League modal. */
     data class OpenLeague(val open: Boolean) : UiCommand()
+    /** Open or close the Daily Missions modal. */
+    data class OpenMissions(val open: Boolean) : UiCommand()
     /** The shop's main button (buy / select / upgrade) for the selected tile. */
     data object ShopAction : UiCommand()
     /** Reward-ad or style-pass button: the game checks the guards and emits [UiEffect.ShowRewardedAd]. */

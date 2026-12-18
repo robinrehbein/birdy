@@ -11,7 +11,9 @@ import kotlin.test.assertTrue
 class QualityTest {
     private fun window(q: QualityController, fps: Double, judge: Boolean = true) {
         // Frames of 1/fps until the 1.5 s window closes.
-        while (!q.tick(1.0 / fps, judge)) Unit
+        while (!q.tick(1.0 / fps, judge)) {
+            // spin until window closes
+        }
     }
 
     @Test

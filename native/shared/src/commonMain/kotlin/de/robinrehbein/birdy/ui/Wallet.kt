@@ -2,6 +2,7 @@ package de.robinrehbein.birdy.ui
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +43,7 @@ fun CoinChip(coins: Int, bumpKey: Int, modifier: Modifier = Modifier) {
             }
         }
     }
+    val displayedCoins by animateIntAsState(coins, tween(340), label = "walletCoins")
     val borderColor = lerp(BirdyColors.Ink, BirdyColors.Gold, flash.value)
     val bgColor = lerp(BirdyColors.Ink.copy(alpha = 0.72f), BirdyColors.Gold.copy(alpha = 0.85f), flash.value * 0.45f)
     val shape = RoundedCornerShape(50)
@@ -54,6 +57,6 @@ fun CoinChip(coins: Int, bumpKey: Int, modifier: Modifier = Modifier) {
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         CoinIcon(24.dp)
-        OutlinedText(coins.toString(), size = 23.sp, thickness = 0.dp, down = 2.dp, color = BirdyColors.White)
+        OutlinedText(displayedCoins.toString(), size = 23.sp, thickness = 0.dp, down = 2.dp, color = BirdyColors.White)
     }
 }

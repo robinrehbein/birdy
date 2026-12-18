@@ -3,6 +3,7 @@ package de.robinrehbein.birdy.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.text.BasicText
@@ -91,39 +92,75 @@ fun RichText(
         horizontalAlignment = if (center) androidx.compose.ui.Alignment.CenterHorizontally else androidx.compose.ui.Alignment.Start,
     ) {
         for (line in lines) {
-            FlowRow(
-                horizontalArrangement = if (center) Arrangement.spacedBy(2.dp, androidx.compose.ui.Alignment.CenterHorizontally) else Arrangement.spacedBy(2.dp),
-                verticalArrangement = Arrangement.Center,
-                itemVerticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-            ) {
-                for (run in line) when (run) {
-                    is RichRun.Icon -> GameIcon(run.name, size = iconDp(size), style = iconStyle)
-                    is RichRun.Text -> if (outline != null) {
-                        OutlinedText(
-                            run.s,
-                            size = size,
-                            color = color,
-                            outline = outline,
-                            thickness = outlineWidth,
-                            font = font,
-                            down = shadowDown,
-                            align = if (center) androidx.compose.ui.text.style.TextAlign.Center else null,
-                        )
-                    } else {
-                        BasicText(
-                            run.s,
-                            style = TextStyle(
-                                fontFamily = font,
-                                fontSize = size,
-                                color = color,
-                                textAlign = if (center) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Unspecified,
-                            ),
-                        )
+            val isLeadingIconText = line.size == 2 && line[0] is RichRun.Icon && line[1] is RichRun.Text
+            if (isLeadingIconText) {
+                val icon = line[0] as RichRun.Icon
+                val textRun = line[1] as RichRun.Text
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(
+                        6.dp,
+                        if (center) androidx.compose.ui.Alignment.CenterHorizontally else androidx.compose.ui.Alignment.Start,
+                    ),
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    RichInlineIcon(icon.name, size, iconStyle)
+                    RichInlineText(textRun.s.trimStart(), size, color, outline, outlineWidth, font, shadowDown, center)
+                }
+            } else {
+                FlowRow(
+                    horizontalArrangement = if (center) Arrangement.spacedBy(2.dp, androidx.compose.ui.Alignment.CenterHorizontally) else Arrangement.spacedBy(2.dp),
+                    verticalArrangement = Arrangement.Center,
+                    itemVerticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    for (run in line) when (run) {
+                        is RichRun.Icon -> RichInlineIcon(run.name, size, iconStyle)
+                        is RichRun.Text -> RichInlineText(run.s, size, color, outline, outlineWidth, font, shadowDown, center)
+                        RichRun.Break -> Unit
                     }
-                    RichRun.Break -> Unit
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun RichInlineIcon(name: String, textSize: TextUnit, iconStyle: IconStyle) {
+    if (name == "coin") CoinIcon(size = iconDp(textSize))
+    else GameIcon(name, size = iconDp(textSize), style = iconStyle)
+}
+
+@Composable
+private fun RichInlineText(
+    text: String,
+    size: TextUnit,
+    color: Color,
+    outline: Color?,
+    outlineWidth: Dp,
+    font: FontFamily,
+    shadowDown: Dp,
+    center: Boolean,
+) {
+    if (outline != null) {
+        OutlinedText(
+            text,
+            size = size,
+            color = color,
+            outline = outline,
+            thickness = outlineWidth,
+            font = font,
+            down = shadowDown,
+            align = if (center) androidx.compose.ui.text.style.TextAlign.Center else null,
+        )
+    } else {
+        BasicText(
+            text,
+            style = TextStyle(
+                fontFamily = font,
+                fontSize = size,
+                color = color,
+                textAlign = if (center) androidx.compose.ui.text.style.TextAlign.Center else androidx.compose.ui.text.style.TextAlign.Unspecified,
+            ),
+        )
     }
 }
 

@@ -34,9 +34,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -94,7 +92,6 @@ fun StartMenuScreen(
     achievements: AchievementsUi = AchievementsUi(),
 ) {
     val frame = de.robinrehbein.birdy.ui.rememberMenuFrameReporter(de.robinrehbein.birdy.game.Menu.Start, onCommand)
-    var missionsOpen by remember { mutableStateOf(false) }
 
     Box(
         modifier
@@ -182,7 +179,7 @@ fun StartMenuScreen(
                         }
                         if (ui.dailyBoxAd != null || ui.startBoostAd != null) {
                             Row(
-                                Modifier.fillMaxWidth(),
+                                Modifier.fillMaxWidth().height(IntrinsicSize.Max),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
@@ -190,7 +187,7 @@ fun StartMenuScreen(
                                     GameButton(
                                         boxBtn.label,
                                         { onCommand(UiCommand.RequestRewardedAd(RewardKind.DailyBox)) },
-                                        Modifier.weight(1f),
+                                        Modifier.weight(1f).fillMaxHeight(),
                                         ButtonStyle.Purple,
                                         enabled = boxBtn.enabled,
                                     )
@@ -199,7 +196,7 @@ fun StartMenuScreen(
                                     GameButton(
                                         if (ui.startBoostArmed) "✓ [magnet]" else boostBtn.label,
                                         { onCommand(UiCommand.RequestRewardedAd(RewardKind.StartBoost)) },
-                                        Modifier.weight(1f),
+                                        Modifier.weight(1f).fillMaxHeight(),
                                         if (ui.startBoostArmed) ButtonStyle.Secondary else ButtonStyle.Blue,
                                         enabled = boostBtn.enabled && !ui.startBoostArmed,
                                     )
@@ -248,7 +245,7 @@ fun StartMenuScreen(
                         badgeText = if (totalMissions > 0) "$doneMissions/$totalMissions" else null,
                         showDot = missionsDot,
                         accent = BirdyColors.Orange,
-                        onClick = { missionsOpen = true },
+                        onClick = { onCommand(UiCommand.OpenMissions(true)) },
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                     DockBadge(
@@ -271,15 +268,6 @@ fun StartMenuScreen(
                     modifier = Modifier.weight(1f).fillMaxHeight(),
                 )
             }
-        }
-
-        if (missionsOpen) {
-            MissionsModal(
-                missions = ui.missions,
-                streakLabel = ui.streakLabel,
-                strings = strings,
-                onDismiss = { missionsOpen = false },
-            )
         }
     }
 }
@@ -347,7 +335,7 @@ private fun DockBadge(
 }
 
 @Composable
-private fun MissionsModal(
+internal fun MissionsModal(
     missions: List<MissionUi>,
     streakLabel: String?,
     strings: Strings,

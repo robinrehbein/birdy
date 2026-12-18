@@ -7,6 +7,8 @@ import android.media.AudioTrack
 import android.os.Build
 import android.os.Process
 import android.util.Log
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * [AudioOut] on a streaming mono float AudioTrack at the device's native rate (no resampling),
@@ -23,7 +25,8 @@ class AudioTrackOut(
 ) : AudioOut {
     @Volatile private var running = false
     @Volatile private var paused = false
-    private val lock = Object()
+    private val lock = ReentrantLock()
+    private val resumed = lock.newCondition()
     private var thread: Thread? = null
     @Volatile private var track: AudioTrack? = null
 
@@ -41,7 +44,7 @@ class AudioTrackOut(
         if (!paused) runCatching { t.play() }
         while (running) {
             if (paused) {
-                synchronized(lock) { while (paused && running) lock.wait() }
+                lock.withLock { while (paused && running) resumed.await() }
                 continue
             }
             render(buf, blockFrames)
@@ -113,13 +116,13 @@ class AudioTrackOut(
             runCatching { t?.pause() }
         } else {
             runCatching { t?.play() }
-            synchronized(lock) { lock.notifyAll() }
+            lock.withLock { resumed.signalAll() }
         }
     }
 
     override fun stop() {
         running = false
-        synchronized(lock) { lock.notifyAll() }
+        lock.withLock { resumed.signalAll() }
         // Pause + flush releases a writer blocked on a full buffer.
         runCatching { track?.run { pause(); flush() } }
         thread?.join(1000)

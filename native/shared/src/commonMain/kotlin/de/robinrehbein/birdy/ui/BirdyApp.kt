@@ -37,6 +37,7 @@ import de.robinrehbein.birdy.ui.screens.GameOverScreen
 import de.robinrehbein.birdy.ui.screens.GearIcon
 import de.robinrehbein.birdy.ui.screens.HudScreen
 import de.robinrehbein.birdy.ui.screens.LeagueScreen
+import de.robinrehbein.birdy.ui.screens.MissionsModal
 import de.robinrehbein.birdy.ui.screens.PauseScreen
 import de.robinrehbein.birdy.ui.screens.PopupOverlay
 import de.robinrehbein.birdy.ui.screens.ReviveScreen
@@ -86,9 +87,10 @@ fun BirdyApp(state: UiState, strings: Strings, onCommand: (UiCommand) -> Unit) {
                 }
             },
         ) {
+            val modalOpen = state.leagueOpen || state.settingsOpen || state.missionsOpen
             when (state.mode) {
                 GameMode.Ready -> when (state.menu) {
-                    Menu.Start -> StartMenuScreen(
+                    Menu.Start -> if (!modalOpen) StartMenuScreen(
                         state.start,
                         state.progress.coins,
                         state.walletBump,
@@ -117,6 +119,14 @@ fun BirdyApp(state: UiState, strings: Strings, onCommand: (UiCommand) -> Unit) {
             }
             TopButtons(state, onCommand)
             if (state.leagueOpen) LeagueScreen(state.league, strings, onCommand)
+            if (state.missionsOpen) {
+                MissionsModal(
+                    missions = state.start.missions,
+                    streakLabel = state.start.streakLabel,
+                    strings = strings,
+                    onDismiss = { onCommand(UiCommand.OpenMissions(false)) },
+                )
+            }
             if (state.settingsOpen) SettingsModal(state, strings, onCommand)
             // `#wallet`: shown outside runs; on game over only when the panel leaves room.
             val walletVisible = when (state.mode) {

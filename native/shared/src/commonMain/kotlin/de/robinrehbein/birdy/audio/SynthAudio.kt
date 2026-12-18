@@ -26,6 +26,7 @@ class SynthAudio(
     private var unlocked = false
     private var suspended = false
     private var playing = false
+    private var hypeOn: Boolean? = null
     private var generation = 0
     private val coins = CoinCombo()
 
@@ -89,6 +90,8 @@ class SynthAudio(
     }
 
     override fun setHype(hype: Boolean) {
+        if (hypeOn == hype) return
+        hypeOn = hype
         engine.commands.push(Op.HYPE, 0.0, if (hype) 1 else 0)
     }
 

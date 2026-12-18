@@ -39,6 +39,11 @@ class SpeedLines(private val random: kotlin.random.Random, val count: Int = 28) 
         z[i] = zz
     }
 
+    /** Tint colour for speed streaks (white normally, warm golden-white during Fever rush). */
+    fun setTint(hex: Int) {
+        material.color.setHex(hex)
+    }
+
     /** [dz] = world movement this frame, [amount] = rush 0..1. */
     fun update(dz: Double, amount: Double) {
         material.opacity = opacityFor(amount).toFloat()
