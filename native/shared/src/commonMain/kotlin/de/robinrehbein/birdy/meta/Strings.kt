@@ -186,6 +186,7 @@ class TableStrings(private val storage: KeyValueStore, deviceLanguage: String) :
                 "Automatische Anzeigen erscheinen ab 16 Jahren nur zwischen Runden nach längerem Flug – nie direkt nach belohnten Videos.",
                 "For 16+, automatic ads only appear between runs after extended play – never right after a rewarded video.",
             ),
+            "leagueDaysLeft" to LocalizedText("{n}d", "{n}d"),
         )
 
         val STRINGS: Map<String, LocalizedText> = mapOf(

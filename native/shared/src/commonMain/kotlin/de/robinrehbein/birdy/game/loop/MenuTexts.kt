@@ -11,11 +11,10 @@ import de.robinrehbein.birdy.game.StartMenuUi
 import de.robinrehbein.birdy.game.Tuning
 import de.robinrehbein.birdy.game.jsRound
 import de.robinrehbein.birdy.meta.Catalog
+import de.robinrehbein.birdy.meta.ContentTexts
 import de.robinrehbein.birdy.meta.KINDS_ORDER
 import de.robinrehbein.birdy.meta.Kind
-import de.robinrehbein.birdy.meta.LocalizedText
 import de.robinrehbein.birdy.meta.Mission
-import de.robinrehbein.birdy.meta.Missions
 import de.robinrehbein.birdy.meta.ProgressRepository
 import de.robinrehbein.birdy.meta.Strings
 import de.robinrehbein.birdy.meta.WorldItem
@@ -27,9 +26,9 @@ import kotlin.math.min
  */
 class MenuTexts(private val progress: ProgressRepository, private val strings: Strings) {
     private fun t(key: String, vararg params: Pair<String, Any?>) = strings.t(key, mapOf(*params))
-    private fun L(text: LocalizedText) = text.get(strings.lang.value)
+    private val lang get() = strings.lang.value
 
-    fun missionText(m: Mission): String = L(Missions.byId(m.id).text(m.goal))
+    fun missionText(m: Mission): String = ContentTexts.missionText(m.id, m.goal, lang)
 
     fun mission(m: Mission, isNew: Boolean = false) =
         MissionUi(m.id, missionText(m), m.reward, m.progress, m.goal, m.done, isNew)
@@ -70,9 +69,9 @@ class MenuTexts(private val progress: ProgressRepository, private val strings: S
                 AchievementUi(
                     id = a.id,
                     icon = a.icon,
-                    name = L(a.name),
-                    text = L(a.text),
-                    skinReward = skin?.let { t("skinReward", "name" to L(it.name)) },
+                    name = ContentTexts.achievementName(a, lang),
+                    text = ContentTexts.achievementText(a, lang),
+                    skinReward = skin?.let { t("skinReward", "name" to ContentTexts.itemName(it, lang)) },
                     value = value,
                     goal = a.goal,
                     reward = a.reward,
@@ -93,9 +92,9 @@ class MenuTexts(private val progress: ProgressRepository, private val strings: S
         val ready = coins >= item.price
         val pct = if (item.price == 0) 100 else min(100, jsRound(coins.toDouble() / item.price * 100))
         val text = if (ready) {
-            t("unlockReady", "kind" to kindName, "name" to L(item.name))
+            t("unlockReady", "kind" to kindName, "name" to ContentTexts.itemName(item, lang))
         } else {
-            t("unlockNext", "n" to item.price - coins, "kind" to kindName, "name" to L(item.name))
+            t("unlockNext", "n" to item.price - coins, "kind" to kindName, "name" to ContentTexts.itemName(item, lang))
         }
         return NextUnlockUi(kind, item.id, text, if (ready) 100 else pct, ready)
     }
@@ -116,10 +115,10 @@ class MenuTexts(private val progress: ProgressRepository, private val strings: S
             best = best,
             newBest = result.isBest,
             toBest = toBest,
-            achievementLines = result.achievements.map { "[${it.icon}] ${t("achUnlocked", "name" to L(it.name))}" to it.reward },
+            achievementLines = result.achievements.map { "[${it.icon}] ${t("achUnlocked", "name" to ContentTexts.achievementName(it, lang))}" to it.reward },
             missions = missions,
             zoneReached = if (summary.zone == 0) null
-            else t("zoneReached", "n" to summary.zone + 1, "name" to L(zoneName(summary.zone))),
+            else t("zoneReached", "n" to summary.zone + 1, "name" to zoneName(summary.zone)),
             nextUnlock = nextUnlock,
             goalMission = if (nextUnlock != null) null else closestMission(missions),
             missionsSummary = if (missions.isEmpty()) null
@@ -140,9 +139,10 @@ class MenuTexts(private val progress: ProgressRepository, private val strings: S
         else ButtonUi(t("doubleCoinsAd", "n" to runCoins), !busy)
 
     /** Name of `zoneBiome(zone)`: every 4th zone is the equipped world. */
-    fun zoneName(zone: Int): LocalizedText {
+    fun zoneName(zone: Int): String {
         val i = zone % Tuning.BIOME_COUNT
-        return if (i == 0) (progress.equipped(Kind.World) as WorldItem).name else Catalog.zoneBiomes[i].name
+        return if (i == 0) ContentTexts.itemName(progress.equipped(Kind.World) as WorldItem, lang)
+        else ContentTexts.zoneName(Catalog.zoneBiomes[i], lang)
     }
 
     companion object {

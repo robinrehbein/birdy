@@ -107,7 +107,7 @@ fun LeagueScreen(
                     Column(horizontalAlignment = Alignment.End) {
                         InkText("#${standing.playerRank}", size = 20.sp)
                         BasicText(
-                            "${standing.daysLeft}d",
+                            strings.t("leagueDaysLeft", mapOf("n" to standing.daysLeft)),
                             style = TextStyle(fontFamily = bodyFont(), fontSize = 12.sp, color = BirdyColors.Ink.copy(alpha = 0.8f)),
                         )
                     }

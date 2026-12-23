@@ -37,6 +37,15 @@ private fun JsonObject?.strListMap(key: String): Map<String, List<String>>? =
 private fun JsonObject?.intMap(key: String): Map<String, Int>? =
     (this?.get(key) as? JsonObject)?.mapNotNull { (k, v) -> (v as? JsonPrimitive)?.doubleOrNull?.toInt()?.let { k to it } }?.toMap()
 
+private fun parseRun(o: JsonObject?): RunStats? {
+    if (o == null) return null
+    fun n(key: String) = maxOf(0, o.intOrNull(key) ?: 0)
+    return RunStats(
+        score = n("score"), coins = n("coins"), powerups = n("powerups"), plants = n("plants"), moving = n("moving"),
+        starRows = n("starRows"), near = n("near"), bestChain = n("bestChain"), zone = n("zone"),
+    )
+}
+
 private fun parseMissionDay(o: JsonObject?): MissionDay? {
     if (o == null) return null
     val date = o.str("date") ?: return null
@@ -139,6 +148,7 @@ class LocalProgressRepository(
             paidProducts = paidProducts, starterPackCoinsGranted = starterPackCoinsGranted, tutorialDone = tutorialDone,
             trails = trailsLegacy, trail = trailLegacy, stats = stats, achieved = achieved,
             items = items, equip = equip, upgrades = upgrades,
+            pendingRun = parseRun(o.child("pendingRun")),
         )
     }
 
@@ -505,6 +515,12 @@ class LocalProgressRepository(
 
     // --- run-end aggregation (meta.md §1.10) ---
 
+    override fun savePendingRun(run: RunStats) {
+        commit(state.value.copy(pendingRun = run))
+    }
+
+    override fun recoverPendingRun(): RunResult? = state.value.pendingRun?.let(::finishRun)
+
     override fun finishRun(run: RunStats): RunResult {
         var d = state.value
         val coinMult = Catalog.coinMultiplier(level("coins"))
@@ -520,7 +536,7 @@ class LocalProgressRepository(
         for ((stat, key) in Achievements.RUN_SUM_STATS) {
             stats = setStat(stats, stat, statValueOf(stats, stat) + effectiveRun.valueOf(key))
         }
-        d = d.copy(runs = d.runs + 1, coins = d.coins + effectiveRun.coins, best = if (isBest) effectiveRun.score else d.best, stats = stats)
+        d = d.copy(runs = d.runs + 1, coins = d.coins + effectiveRun.coins, best = if (isBest) effectiveRun.score else d.best, stats = stats, pendingRun = null)
         state.value = d // so statValue()/currentMissions() below see the aggregated stats
 
         val missionDay = currentMissions()
@@ -545,7 +561,7 @@ class LocalProgressRepository(
 
         val (afterAch, unlocked) = unlockInto(d)
         commit(afterAch)
-        return RunResult(isBest, completed, unlocked)
+        return RunResult(isBest, completed, unlocked, effectiveRun.coins)
     }
 
     private fun setStat(s: Stats, stat: String, value: Int): Stats = when (stat) {
