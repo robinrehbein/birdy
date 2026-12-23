@@ -518,6 +518,11 @@ class GameSession(
             lastReviveOffer = sim.state.revive
             return
         }
+        if (s.mode == GameMode.Dead) {
+            // Back in the short death freeze: skip to the game over, which saves the run.
+            sim.showGameOver()
+            return
+        }
         when (MenuFlow.backAction(s.mode, s.paused, s.menu)) {
             BackAction.Pause -> sim.setPaused(true)
             BackAction.ToMenu -> goToMenu()

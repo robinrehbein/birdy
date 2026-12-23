@@ -88,6 +88,24 @@ class RunCarryOverTest {
         assertEquals(home, world.scenery.theme)
     }
 
+    @Test
+    fun backDuringTheDeathFreezeStillSavesTheRun() {
+        val h = LoopHarness()
+        h.startRun(god = false)
+        h.state.score = 25
+        h.state.coins = 12
+        crash(h)
+        val wallet = h.progress.data.value.coins
+        h.post(UiCommand.Back) // meant as "pause", a moment too late
+        assertEquals(25, h.progress.data.value.best)
+        assertTrue(h.progress.data.value.coins >= wallet + 12)
+        assertEquals(7, h.progress.data.value.runs)
+        h.frames(1.0)
+        assertEquals(7, h.progress.data.value.runs, "saved once")
+        h.post(UiCommand.Back)
+        assertEquals(GameMode.Ready, h.state.mode)
+    }
+
     private fun pipePreviewVisible(h: LoopHarness): Boolean =
         h.game.scene.children.first { it.position.x == -2.4f && it.position.z == 2.6f }.visible
 
