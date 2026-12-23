@@ -123,6 +123,12 @@ class TableStrings(private val storage: KeyValueStore, deviceLanguage: String) :
             "recordBonus" to LocalizedText("[trophy] Neuer Rekord! +{n} [coin]", "[trophy] New best! +{n} [coin]"),
             "shieldBonus" to LocalizedText("[shield] Schild schon aktiv! +{n} [coin]", "[shield] Already shielded! +{n} [coin]"),
             "shieldSaved" to LocalizedText("Gerettet!", "Saved!"),
+            // Toasts for cleanly flown formations (Formation.textKey).
+            "formationStaircase" to LocalizedText("Treppe geschafft! +{n} [coin]", "Staircase cleared! +{n} [coin]"),
+            "formationSlalom" to LocalizedText("Slalom geschafft! +{n} [coin]", "Slalom cleared! +{n} [coin]"),
+            "formationTunnel" to LocalizedText("Tunnel geschafft! +{n} [coin]", "Tunnel cleared! +{n} [coin]"),
+            "formationWave" to LocalizedText("Welle geschafft! +{n} [coin]", "Wave cleared! +{n} [coin]"),
+            "formationFunnel" to LocalizedText("Trichter geschafft! +{n} [coin]", "Funnel cleared! +{n} [coin]"),
             // Extends "legend", whose text is frozen by the golden fixture.
             "legendShield" to LocalizedText("[shield] fängt einen Crash ab", "[shield] absorbs one crash"),
             "recordIn" to LocalizedText("[trophy] noch {n}", "[trophy] {n} to go"),

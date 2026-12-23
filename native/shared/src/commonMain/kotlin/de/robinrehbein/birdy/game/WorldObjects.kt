@@ -50,6 +50,31 @@ class LaneState(val x: Double) {
     var plantPuff = 0.0
 }
 
+/**
+ * Set pieces (native addition): [rows] consecutive rows with an authored shape. The order has no
+ * meaning beyond the random pick; [textKey] is the toast for flying one cleanly.
+ */
+enum class Formation(val rows: Int, val textKey: String) {
+    /** The only open lane moves across the track while the gap climbs or falls step by step. */
+    Staircase(3, "formationStaircase"),
+    /** The only open lane alternates between two neighbours at one height. */
+    Slalom(4, "formationSlalom"),
+    /** One lane, one height, narrow gaps. */
+    Tunnel(4, "formationTunnel"),
+    /** One lane, the gap alternates between high and low. */
+    Wave(4, "formationWave"),
+    /** Three open lanes, then two, then one. */
+    Funnel(3, "formationFunnel"),
+}
+
+/** One planned [Formation]: the specs of its rows and the lane of the coin line in each. */
+class FormationRun(val kind: Formation, val rows: List<List<GapSpec?>>, val line: List<Int>) {
+    /** Rows handed to the track so far. */
+    var spawned = 0
+    /** Flown with help (star, shield, grace, revive): no bonus. */
+    var broken = false
+}
+
 /** One pooled gate row (main.js `gates`, 12 entries). */
 class GateRow {
     var active = false
@@ -74,6 +99,9 @@ class GateRow {
     var wanderFrom = -1
     var wanderTo = -1
     var wanderT = 0.0
+    /** The set piece this row belongs to (native addition), and its place in it. */
+    var formation: FormationRun? = null
+    var formationStep = 0
     val lanes = Array(3) { LaneState(WorldConst.LANES[it]) }
 }
 

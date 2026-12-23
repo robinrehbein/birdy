@@ -1,6 +1,7 @@
 package de.robinrehbein.birdy.game
 
 import de.robinrehbein.birdy.game.sim.Difficulty
+import de.robinrehbein.birdy.game.sim.FormationTrack
 import de.robinrehbein.birdy.game.sim.RowCloudPicker
 import de.robinrehbein.birdy.game.sim.SimDebug
 import de.robinrehbein.birdy.game.sim.SimMath
@@ -58,6 +59,7 @@ class GameSimulation(
      */
     var clockMillis: () -> Long = { (state.time * 1000).toLong() }
 
+    internal val formations = FormationTrack()
     internal val rowClouds = RowCloudPicker()
     internal val swipeState = SwipeState()
 
@@ -140,6 +142,7 @@ class GameSimulation(
     }
 
     internal fun clearTrack() {
+        formations.reset()
         for (g in gates) { g.active = false; g.visible = false }
         for (c in coins) { c.active = false; c.visible = false }
         for (p in pickups) { p.active = false; p.visible = false }
@@ -246,10 +249,12 @@ class GameSimulation(
         val reach = WorldConst.PIPE_RADIUS + 0.25 + s.radius
         val marker = gates.firstOrNull { it.active && !it.passed && it.record }
         var cleared = 0
+        formations.flying?.broken = true
         for (g in gates) {
             if (!g.active || g.passed || g.z < -reach) continue
             g.passed = true
             g.minClear = null
+            g.formation?.broken = true
             g.visible = false
             cleared++
         }

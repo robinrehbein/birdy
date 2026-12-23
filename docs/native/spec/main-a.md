@@ -865,6 +865,44 @@ The easy lane is never touched. About 5 % of late rows get one.
   others re-pick their lane when the chosen one closes.
 - No coins are placed in a wandering gap and no coin trail/pickup leads into it.
 
+### 8.1b Native addition: formations (not in main.js)
+
+Short authored sequences of consecutive rows between the random ones (`game/sim/Formations.kt`,
+`Formation`/`FormationRun` in `WorldObjects.kt`):
+
+| Formation | Rows | Shape | Gap vs. random row |
+|---|---|---|---|
+| `Staircase` | 3 | only open lane 0-1-2 or 2-1-0, centre rises or falls by one step per row | same |
+| `Slalom` | 4 | only open lane alternates between two neighbours, level | -0.3 |
+| `Tunnel` | 4 | one lane, level | -0.5 |
+| `Wave` | 4 | one lane, centre alternates high/low | same |
+| `Funnel` | 3 | 3 open lanes, then 2, then 1 (never more than one lane step to the target), level | -0.3 |
+
+- **When**: `nextFormationRow` rolls before each random row: score >= 8, past the warm-up, not in
+  the tutorial, chance `0.12 + 0.12*difficulty()`, all rows fit before the next coin rush, at least
+  2 random rows since the last formation, never the same kind twice in a row, at most 1 per zone
+  (2 from score 40). All draws come from the simulation's `rng`; none happen while no formation
+  could start.
+- **Tightness**: gap size follows `intensity` like random rows, floored at `MIN_GAP`. With
+  `d = min(1, intensity)` the staircase step is `0.55 + 0.35*d` of the one-lane budget and the wave
+  swing `0.5 + 0.35*d` of the same-lane budget. Formation gaps carry no obstacle.
+- **Fairness**: the whole formation is planned before its first row. The first row must be within
+  90 % of the reach (§8.2) of **every** open gap of the previous row at once (a joint solution,
+  unlike `makeReachable`), using the budgets of `score + 10` because the score rises while it is
+  flown. If no mirrored variant fits, a random row spawns. Each row still passes through
+  `makeReachable`, which has nothing to correct.
+- **Coins**: instead of the random coins, two per row on the way in (1/3 in the previous lane, 2/3
+  in the new one) plus one inside each tunnel gap. A due power-up waits for the next random row.
+- **Bonus**: passing the last row pays `FORMATION_BONUS` (5) coins and the toast
+  `formation<Kind>`. `FormationRun.broken` forfeits it: level with one of its rows while invincible
+  (star, grace), a shield popped since its first row, or a revive. A held shield is fine.
+- Record marker, scoring and near misses treat formation rows like any other row. `clearTrack`
+  drops a half-spawned formation; `GateRows.configure` detaches a reused row.
+- Bots (6 seeds; 1500 novice / 1000 good / 100 pro runs each), before -> after: median score
+  novice 9 -> 9, good 23 -> 24, pro 116 -> 115 (150 s limit); good median time 39.0 -> 41.5 s;
+  coins per row novice 1.03 -> 1.06, good 1.12 -> 1.36, pro 1.23 -> 1.82. The pro bot never died
+  in a formation row (about 6900 flown).
+
 ### 8.2 `makeReachable(spec, lo, hi)` — fairness pass (lines 923–955)
 
 Ensures the player can always get from *some* open gap in the previous row

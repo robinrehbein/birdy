@@ -35,6 +35,7 @@ eigener OpenGL-ES-Renderer).
 - Leuchtende Ringe markieren die Lücken, die nächste Reihe leuchtet gelb. Durchflogene Reihen werden durchsichtig, damit sie die Sicht nicht verdecken.
 - Ab 6 Punkten bewegen sich manche Lücken auf und ab, ab 10 Punkten springen grimmige Stachelkakteen im Takt der Musik aus den Röhren. Eine Spur pro Reihe bleibt immer „einfach“.
 - Ab 40 Punkten gibt es wandernde Lücken: Kurz bevor der Vogel ankommt, tauscht eine Lücke sichtbar mit der Nachbarröhre den Platz – die einfache Spur bleibt dabei immer, wo sie ist.
+- Ab 8 Punkten tauchen zwischen den zufälligen Reihen **Formationen** auf: 3–4 Reihen mit erkennbarer Form – **Treppe** (die Lücke wandert Spur für Spur nach oben oder unten), **Slalom** (die offene Spur wechselt hin und her), **Tunnel** (eine Spur, enge Lücken), **Welle** (eine Spur, abwechselnd hoch und tief) und **Trichter** (drei offene Spuren, dann zwei, dann eine). Eine Münzspur zeigt den Weg. Wer die ganze Formation ohne Crash, Schild-Treffer, Regenbogen oder Weiterfliegen schafft, bekommt 5 Münzen extra. Höchstens eine pro Zone, ab 40 Punkten zwei.
 - Mit steigender Punktzahl werden die Lücken kleiner, der Abstand kürzer und das Tempo höher. Jede Zone steigert sich bis zum Münzregen und startet danach etwas leichter; nach 40 Punkten wird es langsam weiter schwerer statt auf einem Plateau zu bleiben.
 - Der Rekord wird lokal auf dem Gerät gespeichert.
 

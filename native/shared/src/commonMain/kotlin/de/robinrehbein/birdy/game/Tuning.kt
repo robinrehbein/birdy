@@ -95,6 +95,8 @@ object Tuning {
     const val SHIELD_BONUS = 5
     /** Coins for beating the record mid-run (best >= 5). */
     const val RECORD_BONUS = 10
+    /** Coins for flying a whole formation without help (native addition). */
+    const val FORMATION_BONUS = 5
     /** The HUD counts down the rows to a new record from this many rows out. */
     const val RECORD_HINT_ROWS = 5
 

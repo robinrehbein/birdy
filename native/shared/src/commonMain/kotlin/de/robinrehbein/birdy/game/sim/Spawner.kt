@@ -1,5 +1,6 @@
 package de.robinrehbein.birdy.game.sim
 
+import de.robinrehbein.birdy.game.FormationRun
 import de.robinrehbein.birdy.game.GameEvent
 import de.robinrehbein.birdy.game.GameSimulation
 import de.robinrehbein.birdy.game.GapSpec
@@ -56,6 +57,14 @@ internal fun GameSimulation.spawnRush(z: Double) {
 internal fun GameSimulation.gateSpec(): List<GapSpec?> =
     RowGenerator.gateSpec(state.score, state.gatesSpawned, state.prevGaps, state.tutorialActive, rng).spec
 
+/** The formation's next row, through the same fairness pass as random rows (a no-op by design). */
+internal fun GameSimulation.formationSpec(run: FormationRun): List<GapSpec?> {
+    val spec = Array(3) { lane -> run.rows[run.spawned][lane]?.let { Gap(it.center, it.size) } }
+    val size = spec.firstNotNullOf { it }.size
+    makeReachable(spec, RowGenerator.bandLow(size), RowGenerator.bandHigh(size), state.prevGaps, state.score)
+    return spec.map { it?.toSpec() }
+}
+
 /**
  * The row with index [best] is the one that, once passed, scores best + 1 (a new record), so it
  * gets the golden marker; only for records worth chasing (best >= 5, like the record toast).
@@ -72,13 +81,21 @@ internal fun GameSimulation.spawnGate(z: Double) {
         return
     }
     val gate = gates.firstOrNull { !it.active } ?: return
-    val spec = gateSpec()
+    val formation = nextFormationRow()
+    val spec = formation?.let { formationSpec(it) } ?: gateSpec()
     gate.active = true
     GateRows.configure(gate, z, spec, rowClouds.next())
     gate.zone = s.zone + zoneMarks.size
     gate.record = isRecordRow(s.gatesSpawned - s.unscoredRows, progress.data.value.best)
     if (s.tutorialActive && s.gatesSpawned == Tuning.TUT_SWITCH_ROW) tutorialGate = gate
     s.gatesSpawned++
+    if (formation != null) {
+        // The coin line replaces the random coins; a due power-up waits for the next random row.
+        joinFormation(gate, formation, spec, s.prevGaps)
+        s.gatesToPower--
+        s.prevGaps = spec
+        return
+    }
 
     // Coins inside some (static) gaps; a wandering gap would leave its coin floating in pipe.
     spec.forEachIndexed { i, g ->

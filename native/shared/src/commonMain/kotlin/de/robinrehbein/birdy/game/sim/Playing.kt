@@ -104,6 +104,7 @@ private fun GameSimulation.updateGates(dt: Double, dz: Double, r: Double) {
             if (s.mode == GameMode.Playing && !s.invincible && clear != null && clear < Tuning.NEAR_MISS) nearMiss()
             else s.nearChain = 0
             gate.minClear = null
+            passFormation(gate)
         }
         // Passed rows vanish within a short distance behind the bird (looks only).
         val behind = gz - (WorldConst.PIPE_RADIUS + r)
@@ -111,7 +112,9 @@ private fun GameSimulation.updateGates(dt: Double, dz: Double, r: Double) {
         if (gate.passed && gate.opacity <= 0) gate.visible = false
         if (!gate.passed && (next == null || gz > next.z)) next = gate
 
-        if (!s.invincible && abs(gz) < WorldConst.PIPE_RADIUS + 0.25 + r) {
+        val level = abs(gz) < WorldConst.PIPE_RADIUS + 0.25 + r
+        if (level) touchFormation(gate)
+        if (!s.invincible && level) {
             for (lane in gate.lanes) {
                 if (hypot(s.x - lane.x, gz) > WorldConst.PIPE_RADIUS + 0.15 + r) continue
                 if (!lane.blocked) {

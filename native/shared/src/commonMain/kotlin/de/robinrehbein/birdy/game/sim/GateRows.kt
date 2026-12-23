@@ -28,6 +28,8 @@ object GateRows {
         row.wanderFrom = -1
         row.wanderTo = -1
         row.wanderT = 0.0
+        row.formation = null
+        row.formationStep = 0
         setOpacity(row, 1.0)
         spec.forEachIndexed { i, gap ->
             val lane = row.lanes[i]

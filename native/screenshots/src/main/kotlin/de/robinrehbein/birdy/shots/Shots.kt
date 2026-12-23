@@ -1,5 +1,6 @@
 package de.robinrehbein.birdy.shots
 
+import de.robinrehbein.birdy.game.Formation
 import de.robinrehbein.birdy.game.GameMode
 import de.robinrehbein.birdy.game.GapSpec
 import de.robinrehbein.birdy.game.PowerType
@@ -180,6 +181,24 @@ object Shots {
             g.advance(0.17)
             shot("28c-shield-pop")
         },
+        // Formations with their coin line, and the toast for a clean one.
+        Session { g ->
+            formation(g, Formation.Slalom)
+            shot("30-formation-slalom")
+        },
+        Session { g ->
+            formation(g, Formation.Staircase)
+            shot("30b-formation-staircase")
+            // Not invincible from here on: only a clean flight pays.
+            g.sim.debug.setGod(false)
+            g.run(12.0) { g.ui.toast != null }
+            g.run(0.4)
+            shot("30c-formation-toast")
+        },
+        Session { g ->
+            formation(g, Formation.Tunnel)
+            shot("30d-formation-tunnel")
+        },
         Session { g ->
             g.startRun()
             g.run(4.0)
@@ -230,6 +249,19 @@ object Shots {
             shot("29-menu-first-runs")
         },
     )
+
+    /** In zone 2 with [kind] as the next rows, seen from just before the first one. */
+    private fun formation(g: ShotGame, kind: Formation) {
+        g.startRun()
+        g.run(1.0)
+        g.sim.debug.jumpToZone(1)
+        g.state.score = 14
+        g.run(3.2) // the zone banner is gone
+        check(g.sim.debug.startFormation(kind))
+        val first = g.sim.gates.first { it.formation != null && it.formationStep == 0 }
+        g.advance(1.0 / 30)
+        g.run(10.0) { first.z > -26 }
+    }
 
     /** No god mode, dive into the ground. */
     private fun crash(g: ShotGame) {

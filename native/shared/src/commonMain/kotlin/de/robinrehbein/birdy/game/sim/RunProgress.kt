@@ -95,6 +95,7 @@ internal fun GameSimulation.absorbHit(cause: DeathCause): Boolean {
     s.power[PowerType.Shield.ordinal] = 0.0
     s.grace = Tuning.SHIELD_GRACE
     s.nearChain = 0
+    formations.flying?.broken = true
     s.hitStop = Tuning.SHIELD_HIT_STOP
     s.shake = Tuning.SHIELD_SHAKE
     emit(GameEvent.Buzz(45))
