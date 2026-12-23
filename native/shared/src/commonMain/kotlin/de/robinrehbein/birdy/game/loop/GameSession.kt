@@ -1069,7 +1069,6 @@ class GameSession(
             )
         } else null
         val zonesUi = zones.update(s.zonesHint, s.zonesShowSerial, s.lane, { input.laneBounds(s.y) }, t("zoneFlap"), t("zoneMove"))
-        val power = PowerType.entries.map { (s.power(it) / sim.powerDuration(it)).toFloat().coerceIn(0f, 1f) }
         val fps = quality.fps
         return base.copy(
             booted = true,
@@ -1081,9 +1080,9 @@ class GameSession(
             runCoins = s.coins,
             lane = s.lane,
             zone = s.zone,
-            power = if (power == base.power) base.power else power,
-            powerActive = PowerType.entries.map { s.power(it) > 0 },
-            powerEnding = PowerType.entries.map { it.timed && s.power(it) > 0 && s.power(it) < 1.5 },
+            power = base.power.updated { (s.power(it) / sim.powerDuration(it)).toFloat().coerceIn(0f, 1f) },
+            powerActive = base.powerActive.updated { s.power(it) > 0 },
+            powerEnding = base.powerEnding.updated { it.timed && s.power(it) > 0 && s.power(it) < 1.5 },
             toast = toasts.visible,
             flashAlpha = flash.alpha,
             recordFx = recordGlow.progress,
@@ -1128,6 +1127,12 @@ class GameSession(
             leagueOpen = leagueOpen,
             missionsOpen = missionsOpen,
         )
+    }
+
+    /** One value per [PowerType]; the same list again while no value changed. */
+    private inline fun <T> List<T>.updated(value: (PowerType) -> T): List<T> {
+        for (p in PowerType.entries) if (getOrNull(p.ordinal) != value(p)) return PowerType.entries.map(value)
+        return this
     }
 
     private fun syncReviveAnalytics() {
