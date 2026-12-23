@@ -9,6 +9,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -74,16 +76,27 @@ fun BirdyApp(state: UiState, strings: Strings, onCommand: (UiCommand) -> Unit) {
                     val down = awaitFirstDown()
                     val w = size.width.toFloat().coerceAtLeast(1f)
                     val h = size.height.toFloat().coerceAtLeast(1f)
+                    // The latest finger down is the active one, so overlapping two-thumb taps all count.
+                    var active: PointerId? = down.id
                     onCommand(UiCommand.Touch(down.position.x / w, down.position.y / h))
-                    while (true) {
+                    do {
                         val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) break
-                        if (change.positionChanged()) {
-                            onCommand(UiCommand.TouchMove(change.position.x / w, change.position.y / h))
+                        for (change in event.changes) {
+                            if (change.changedToDown()) {
+                                if (active != null) onCommand(UiCommand.TouchUp)
+                                active = change.id
+                                onCommand(UiCommand.Touch(change.position.x / w, change.position.y / h))
+                            } else if (change.id == active) {
+                                if (!change.pressed) {
+                                    active = null
+                                    onCommand(UiCommand.TouchUp)
+                                } else if (change.positionChanged()) {
+                                    onCommand(UiCommand.TouchMove(change.position.x / w, change.position.y / h))
+                                }
+                            }
                         }
-                    }
-                    onCommand(UiCommand.TouchUp)
+                    } while (event.changes.any { it.pressed })
+                    if (active != null) onCommand(UiCommand.TouchUp)
                 }
             },
         ) {
