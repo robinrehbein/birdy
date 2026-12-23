@@ -1,5 +1,6 @@
 package de.robinrehbein.birdy.ui.screens
 
+import androidx.compose.ui.semantics.Role
 import de.robinrehbein.birdy.ui.fadeBottom
 import de.robinrehbein.birdy.ui.MinTouchTarget
 import de.robinrehbein.birdy.ui.ModalPadding
@@ -126,6 +127,7 @@ fun GameOverScreen(
                     Modifier.fillMaxWidth().padding(bottom = 8.dp),
                     if (ui.startBoostArmed) ButtonStyle.Secondary else ButtonStyle.Purple,
                     enabled = ui.startBoostAd.enabled && !ui.startBoostArmed,
+                    description = if (ui.startBoostArmed) "✓ " + cleanLabel(ui.startBoostAd.label) else null,
                 )
             }
 
@@ -184,7 +186,7 @@ private fun NextUnlockBar(text: String, percent: Int, ready: Boolean, onClick: (
             .padding(bottom = 8.dp)
             .heightIn(min = MinTouchTarget)
             .background(BirdyColors.Gold, RoundedCornerShape(10.dp))
-            .clickable(enabled = ready, onClick = onClick)
+            .clickable(enabled = ready, role = Role.Button, onClick = onClick)
             .padding(10.dp, 6.dp),
     ) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {

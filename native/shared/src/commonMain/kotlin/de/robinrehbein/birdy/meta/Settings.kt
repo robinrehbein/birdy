@@ -25,4 +25,10 @@ class Settings(private val storage: KeyValueStore) {
     var fpsOverlay: Boolean
         get() = storage.getString(StorageKeys.FPS) == "1"
         set(value) { storage.putString(StorageKeys.FPS, if (value) "1" else "") }
+
+    /** `birdy-reduced-motion`: the player's choice, or [default] while they have not chosen. */
+    fun reducedMotion(default: Boolean = false): Boolean =
+        storage.getString(StorageKeys.REDUCED_MOTION)?.let { it == "1" } ?: default
+
+    fun setReducedMotion(value: Boolean) = storage.putString(StorageKeys.REDUCED_MOTION, if (value) "1" else "0")
 }

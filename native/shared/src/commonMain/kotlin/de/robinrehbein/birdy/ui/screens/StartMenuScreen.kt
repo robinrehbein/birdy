@@ -1,5 +1,11 @@
 package de.robinrehbein.birdy.ui.screens
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import de.robinrehbein.birdy.ui.LocalReducedMotion
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
 import de.robinrehbein.birdy.ui.ModalPadding
@@ -105,6 +111,7 @@ fun StartMenuScreen(
             .clickable(
                 indication = null,
                 interactionSource = remember { MutableInteractionSource() },
+                onClickLabel = strings.t("play"),
             ) { onCommand(UiCommand.Play) },
     ) {
         // Top hero header
@@ -137,10 +144,11 @@ fun StartMenuScreen(
                         Modifier
                             .background(BirdyColors.Gold, RoundedCornerShape(50))
                             .border(2.dp, BirdyColors.Ink, RoundedCornerShape(50))
-                            .clickable { onCommand(UiCommand.OpenLeague(true)) }
+                            .clickable(role = Role.Button) { onCommand(UiCommand.OpenLeague(true)) }
+                            .semantics { contentDescription = "${cleanLabel(strings.t("leagueTitle"))} #${league.playerRank}" }
                             .padding(horizontal = 10.dp, vertical = 3.dp),
                     ) {
-                        OutlinedText("#${league.playerRank}", size = 16.sp, thickness = 1.5.dp, down = 1.5.dp)
+                        OutlinedText("#${league.playerRank}", Modifier.clearAndSetSemantics {}, size = 16.sp, thickness = 1.5.dp, down = 1.5.dp)
                     }
                 }
             }
@@ -203,6 +211,7 @@ fun StartMenuScreen(
                                         Modifier.weight(1f).fillMaxHeight(),
                                         if (ui.startBoostArmed) ButtonStyle.Secondary else ButtonStyle.Blue,
                                         enabled = boostBtn.enabled && !ui.startBoostArmed,
+                                        description = if (ui.startBoostArmed) "✓ " + cleanLabel(boostBtn.label) else null,
                                     )
                                 }
                             }
@@ -212,13 +221,7 @@ fun StartMenuScreen(
             }
 
             // Prominent pulsing PLAY CTA
-            val pulse = rememberInfiniteTransition(label = "playPulse")
-            val playScale by pulse.animateFloat(
-                initialValue = 1f,
-                targetValue = 1.032f,
-                animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-                label = "playScale",
-            )
+            val playScale = if (LocalReducedMotion.current) 1f else playPulse()
             GameButton(
                 strings.t("play"),
                 { onCommand(UiCommand.Play) },
@@ -238,6 +241,7 @@ fun StartMenuScreen(
                     label = cleanLabel(strings.t("shop")),
                     badgeText = null,
                     showDot = ui.dailyBoxAd != null,
+                    newLabel = strings.t("a11yNew"),
                     accent = BirdyColors.Green,
                     onClick = { onCommand(UiCommand.OpenShop(true)) },
                     modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -248,6 +252,7 @@ fun StartMenuScreen(
                         label = cleanLabel(strings.t("missions")),
                         badgeText = if (totalMissions > 0) "$doneMissions/$totalMissions" else null,
                         showDot = missionsDot,
+                    newLabel = strings.t("a11yNew"),
                         accent = BirdyColors.Orange,
                         onClick = { onCommand(UiCommand.OpenMissions(true)) },
                         modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -257,6 +262,7 @@ fun StartMenuScreen(
                         label = cleanLabel(strings.t("leagueTitle")),
                         badgeText = league?.let { "#${it.playerRank}" },
                         showDot = leagueDot,
+                    newLabel = strings.t("a11yNew"),
                         accent = BirdyColors.Gold,
                         onClick = { onCommand(UiCommand.OpenLeague(true)) },
                         modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -267,6 +273,7 @@ fun StartMenuScreen(
                     label = cleanLabel(strings.t("achievements")),
                     badgeText = if (achievements.list.isNotEmpty()) "${achievements.doneCount}/${achievements.list.size}" else null,
                     showDot = false,
+                    newLabel = strings.t("a11yNew"),
                     accent = BirdyColors.Purple,
                     onClick = { onCommand(UiCommand.OpenAchievements(true)) },
                     modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -274,6 +281,18 @@ fun StartMenuScreen(
             }
         }
     }
+}
+
+@Composable
+private fun playPulse(): Float {
+    val pulse = rememberInfiniteTransition(label = "playPulse")
+    val scale by pulse.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.032f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
+        label = "playScale",
+    )
+    return scale
 }
 
 @Composable
@@ -285,9 +304,14 @@ private fun DockBadge(
     accent: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    newLabel: String,
 ) {
     val shape = RoundedCornerShape(14.dp)
-    Box(modifier.clickable(onClick = onClick)) {
+    Box(
+        modifier
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { if (showDot) stateDescription = newLabel },
+    ) {
         Box(Modifier.matchParentSize().offset(y = 3.dp).background(BirdyColors.Ink, shape))
         Column(
             Modifier
@@ -347,7 +371,7 @@ internal fun MissionsModal(
 ) {
     val source = remember { MutableInteractionSource() }
     Box(
-        Modifier.fillMaxSize().clickable(source, indication = null) { onDismiss() },
+        Modifier.fillMaxSize().clickable(source, indication = null, onClickLabel = strings.t("back")) { onDismiss() },
         contentAlignment = Alignment.Center,
     ) {
         Scrim(Modifier.fillMaxSize())

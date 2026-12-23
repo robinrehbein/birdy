@@ -23,6 +23,8 @@ object StorageKeys {
     const val LANG = "birdy-lang"
     const val QUALITY = "birdy-quality"
     const val FPS = "birdy-fps"
+    /** Native-only: "1"/"0" = reduced motion on/off (absent = follow the system). */
+    const val REDUCED_MOTION = "birdy-reduced-motion"
     const val INTERSTITIAL_PACING = "birdy-interstitial-pacing"
     /** Native-only: "0" = reminder notifications switched off (absent = on). */
     const val REMINDERS = "birdy-reminders"

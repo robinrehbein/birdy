@@ -1,5 +1,11 @@
 package de.robinrehbein.birdy.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -108,14 +114,19 @@ fun ShopTile(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     item: CatalogItem? = null,
+    stateText: String = "",
 ) {
     val shape = RoundedCornerShape(12.dp)
     // `.skin.sel { background: #fcb800; transform: translateY(-2px) }`.
     val bg = if (tile.selected) BirdyColors.Gold else BirdyColors.PanelInset
-    Box(modifier.aspectRatio(1f).offset(y = if (tile.selected) (-2).dp else 0.dp).clickable(onClick = onClick)) {
+    Box(modifier.aspectRatio(1f).offset(y = if (tile.selected) (-2).dp else 0.dp).selectable(selected = tile.selected, role = Role.RadioButton, onClick = onClick)
+        .semantics {
+            contentDescription = tile.name
+            if (stateText.isNotEmpty()) stateDescription = stateText
+        }) {
         // `box-shadow: 0 3px 0 #543847`.
         Box(Modifier.matchParentSize().offset(y = 3.dp).background(BirdyColors.Ink, shape))
-        BoxWithConstraints(Modifier.matchParentSize().background(bg, shape).border(3.dp, BirdyColors.Ink, shape)) {
+        BoxWithConstraints(Modifier.matchParentSize().background(bg, shape).border(3.dp, BirdyColors.Ink, shape).clearAndSetSemantics {}) {
         val tileWidth = maxWidth
         Column(
             Modifier.fillMaxSize(),

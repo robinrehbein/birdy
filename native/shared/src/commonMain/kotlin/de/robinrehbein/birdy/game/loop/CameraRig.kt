@@ -33,6 +33,8 @@ data class MenuFrameInfo(val center: Double, val far: Double) {
 class CameraRig(val camera: PerspectiveCamera, private val random: Random = Random.Default) {
     var baseFov = 68.0
         private set
+    /** No hit shake and a steady field of view (no speed, rainbow or fever zoom). */
+    var reducedMotion = false
     /** Surface size in pixels (the view offset is expressed in these units). */
     var width = 1f
         private set
@@ -94,7 +96,7 @@ class CameraRig(val camera: PerspectiveCamera, private val random: Random = Rand
         if (s.mode != GameMode.Ready && abs(camera.position.x) < 0.002f) camera.position.x = 0f
         lookCur.lerp(look, k)
         // The simulation decays state.shake (tickShake); the jitter is applied here.
-        if (s.shake > 0) {
+        if (s.shake > 0 && !reducedMotion) {
             val m = s.shake * 0.8
             camera.position.x += ((random.nextDouble() - 0.5) * m).toFloat()
             camera.position.y += ((random.nextDouble() - 0.5) * m).toFloat()
@@ -102,7 +104,8 @@ class CameraRig(val camera: PerspectiveCamera, private val random: Random = Rand
         camera.lookAt(lookCur)
         frameBird(menuFrame, s)
         val feverBoost = if (s.mode == GameMode.Playing && !s.hold && s.feverActive) 4.0 else 0.0
-        val fov = targetFov(baseFov, s.mode == GameMode.Playing, s.speed, s.power(PowerType.Star) > 0) + feverBoost
+        val fov = if (reducedMotion) baseFov
+        else targetFov(baseFov, s.mode == GameMode.Playing, s.speed, s.power(PowerType.Star) > 0) + feverBoost
         if (abs(camera.fov - fov) > 0.05) {
             camera.fov = (camera.fov + (fov - camera.fov) * min(1.0, dt * 4)).toFloat()
             applyView()

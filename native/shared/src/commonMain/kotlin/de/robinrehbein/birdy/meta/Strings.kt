@@ -187,6 +187,15 @@ class TableStrings(private val storage: KeyValueStore, deviceLanguage: String) :
                 "For 16+, automatic ads only appear between runs after extended play – never right after a rewarded video.",
             ),
             "leagueDaysLeft" to LocalizedText("{n}d", "{n}d"),
+            "reducedMotion" to LocalizedText("Weniger Bewegung", "Reduce motion"),
+            "stateOn" to LocalizedText("An", "On"),
+            "stateOff" to LocalizedText("Aus", "Off"),
+            "a11ySound" to LocalizedText("Ton", "Sound"),
+            "a11yReminders" to LocalizedText("Erinnerungen", "Reminders"),
+            "a11yPause" to LocalizedText("Pause", "Pause"),
+            "a11yEquipped" to LocalizedText("Ausgerüstet", "Equipped"),
+            "a11yLocked" to LocalizedText("Gesperrt, {n} Münzen", "Locked, {n} coins"),
+            "a11yNew" to LocalizedText("Neues verfügbar", "Something new"),
         )
 
         val STRINGS: Map<String, LocalizedText> = mapOf(

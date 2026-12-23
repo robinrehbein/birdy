@@ -31,8 +31,9 @@ import kotlinx.coroutines.launch
 fun CoinChip(coins: Int, bumpKey: Int, modifier: Modifier = Modifier) {
     val scale = remember { Animatable(1f) }
     val flash = remember { Animatable(0f) }
+    val reducedMotion = LocalReducedMotion.current
     LaunchedEffect(bumpKey) {
-        if (bumpKey != 0) {
+        if (bumpKey != 0 && !reducedMotion) {
             launch {
                 scale.snapTo(1.36f)
                 scale.animateTo(1f, spring(dampingRatio = 0.45f, stiffness = Spring.StiffnessMedium))

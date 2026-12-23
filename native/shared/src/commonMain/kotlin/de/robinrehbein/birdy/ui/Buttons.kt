@@ -1,5 +1,9 @@
 package de.robinrehbein.birdy.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
@@ -77,13 +81,15 @@ fun GameButton(
     style: ButtonStyle = ButtonStyle.Primary,
     enabled: Boolean = true,
     richIcon: IconStyle = IconStyle.Badge,
+    /** Spoken instead of the label when the label is only symbols. */
+    description: String? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val lip = style.lip.dp
     val pressOffset by animateDpAsState(if (pressed && enabled) lip - 1.dp else 0.dp, tween(70), label = "press")
     val pressScale by animateFloatAsState(
-        targetValue = if (pressed && enabled) 0.955f else 1f,
+        targetValue = if (pressed && enabled && !LocalReducedMotion.current) 0.955f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "scale",
     )
@@ -96,7 +102,8 @@ fun GameButton(
             .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
             .heightIn(min = MinTouchTarget)
             .alpha(if (enabled) 1f else style.disabledAlpha)
-            .clickable(interaction, indication = null, enabled = enabled, onClick = onClick),
+            .clickable(interaction, indication = null, enabled = enabled, role = Role.Button, onClick = onClick)
+            .then(if (description != null) Modifier.semantics { contentDescription = description } else Modifier),
         propagateMinConstraints = true,
     ) {
         Box(Modifier.matchParentSize().offset(y = lip).background(BirdyColors.Ink, shape))
@@ -116,7 +123,9 @@ fun GameButton(
                 .padding(horizontal = style.padH.dp, vertical = style.padV.dp),
             contentAlignment = Alignment.Center,
         ) {
-            RichText(
+            if (description != null) Box(Modifier.clearAndSetSemantics {}) {
+                RichText(label, size = style.textSp.sp, color = BirdyColors.White, font = displayFont(), iconStyle = richIcon, center = true)
+            } else RichText(
                 label,
                 size = style.textSp.sp,
                 color = BirdyColors.White,
@@ -136,7 +145,7 @@ fun GameButton(
 fun TextLink(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, color: Color = BirdyColors.Ink, size: Float = 12f) {
     androidx.compose.foundation.text.BasicText(
         label,
-        modifier.clickable(onClick = onClick),
+        modifier.clickable(role = Role.Button, onClick = onClick),
         style = androidx.compose.ui.text.TextStyle(
             fontFamily = bodyFont(),
             fontSize = androidx.compose.ui.unit.TextUnit(size, androidx.compose.ui.unit.TextUnitType.Sp),

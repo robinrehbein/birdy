@@ -1,5 +1,6 @@
 package de.robinrehbein.birdy.ui.screens
 
+import de.robinrehbein.birdy.ui.LocalReducedMotion
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
@@ -57,7 +58,7 @@ fun ZoneHintOverlay(hint: ZonesHintUi?, sizeOf: DpSize, modifier: Modifier = Mod
     val fade = if (hint.flash) fadeProgress(hint.age) else 0f
     val labelAlpha = 1f - fade
     val borderAlpha = if (hint.flash) 0.5f + (0.2f - 0.5f) * fade else 0.5f
-    val pulse = if (hint.hold) {
+    val pulse = if (hint.hold && !LocalReducedMotion.current) {
         val tr = rememberInfiniteTransition(label = "zones")
         val v by tr.animateFloat(0f, 1f, infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "pulse")
         v

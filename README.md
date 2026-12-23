@@ -57,7 +57,7 @@ Beim **allerersten Start** führt dich eine Geister-Hand durch die erste Runde: 
 Flatter-Lektion (Tippen oder nach oben wischen), dann friert das Spiel vor einer blockierten
 Röhren-Reihe ein, bis du zur Seite wischst.
 
-Ein kleiner **Zielring** an der nächsten Reihe zeigt, auf welcher Höhe du ankommst: grün heißt, du passt gerade durch; rot heißt, du würdest anstoßen.
+Eine kleine **Zielmarke** an der nächsten Reihe zeigt, auf welcher Höhe du ankommst: ein grüner **Ring** heißt, du passt gerade durch; ein rotes **Kreuz** heißt, du würdest anstoßen. Form und Farbe sagen dasselbe, damit es auch bei Rot-Grün-Schwäche lesbar bleibt.
 
 Nach einem Crash **tippst du irgendwo**, um nochmal zu spielen. Der Vogel schwebt, bis du das erste Mal tippst.
 
@@ -67,6 +67,13 @@ Nach einem Crash **tippst du irgendwo**, um nochmal zu spielen. Der Vogel schweb
 | Spur wechseln | Nach links/rechts wischen |
 | Neustart | Nach einem Crash irgendwo antippen |
 | Ton an/aus | 🔊-Knopf oben links |
+
+## Einstellungen und Barrierefreiheit
+
+Der Zahnrad-Knopf oben links öffnet die Einstellungen: Ton, Erinnerungen, **Weniger Bewegung**, Sprache, Datenschutz und Altersgruppe.
+
+- **Weniger Bewegung** (Standard: aus; sind auf dem Gerät die Animationen abgeschaltet, ist es anfangs an) schaltet Kamerawackeln, Bildschirmblitze (auch das Rekord-Leuchten mit Konfetti), Sichtfeld-Zoom, Geschwindigkeitsstreifen und das Hüpfen/Pulsieren der Anzeigen ab. Spielablauf und Timing bleiben gleich, auch das kurze Einfrieren beim Aufprall.
+- **TalkBack:** Symbol-Knöpfe, Schalter, Sprachauswahl und Shop-Kacheln haben Namen, Rolle und Zustand in der Spielsprache.
 
 ## Power-ups
 
