@@ -10,6 +10,7 @@ import de.robinrehbein.birdy.platform.ReminderPermission
 import de.robinrehbein.birdy.platform.ReminderPlan
 import de.robinrehbein.birdy.platform.Reminders
 import de.robinrehbein.birdy.platform.StorageKeys
+import kotlin.concurrent.Volatile
 
 /** Pure timing rules for the daily reminder. */
 object ReminderTiming {
@@ -51,9 +52,23 @@ class ReminderController(
         get() = storage.getString(StorageKeys.REMINDER_ASKED) == "1"
         set(value) { storage.putString(StorageKeys.REMINDER_ASKED, if (value) "1" else "0") }
 
+    /**
+     * Last known system permission. [shownOn] is read every frame, so the system is only asked at
+     * start, on resume, after the prompt (whose answer arrives on the UI thread) and before acting on it.
+     */
+    @Volatile
+    private var permission: ReminderPermission = reminders.permissionState
+
+    private fun refreshPermission(): ReminderPermission = reminders.permissionState.also { permission = it }
+
+    private fun askPermission() = reminders.requestPermission { granted ->
+        refreshPermission()
+        if (granted) reschedule()
+    }
+
     /** What the toggle shows: on unless switched off or the system permission was denied. */
     val shownOn: Boolean
-        get() = isOn && !(asked && reminders.permissionState == ReminderPermission.Denied)
+        get() = isOn && !(asked && permission == ReminderPermission.Denied)
 
     /** [mayAsk] false postpones the permission prompt (e.g. an interstitial is about to show). */
     fun onRunFinished(mayAsk: Boolean = true) {
@@ -62,12 +77,17 @@ class ReminderController(
         storage.putString(StorageKeys.REMINDER_HOUR, hour.toString())
         if (mayAsk && isOn && !asked && progress.data.value.runs >= PERMISSION_AFTER_RUNS) {
             asked = true
-            reminders.requestPermission { granted -> if (granted) reschedule() }
+            askPermission()
         }
         reschedule()
     }
 
     fun onBackground() = reschedule()
+
+    /** Back in the foreground: the permission may have been changed in the system settings. */
+    fun onForeground() {
+        refreshPermission()
+    }
 
     /**
      * Turning on while the system permission is denied asks again (Android may still show the
@@ -75,8 +95,8 @@ class ReminderController(
      */
     fun switchTo(on: Boolean): Boolean {
         isOn = on
-        if (on && asked && reminders.permissionState == ReminderPermission.Denied) {
-            reminders.requestPermission { granted -> if (granted) reschedule() }
+        if (on && asked && refreshPermission() == ReminderPermission.Denied) {
+            askPermission()
         }
         reschedule()
         return shownOn
@@ -86,7 +106,7 @@ class ReminderController(
     fun reschedule() {
         if (!isOn) { reminders.cancelAll(); return }
         if (progress.data.value.runs < PERMISSION_AFTER_RUNS) return
-        if (reminders.permissionState != ReminderPermission.Granted) return
+        if (refreshPermission() != ReminderPermission.Granted) return
         reminders.schedule(plan())
     }
 

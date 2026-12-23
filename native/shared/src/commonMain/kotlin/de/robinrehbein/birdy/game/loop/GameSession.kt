@@ -48,6 +48,7 @@ import de.robinrehbein.birdy.platform.BillingStatus
 import de.robinrehbein.birdy.platform.PlatformServices
 import de.robinrehbein.birdy.platform.ReviewGate
 import de.robinrehbein.birdy.platform.RewardKind
+import de.robinrehbein.birdy.platform.StorageKeys
 import de.robinrehbein.birdy.platform.ads.InterstitialPacing
 import de.robinrehbein.birdy.platform.purchase.ProductIds
 import de.robinrehbein.birdy.view.FrameInfo
@@ -144,7 +145,12 @@ class GameSession(
     /** Game-over "coins x2": used for this game over / ad in flight with the coins it will double. */
     private var doubleCoinsUsed = false
     private var doubleCoinsPending = 0
-    private var startBoostArmed = false
+    /** Paid for with an ad, so it is stored until a run uses it. */
+    private var startBoostArmed = services.storage.getString(StorageKeys.START_BOOST) == "1"
+        set(value) {
+            field = value
+            services.storage.putString(StorageKeys.START_BOOST, if (value) "1" else "0")
+        }
     private var settingsOpen = false
     private var leagueOpen = false
     private var missionsOpen = false
@@ -218,6 +224,7 @@ class GameSession(
                 setGap(3.3, 6.7)
             }
         }
+        progress.recoverPendingRun() // the process died during a revive ad
         applyBird()
         audio.setMode(MusicMode.Menu) // calm version until the first run starts
         if (!progress.data.value.tutorialDone) {
@@ -540,8 +547,9 @@ class GameSession(
         if (!visible) {
             runCatching { reminders.onBackground() }
             if (s.mode == GameMode.Playing) sim.setPaused(true) else audio.setSuspended(true)
-        } else if (!s.paused) {
-            audio.setSuspended(false)
+        } else {
+            runCatching { reminders.onForeground() }
+            if (!s.paused) audio.setSuspended(false)
         }
     }
 
@@ -573,6 +581,9 @@ class GameSession(
         when (val pay = sim.acceptRevive()) {
             RevivePay.Ad -> {
                 services.analytics.logReviveAccepted("ad")
+                // The process may not survive the ad: finishRun or the next launch settles this copy.
+                progress.savePendingRun(sim.currentRun())
+                leagueStanding = league.recordScore(sim.state.score)
                 emitEffect(UiEffect.ShowRewardedAd(RewardKind.Revive))
             }
             RevivePay.Coins -> {
@@ -815,6 +826,20 @@ class GameSession(
         if (!audio.muted) runCatching { services.haptics.vibrate(millis) }
     }
 
+    /** Analytics and weekly league for a run that was just saved. */
+    private fun runEnded(run: RunSummary) {
+        services.analytics.logRunEnd(
+            score = run.score,
+            durationSec = kotlin.math.floor(run.time + 0.5).toInt(),
+            zone = run.zone + 1,
+            deathCause = run.cause?.jsName,
+        )
+        for (ach in run.result.achievements) {
+            ach.skin?.let { services.analytics.logSkinUnlocked(it, "achievement") }
+        }
+        leagueStanding = league.recordScore(run.score)
+    }
+
     private fun syncHype() {
         val s = sim.state
         audio.setHype(s.mode == GameMode.Playing && (s.power(PowerType.Star) > 0 || s.feverActive))
@@ -898,16 +923,7 @@ class GameSession(
                 gameOverUi = texts.gameOver(e.summary)
                 doubleCoinsUsed = false
                 doubleCoinsPending = 0
-                services.analytics.logRunEnd(
-                    score = e.summary.score,
-                    durationSec = kotlin.math.floor(e.summary.time + 0.5).toInt(),
-                    zone = e.summary.zone + 1,
-                    deathCause = e.summary.cause?.jsName,
-                )
-                for (ach in e.summary.result.achievements) {
-                    ach.skin?.let { services.analytics.logSkinUnlocked(it, "achievement") }
-                }
-                leagueStanding = league.recordScore(e.summary.score)
+                runEnded(e.summary)
                 interstitialPacing.onRunFinished(e.summary.time)
                 // A run revived with a rewarded ad already showed an ad: no second one right away.
                 val adJustShown = revivedWithAd
@@ -916,19 +932,24 @@ class GameSession(
                     services.ads?.status?.value?.interstitialReady == true,
                     ProductIds.isAdFree(progress.data.value.paidProducts),
                 )
-                // The notification prompt waits for a game over without a full-screen ad.
-                runCatching { reminders.onRunFinished(mayAsk = !showInterstitial) }
+                val newBest = e.summary.result.isBest && e.summary.score > 0
+                if (newBest) reviewGate.onNewBest(e.summary.score)
+                val askReview = newBest && !showInterstitial && reviewGate.shouldRequestReview()
+                // The notification prompt waits for a game over without a full-screen ad or review prompt.
+                runCatching { reminders.onRunFinished(mayAsk = !showInterstitial && !askReview) }
                 if (showInterstitial) emitEffect(UiEffect.ShowInterstitialAd)
-                if (e.summary.result.isBest && e.summary.score > 0) {
-                    reviewGate.onNewBest(e.summary.score)
-                    if (!showInterstitial && reviewGate.shouldRequestReview()) {
-                        reviewGate.markRequested()
-                        services.analytics.logReviewRequested(reviewGate.bestCount)
-                        emitEffect(UiEffect.RequestReview)
-                    }
+                if (askReview) {
+                    reviewGate.markRequested()
+                    services.analytics.logReviewRequested(reviewGate.bestCount)
+                    emitEffect(UiEffect.RequestReview)
                 }
                 val r = e.summary.result
                 if (r.completed.isNotEmpty() || r.achievements.isNotEmpty() || s.coins > 0) walletBump++
+            }
+            is GameEvent.RunAbandoned -> {
+                // No interstitial, review or permission prompt here: those belong to a game over.
+                runEnded(e.summary)
+                walletBump++
             }
             is GameEvent.MissionPreview -> for (id in e.missionIds) {
                 val m = progress.missions().firstOrNull { it.id == id } ?: continue

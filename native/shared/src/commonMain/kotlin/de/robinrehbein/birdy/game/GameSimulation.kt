@@ -292,12 +292,15 @@ class GameSimulation(
         return SimMath.clamp((lane.hitLow + lane.hitHigh) / 2, 2.0, Tuning.CEILING - 2)
     }
 
+    /** The run's counters as `finishRun` takes them. */
+    internal fun currentRun(): RunStats = state.run.copy(coins = state.coins, score = state.score)
+
     /** `showGameOver()`: persists the run through `progress.finishRun`. */
     internal fun showGameOver() {
         val s = state
         s.mode = GameMode.Over
         s.overAt = clockMillis()
-        s.run = s.run.copy(coins = s.coins, score = s.score)
+        s.run = currentRun()
         val result = progress.finishRun(s.run)
         if (result.isBest && s.score > 0) {
             // Record fanfare.
@@ -305,7 +308,9 @@ class GameSimulation(
             emit(GameEvent.Buzz(30))
         }
         val last = s.lastRun
-        emit(GameEvent.GameOver(RunSummary(s.score, s.coins, last?.time ?: s.runTime, s.zone, last?.cause, result)))
+        // The panel and the "coins x2" offer use what the wallet really got (Coin Boost included).
+        val coins = result.creditedCoins ?: s.coins
+        emit(GameEvent.GameOver(RunSummary(s.score, coins, last?.time ?: s.runTime, s.zone, last?.cause, result)))
     }
 
     /** `tryRestart()`: game over -> new run, debounced 350 ms. Returns true if a run started. */
@@ -322,10 +327,20 @@ class GameSimulation(
         emit(GameEvent.PauseChanged(paused))
     }
 
+    /** Leaving a run before its game over still counts it; one that never took off is no run. */
+    private fun saveAbandonedRun() {
+        val s = state
+        if ((s.mode != GameMode.Playing && s.mode != GameMode.Dead) || s.runTime <= 0) return
+        s.run = currentRun()
+        val result = progress.finishRun(s.run)
+        emit(GameEvent.RunAbandoned(RunSummary(s.score, result.creditedCoins ?: s.coins, s.runTime, s.zone, null, result)))
+    }
+
     /** `goToMenu()` state reset (main-b.md §3 checklist, simulation part). */
     fun goToMenu() {
         val s = state
         setPaused(false)
+        saveAbandonedRun()
         s.mode = GameMode.Ready
         s.hold = false
         s.revive = null

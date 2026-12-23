@@ -39,6 +39,9 @@ object StorageKeys {
     /** Native-only: day key of the last claimed rewarded daily bonus box. */
     const val DAILY_BOX_DAY = "birdy-daily-box-day"
 
+    /** Native-only: "1" while a start boost earned with an ad waits for its run. */
+    const val START_BOOST = "birdy-start-boost"
+
     val LEGACY_KEYS = listOf(PROGRESS, LEGACY_BEST, MUTED, LANG, QUALITY, FPS)
 }
 

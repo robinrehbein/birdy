@@ -17,7 +17,9 @@ import de.robinrehbein.birdy.platform.FakeClock
 import de.robinrehbein.birdy.platform.Ads
 import de.robinrehbein.birdy.platform.Haptics
 import de.robinrehbein.birdy.platform.MemoryKeyValueStore
+import de.robinrehbein.birdy.platform.NoReminders
 import de.robinrehbein.birdy.platform.PlatformServices
+import de.robinrehbein.birdy.platform.Reminders
 import de.robinrehbein.birdy.platform.StorageKeys
 import kotlin.random.Random
 
@@ -70,13 +72,16 @@ class LoopHarness(
     seed: Int = 7,
     ads: Ads? = null,
     views: GameViews = GameViews(),
+    reminders: Reminders = NoReminders,
+    /** Storage left behind by an earlier session (wins over [progressJson]). */
+    stored: Map<String, String> = emptyMap(),
 ) {
-    val store = MemoryKeyValueStore(mapOf(StorageKeys.PROGRESS to progressJson))
+    val store = MemoryKeyValueStore(mapOf(StorageKeys.PROGRESS to progressJson) + stored)
     val clock = FakeClock(millis = 1_790_000_000_000)
     val haptics = RecordingHaptics()
     val audio = FakeAudio()
     val renderer = FakeRenderer()
-    val services = PlatformServices(store, clock, haptics, NullAudioOut, ads, null, deviceLanguage = "de-DE")
+    val services = PlatformServices(store, clock, haptics, NullAudioOut, ads, null, deviceLanguage = "de-DE", reminders = reminders)
     val progress = LocalProgressRepository(store, clock)
     val game = BirdyGame(services, renderer, progress, KeyEchoStrings(), audio, Random(seed), views = views, uiRandom = Random(seed + 1))
     private var nanos = 0L
