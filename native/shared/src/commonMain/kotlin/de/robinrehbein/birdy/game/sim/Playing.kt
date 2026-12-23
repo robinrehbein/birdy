@@ -24,6 +24,7 @@ internal fun GameSimulation.updatePlaying(dt: Double) {
         moveWorld(8 * dt)
         s.y = s.holdY + sin(s.time * 3) * 0.35
         s.vy = cos(s.time * 3) * 1.05
+        tickSwipeInput(dt) // a swipe buffered while hovering expires here too
         return
     }
     if (updateTutorial()) return

@@ -944,10 +944,13 @@ class GameSession(
                     services.analytics.logTutorialStart()
                 }
                 toasts.clear() // no leftovers from the menu or the last run
+                hud.clear()
                 views.world?.recordLabel = strings.t("recordGate", mapOf("n" to progress.data.value.best))
                 views.world?.let { w ->
                     val b0 = zoneBiome(0)
                     if (w.biomes.current !== b0) w.biomes.set(0, 1.2, b0)
+                    // The last run may have switched the scenery for a zone it never reached.
+                    else w.scenery.setTheme(b0.scenery)
                 }
                 audio.setTheme(0)
                 audio.setMode(MusicMode.Game)
