@@ -32,8 +32,8 @@ import de.robinrehbein.birdy.game.jsRound
 import de.robinrehbein.birdy.meta.Kind
 import de.robinrehbein.birdy.meta.LeagueStanding
 import de.robinrehbein.birdy.meta.LocalProgressRepository
-import de.robinrehbein.birdy.meta.LocalizedText
-import de.robinrehbein.birdy.meta.Missions
+import de.robinrehbein.birdy.meta.ContentTexts
+import de.robinrehbein.birdy.meta.ZoneBiome
 import de.robinrehbein.birdy.meta.PipeItem
 import de.robinrehbein.birdy.meta.ProgressData
 import de.robinrehbein.birdy.meta.ProgressRepository
@@ -683,7 +683,7 @@ class GameSession(
     /** Achievements earned outside a run (gift streak, unlocks) are paid at once. */
     fun celebrateMenuAchievements() {
         for (a in progress.checkAchievements()) {
-            toasts.push("[trophy] ${L(a.name)} +${a.reward}")
+            toasts.push("[trophy] ${ContentTexts.achievementName(a, strings.lang.value)} +${a.reward}")
             audio.sfx(Sfx.PowerUp(PowerType.Star))
         }
         walletBump++
@@ -803,7 +803,11 @@ class GameSession(
     }
 
     private fun t(key: String, params: Map<String, Any?> = emptyMap()) = strings.t(key, params)
-    private fun L(text: LocalizedText) = text.get(strings.lang.value)
+    private fun biomeName(b: Biome): String = when (val s = b.source) {
+        is WorldItem -> ContentTexts.itemName(s, strings.lang.value)
+        is ZoneBiome -> ContentTexts.zoneName(s, strings.lang.value)
+        else -> b.name.get(strings.lang.value)
+    }
 
     private fun zoneBiome(zone: Int): Biome = WorldPicks.zoneBiome(zone, progress)
 
@@ -870,7 +874,7 @@ class GameSession(
                 val b = zoneBiome(e.zone)
                 views.world?.biomes?.set(e.zone, 3.0, b)
                 audio.setTheme(e.zone)
-                hud.banner(t("zone", mapOf("n" to e.zone + 1)), L(b.name))
+                hud.banner(t("zone", mapOf("n" to e.zone + 1)), biomeName(b))
                 audio.sfx(Sfx.Zone)
                 vibrate(14)
             }
@@ -928,11 +932,11 @@ class GameSession(
             }
             is GameEvent.MissionPreview -> for (id in e.missionIds) {
                 val m = progress.missions().firstOrNull { it.id == id } ?: continue
-                toasts.push("[check] ${L(Missions.byId(m.id).text(m.goal))} +${m.reward}")
+                toasts.push("[check] ${ContentTexts.missionText(m.id, m.goal, strings.lang.value)} +${m.reward}")
                 audio.sfx(Sfx.PowerUp(PowerType.Star))
             }
             is GameEvent.AchievementPreview -> for (a in e.achievements) {
-                toasts.push("[trophy] ${L(a.name)} +${a.reward}")
+                toasts.push("[trophy] ${ContentTexts.achievementName(a, strings.lang.value)} +${a.reward}")
                 audio.sfx(Sfx.PowerUp(PowerType.Star))
             }
             is GameEvent.Buzz -> vibrate(e.millis)
