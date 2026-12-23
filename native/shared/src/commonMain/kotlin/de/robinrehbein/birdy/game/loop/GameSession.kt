@@ -158,7 +158,7 @@ class GameSession(
     private var missionsOpen = false
     private var tutorialStartedLogged = false
     private var lastReviveOffer: ReviveOffer? = null
-    private var leagueStanding: LeagueStanding = league.standing()
+    private var leagueStanding: LeagueStanding = recoverRun()
     private val thumbnails = HashMap<String, ThumbnailUi>()
     private var thumbnailVersion = 0
 
@@ -226,7 +226,6 @@ class GameSession(
                 setGap(3.3, 6.7)
             }
         }
-        progress.recoverPendingRun() // the process died during a revive ad
         applyBird()
         audio.setMode(MusicMode.Menu) // calm version until the first run starts
         if (!progress.data.value.tutorialDone) {
@@ -555,6 +554,22 @@ class GameSession(
         }
     }
 
+    // --- unfinished runs --------------------------------------------------------------------------
+
+    /** The league gets the score only once: from [runEnded], or from [recoverRun] for this week. */
+    private fun savePendingRun() = progress.savePendingRun(sim.currentRun(), league.openWeek())
+
+    /** Credits a run the last process never finished, in its own league week before that one is closed. */
+    private fun recoverRun(): LeagueStanding {
+        val data = progress.data.value
+        val run = data.pendingRun
+        val week = data.pendingRunWeek
+        // League first: dying in between repeats this harmlessly, the run is still pending.
+        if (run != null && week != null) league.recordRecovered(run.score, week)
+        progress.recoverPendingRun()
+        return league.standing()
+    }
+
     // --- revive -----------------------------------------------------------------------------------
 
     private fun freeDailyReviveKey() = "birdy-free-revive-day"
@@ -584,8 +599,7 @@ class GameSession(
             RevivePay.Ad -> {
                 services.analytics.logReviveAccepted("ad")
                 // The process may not survive the ad: finishRun or the next launch settles this copy.
-                progress.savePendingRun(sim.currentRun())
-                leagueStanding = league.recordScore(sim.state.score)
+                savePendingRun()
                 emitEffect(UiEffect.ShowRewardedAd(RewardKind.Revive))
             }
             RevivePay.Coins -> {

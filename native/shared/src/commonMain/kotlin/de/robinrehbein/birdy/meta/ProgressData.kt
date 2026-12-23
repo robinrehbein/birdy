@@ -36,6 +36,11 @@ data class ProgressData(
     val upgrades: Map<String, Int> = emptyMap(),
     /** A crashed run waiting for its revive ad: credited at the next launch if the process dies first. */
     val pendingRun: RunStats? = null,
+    /**
+     * League week [pendingRun] belongs to; it is written to the league only when the run is recovered.
+     * Null in saves of versions that had already recorded the score there.
+     */
+    val pendingRunWeek: String? = null,
 )
 
 @Serializable

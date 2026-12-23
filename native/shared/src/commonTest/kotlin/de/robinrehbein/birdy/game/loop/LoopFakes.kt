@@ -16,6 +16,7 @@ import de.robinrehbein.birdy.meta.LocalProgressRepository
 import de.robinrehbein.birdy.platform.FakeClock
 import de.robinrehbein.birdy.platform.Ads
 import de.robinrehbein.birdy.platform.Haptics
+import de.robinrehbein.birdy.platform.LocalDay
 import de.robinrehbein.birdy.platform.MemoryKeyValueStore
 import de.robinrehbein.birdy.platform.NoReminders
 import de.robinrehbein.birdy.platform.PlatformServices
@@ -75,9 +76,10 @@ class LoopHarness(
     reminders: Reminders = NoReminders,
     /** Storage left behind by an earlier session (wins over [progressJson]). */
     stored: Map<String, String> = emptyMap(),
+    day: LocalDay = LocalDay(2026, 1, 1),
 ) {
     val store = MemoryKeyValueStore(mapOf(StorageKeys.PROGRESS to progressJson) + stored)
-    val clock = FakeClock(millis = 1_790_000_000_000)
+    val clock = FakeClock(millis = 1_790_000_000_000, day = day)
     val haptics = RecordingHaptics()
     val audio = FakeAudio()
     val renderer = FakeRenderer()

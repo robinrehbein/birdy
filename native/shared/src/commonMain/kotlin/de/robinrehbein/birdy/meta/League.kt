@@ -217,6 +217,21 @@ class WeeklyLeague(
         return standing()
     }
 
+    /** The running week for a run that is stored unfinished; stored itself, so [recordRecovered] finds it open. */
+    fun openWeek(): String {
+        val s = syncWeek()
+        if (storage.getString(StorageKeys.LEAGUE_STATE) == null) save(s) // nothing recorded yet
+        return s.weekKey
+    }
+
+    /**
+     * Records a run recovered at launch in [week], its [openWeek]. Call before
+     * [standing] closes that week; a week that is already closed gets nothing.
+     */
+    fun recordRecovered(score: Int, week: String) {
+        if (state.weekKey == week && score > state.weeklyBest) save(state.copy(weeklyBest = score))
+    }
+
     fun claimWeeklyReward(): PendingLeagueReward? {
         val s = syncWeek()
         val reward = s.pendingReward ?: return null

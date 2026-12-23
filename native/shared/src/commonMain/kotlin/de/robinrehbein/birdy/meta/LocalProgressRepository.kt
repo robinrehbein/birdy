@@ -148,7 +148,7 @@ class LocalProgressRepository(
             paidProducts = paidProducts, starterPackCoinsGranted = starterPackCoinsGranted, tutorialDone = tutorialDone,
             trails = trailsLegacy, trail = trailLegacy, stats = stats, achieved = achieved,
             items = items, equip = equip, upgrades = upgrades,
-            pendingRun = parseRun(o.child("pendingRun")),
+            pendingRun = parseRun(o.child("pendingRun")), pendingRunWeek = o.str("pendingRunWeek"),
         )
     }
 
@@ -515,8 +515,8 @@ class LocalProgressRepository(
 
     // --- run-end aggregation (meta.md §1.10) ---
 
-    override fun savePendingRun(run: RunStats) {
-        commit(state.value.copy(pendingRun = run))
+    override fun savePendingRun(run: RunStats, week: String) {
+        commit(state.value.copy(pendingRun = run, pendingRunWeek = week))
     }
 
     override fun recoverPendingRun(): RunResult? = state.value.pendingRun?.let(::finishRun)
@@ -536,7 +536,7 @@ class LocalProgressRepository(
         for ((stat, key) in Achievements.RUN_SUM_STATS) {
             stats = setStat(stats, stat, statValueOf(stats, stat) + effectiveRun.valueOf(key))
         }
-        d = d.copy(runs = d.runs + 1, coins = d.coins + effectiveRun.coins, best = if (isBest) effectiveRun.score else d.best, stats = stats, pendingRun = null)
+        d = d.copy(runs = d.runs + 1, coins = d.coins + effectiveRun.coins, best = if (isBest) effectiveRun.score else d.best, stats = stats, pendingRun = null, pendingRunWeek = null)
         state.value = d // so statValue()/currentMissions() below see the aggregated stats
 
         val missionDay = currentMissions()

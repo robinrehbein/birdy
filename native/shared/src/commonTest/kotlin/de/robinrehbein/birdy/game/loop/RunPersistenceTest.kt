@@ -5,6 +5,7 @@ import de.robinrehbein.birdy.game.UiCommand
 import de.robinrehbein.birdy.game.UiEffect
 import de.robinrehbein.birdy.platform.Ads
 import de.robinrehbein.birdy.platform.AdsStatus
+import de.robinrehbein.birdy.platform.LocalDay
 import de.robinrehbein.birdy.platform.RewardKind
 import de.robinrehbein.birdy.platform.StorageKeys
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,9 +30,13 @@ class RunPersistenceTest {
     private fun relaunch(h: LoopHarness) =
         LoopHarness(progressJson = h.store.getString(StorageKeys.PROGRESS)!!, ads = AllAds())
 
+    /** A new process on the whole storage of [h], league included. */
+    private fun relaunchOn(h: LoopHarness, day: LocalDay = h.clock.day) =
+        LoopHarness(ads = AllAds(), stored = h.store.map, day = day)
+
     /** Record 20: scores 25 with 12 coins, crashes and accepts the ad revive. */
-    private fun inReviveAd(): LoopHarness {
-        val h = LoopHarness(ads = AllAds())
+    private fun inReviveAd(day: LocalDay = LocalDay(2026, 1, 1)): LoopHarness {
+        val h = LoopHarness(ads = AllAds(), day = day)
         h.startRun(god = false)
         h.sim.clearTrack()
         h.state.lastGateZ = -1000.0
@@ -132,5 +137,60 @@ class RunPersistenceTest {
         assertEquals(7, h.progress.data.value.runs)
         assertEquals(12, h.progress.data.value.stats.coinsTotal)
         assertEquals(7, relaunch(h).progress.data.value.runs)
+    }
+
+    // --- weekly league: one run, one week ---
+
+    @Test
+    fun aRevivedRunCrossingMondayCountsOnlyInTheWeekItEnds() {
+        val h = inReviveAd(SUNDAY)
+        h.clock.day = MONDAY
+        h.post(UiCommand.RewardResult(RewardKind.Revive, true))
+        h.state.score = 30
+        h.sim.showGameOver()
+        h.frame()
+        val league = assertNotNull(h.ui.league)
+        assertEquals("2026-W02", league.weekKey)
+        assertEquals(30, league.playerScore)
+        assertNull(league.pendingReward, "last week had no finished run")
+    }
+
+    @Test
+    fun aRecoveredRunCountsInTheWeekItWasFlown() {
+        val again = relaunchOn(inReviveAd(SUNDAY), MONDAY)
+        val league = assertNotNull(again.ui.league)
+        assertEquals("2026-W02", league.weekKey)
+        assertEquals(0, league.playerScore)
+        val reward = assertNotNull(league.pendingReward)
+        assertEquals("2026-W01", reward.weekKey)
+        assertEquals(1, reward.finalRank)
+        assertEquals(league, relaunchOn(again).ui.league, "counted once")
+    }
+
+    @Test
+    fun aRecoveredRunStillCountsInTheRunningWeek() {
+        val again = relaunchOn(inReviveAd())
+        assertEquals(25, again.ui.league?.playerScore)
+        assertEquals(7, again.progress.data.value.runs)
+    }
+
+    /** Earlier versions recorded the league score when the ad was accepted and stored no week. */
+    @Test
+    fun aPendingRunOfAnOlderVersionIsNotCountedInAnotherWeek() {
+        val h = LoopHarness(
+            progressJson = """{"coins":500,"best":20,"runs":6,"tutorialDone":true,"pendingRun":{"score":25,"coins":12}}""",
+            stored = mapOf(StorageKeys.LEAGUE_STATE to """{"weekKey":"2026-W01","weeklyBest":25}"""),
+            day = MONDAY,
+        )
+        assertEquals(25, h.progress.data.value.best)
+        assertEquals(7, h.progress.data.value.runs)
+        assertEquals(0, h.ui.league?.playerScore)
+        assertEquals("2026-W01", h.ui.league?.pendingReward?.weekKey)
+    }
+
+    private companion object {
+        /** Last day of 2026-W01 and first day of 2026-W02. */
+        val SUNDAY = LocalDay(2026, 1, 4)
+        val MONDAY = LocalDay(2026, 1, 5)
     }
 }
