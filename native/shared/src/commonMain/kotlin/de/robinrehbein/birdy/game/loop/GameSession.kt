@@ -66,13 +66,14 @@ import kotlin.math.min
 import kotlin.random.Random
 
 /** The visual layers the game drives besides generic [SceneView]s (all optional for tests). */
-class GameViews(
+open class GameViews(
     val world: WorldView? = null,
     val bird: BirdView? = null,
     val fx: FxView? = null,
     val thumbs: ThumbnailRenderer? = null,
 ) {
-    val layers: List<SceneView> get() = listOfNotNull(world, bird, fx)
+    /** Updated in this order every frame (open: the frame-cost probe measures between the layers). */
+    open val layers: List<SceneView> = listOfNotNull(world, bird, fx)
 }
 
 /**
