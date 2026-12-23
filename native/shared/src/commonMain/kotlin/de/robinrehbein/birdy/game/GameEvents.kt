@@ -72,6 +72,8 @@ sealed class GameEvent {
     data object HoldEnded : GameEvent()
     /** `setPaused(p)`: pause screen and `audio.setSuspended(p)`. */
     data class PauseChanged(val paused: Boolean) : GameEvent()
+    /** The player left a started run for the menu; it was saved like a game over, without the panel. */
+    data class RunAbandoned(val summary: RunSummary) : GameEvent()
     /** `goToMenu()`: hype off, glow off, `music.setMode(menu)`, menus/wallet shown. */
     data object WentToMenu : GameEvent()
     /** `spawnRush`: switch scenery to `zoneBiome(zone).scenery` now (chunks ahead use it). */

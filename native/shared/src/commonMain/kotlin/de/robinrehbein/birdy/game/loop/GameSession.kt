@@ -218,6 +218,7 @@ class GameSession(
                 setGap(3.3, 6.7)
             }
         }
+        progress.recoverPendingRun() // the process died during a revive ad
         applyBird()
         audio.setMode(MusicMode.Menu) // calm version until the first run starts
         if (!progress.data.value.tutorialDone) {
@@ -573,6 +574,9 @@ class GameSession(
         when (val pay = sim.acceptRevive()) {
             RevivePay.Ad -> {
                 services.analytics.logReviveAccepted("ad")
+                // The process may not survive the ad: finishRun or the next launch settles this copy.
+                progress.savePendingRun(sim.currentRun())
+                leagueStanding = league.recordScore(sim.state.score)
                 emitEffect(UiEffect.ShowRewardedAd(RewardKind.Revive))
             }
             RevivePay.Coins -> {
@@ -811,6 +815,20 @@ class GameSession(
         if (!audio.muted) runCatching { services.haptics.vibrate(millis) }
     }
 
+    /** Analytics and weekly league for a run that was just saved. */
+    private fun runEnded(run: RunSummary) {
+        services.analytics.logRunEnd(
+            score = run.score,
+            durationSec = kotlin.math.floor(run.time + 0.5).toInt(),
+            zone = run.zone + 1,
+            deathCause = run.cause?.jsName,
+        )
+        for (ach in run.result.achievements) {
+            ach.skin?.let { services.analytics.logSkinUnlocked(it, "achievement") }
+        }
+        leagueStanding = league.recordScore(run.score)
+    }
+
     private fun syncHype() {
         val s = sim.state
         audio.setHype(s.mode == GameMode.Playing && (s.power(PowerType.Star) > 0 || s.feverActive))
@@ -894,16 +912,7 @@ class GameSession(
                 gameOverUi = texts.gameOver(e.summary)
                 doubleCoinsUsed = false
                 doubleCoinsPending = 0
-                services.analytics.logRunEnd(
-                    score = e.summary.score,
-                    durationSec = kotlin.math.floor(e.summary.time + 0.5).toInt(),
-                    zone = e.summary.zone + 1,
-                    deathCause = e.summary.cause?.jsName,
-                )
-                for (ach in e.summary.result.achievements) {
-                    ach.skin?.let { services.analytics.logSkinUnlocked(it, "achievement") }
-                }
-                leagueStanding = league.recordScore(e.summary.score)
+                runEnded(e.summary)
                 interstitialPacing.onRunFinished(e.summary.time)
                 // A run revived with a rewarded ad already showed an ad: no second one right away.
                 val adJustShown = revivedWithAd
@@ -925,6 +934,11 @@ class GameSession(
                 }
                 val r = e.summary.result
                 if (r.completed.isNotEmpty() || r.achievements.isNotEmpty() || s.coins > 0) walletBump++
+            }
+            is GameEvent.RunAbandoned -> {
+                // No interstitial, review or permission prompt here: those belong to a game over.
+                runEnded(e.summary)
+                walletBump++
             }
             is GameEvent.MissionPreview -> for (id in e.missionIds) {
                 val m = progress.missions().firstOrNull { it.id == id } ?: continue
