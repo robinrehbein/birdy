@@ -101,6 +101,10 @@ internal class FrameProbe(private val gl: GlApi, private val startRow: Int = 60,
     private var clockNanos = 1_000_000_000L
     private var frames = 0
 
+    private var linksAtStart = 0
+    /** Shaders linked after the first two seconds of the session. */
+    val lateLinks: Int get() = (gl as CountingGl).programLinks - linksAtStart
+
     /** Frames on which a new [UiState] was published. */
     var uiChanges = 0
         private set
@@ -138,7 +142,10 @@ internal class FrameProbe(private val gl: GlApi, private val startRow: Int = 60,
         // Late game: full speed, narrow gaps, moving and wandering rows from here on.
         game.sim.state.score = startRow
         game.sim.debug.jumpToZone(startRow / Tuning.ZONE_ROWS)
-        repeat(WARMUP) { frame() }
+        repeat(LOADING) { frame() }
+        val loaded = (gl as? CountingGl)?.programLinks ?: 0
+        repeat(WARMUP - LOADING) { frame() }
+        linksAtStart = loaded
         meter.reset()
         (gl as? CountingGl)?.reset()
         published.clear()
@@ -167,6 +174,14 @@ internal class FrameProbe(private val gl: GlApi, private val startRow: Int = 60,
         }
         measuredFrames++
         check(gl.getError() == GL.NO_ERROR)
+    }
+
+    /** Shaders linked when the adaptive quality turns the shadows off (its last step). */
+    fun linksWithoutShadows(): Int {
+        val before = lateLinks
+        renderer.shadowsEnabled = false
+        frame()
+        return lateLinks - before
     }
 
     /** The bot's taps as the touches a player would make, and the power-up schedule. */
@@ -204,6 +219,7 @@ internal class FrameProbe(private val gl: GlApi, private val startRow: Int = 60,
         /** A phone's aspect ratio at a tenth of its resolution: culling is the same, llvmpipe is fast. */
         const val WIDTH = 108
         const val HEIGHT = 240
+        const val LOADING = 2 * FPS
         const val WARMUP = 600
         const val POWER_EVERY = 660
         /** Record at 85: the golden gate comes up during the measurement. */

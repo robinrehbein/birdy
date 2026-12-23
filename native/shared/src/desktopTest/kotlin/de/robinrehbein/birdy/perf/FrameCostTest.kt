@@ -6,6 +6,8 @@ import de.robinrehbein.birdy.game.UiState
 import java.io.File
 import java.lang.reflect.Modifier
 import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * What one frame costs on the CPU side: allocations, GL calls and time per frame part. Writes
@@ -19,11 +21,28 @@ class FrameCostTest {
     fun lateGameFrame() {
         // Bytes and time without a driver, then the same run again on real GL for the call counts.
         val cost = FrameProbe(NullGl()).apply { repeat(FRAMES) { frame() } }
-        val calls = HeadlessEglContext().use { CountingGl(LwjglGl()).also { gl -> FrameProbe(gl).apply { repeat(FRAMES) { frame() } } } }
-        report(cost, calls)
+        HeadlessEglContext().use {
+            val gl = CountingGl(LwjglGl())
+            val calls = FrameProbe(gl).apply { repeat(FRAMES) { frame() } }
+            val counters = gl.counters()
+            val lateLinks = calls.lateLinks
+            val linksWithoutShadows = calls.linksWithoutShadows()
+            report(cost, counters, "programs linked after the first two seconds: $lateLinks, by turning shadows off: $linksWithoutShadows")
+
+            // The run is seeded, so the call counts are exact; the limits leave room for new scenery.
+            fun perFrame(counter: String) = counters.getValue(counter) / FRAMES
+            assertEquals(0, lateLinks, "a shader linked during play drops frames, see GlRenderer.linkAhead")
+            assertEquals(0, linksWithoutShadows, "the quality step for slow phones must not link shaders")
+            assertEquals(0, counters.getValue("  of them redundant"), "uniform uploads of an unchanged value")
+            assertTrue(perFrame("draw calls") < 110, "draw calls ${perFrame("draw calls")}")
+            assertTrue(perFrame("vertex attrib calls") < 80, "vertex attrib calls ${perFrame("vertex attrib calls")}")
+            assertTrue(perFrame("buffer bytes") < 20_000, "buffer bytes ${perFrame("buffer bytes")}")
+            val bytes = Part.entries.filter { it != Part.Audio }.sumOf { cost.meter.bytes[it.ordinal] } / FRAMES
+            assertTrue(bytes < 20_000, "the game thread allocates $bytes B per frame")
+        }
     }
 
-    private fun report(probe: FrameProbe, gl: CountingGl) {
+    private fun report(probe: FrameProbe, counters: Map<String, Long>, links: String) {
         val n = probe.measuredFrames
         val text = buildString {
             appendLine("late-game run, $n frames, score ${probe.game.sim.state.score}, per frame:")
@@ -37,8 +56,8 @@ class FrameCostTest {
             }
             val gameThread = Part.entries.filter { it != Part.Audio }
             appendLine("%-22s %8d B %8.1f us".format("game thread", gameThread.sumOf { probe.meter.bytes[it.ordinal] } / n, gameThread.sumOf { probe.meter.nanos[it.ordinal] } / 1000.0 / n))
-            for ((name, v) in gl.counters()) appendLine("%-22s %10.2f".format(name, v.toDouble() / n))
-            appendLine("programs linked in the whole session: ${gl.programLinks}")
+            for ((name, v) in counters) appendLine("%-22s %10.2f".format(name, v.toDouble() / n))
+            appendLine(links)
             appendLine("UiState published on ${probe.uiChanges} of $n frames; fields that changed:")
             appendLine(changedFields(probe.published).entries.sortedByDescending { it.value }.joinToString { "${it.key} ${it.value}" })
         }
