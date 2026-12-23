@@ -17,16 +17,50 @@ const val SPIKE_ATTRIBUTE = "spike"
  * Invisible meshes are included, like three.js `traverse`. Instancing on source meshes is ignored.
  */
 fun bake(root: Node, spikes: Boolean = false): Geometry {
-    val parts = ArrayList<Geometry>()
-    collect(root, root, DMat.identity(), spikes, parts)
+    val parts = ArrayList<BakePart>()
+    collect(root, root, DMat.identity(), parts)
     require(parts.isNotEmpty()) { "bake: no meshes below ${root.name}" }
-    return mergeGeometries(parts)
+    // Written straight into the final arrays: scenery is baked during play.
+    val floats = parts.sumOf { it.vertexCount } * 3
+    val spike = if (spikes) FloatArray(floats) else null
+    val g = Geometry(FloatArray(floats), FloatArray(floats), FloatArray(floats))
+    var start = 0
+    for (p in parts) {
+        p.write(g.positions, g.normals!!, g.colors!!, spike, start)
+        start += p.vertexCount
+    }
+    if (spike != null) g.setAttribute(SPIKE_ATTRIBUTE, spike, 3)
+    return g
 }
 
-private fun collect(node: Node, root: Node, relative: DoubleArray, spikes: Boolean, out: MutableList<Geometry>) {
+private fun collect(node: Node, root: Node, relative: DoubleArray, out: MutableList<BakePart>) {
     val m = if (node === root) relative else DMat.mul(relative, localMatrixD(node))
-    if (node is Mesh) out.add(bakeMesh(node, m, spikes))
-    for (c in node.children) collect(c, root, m, spikes, out)
+    if (node is Mesh) out.add(BakePart(node, m))
+    for (c in node.children) collect(c, root, m, out)
+}
+
+/** One mesh of a [bake] with its matrix [m] relative to the root. */
+private class BakePart(private val mesh: Mesh, private val m: DoubleArray) {
+    private val src = mesh.geometry.let { if (it.normals != null) it else it.toNonIndexed().computeVertexNormals() }
+    val vertexCount = src.indices?.size ?: src.vertexCount
+
+    fun write(positions: FloatArray, normals: FloatArray, colors: FloatArray, spike: FloatArray?, start: Int) {
+        val idx = src.indices
+        val color = mesh.material.color
+        val r = color.linearR; val g = color.linearG; val b = color.linearB
+        val spikeDir = if (spike != null) mesh.spikeDir else null
+        val normalMatrix = DMat.normalMatrix(m)
+        for (i in 0 until vertexCount) {
+            val from = (idx?.get(i) ?: i) * 3
+            val to = (start + i) * 3
+            transformPosition(m, src.positions, from, positions, to)
+            transformNormal(normalMatrix, src.normals!!, from, normals, to)
+            colors[to] = r; colors[to + 1] = g; colors[to + 2] = b
+            if (spikeDir != null && src.positions[from + 1].toDouble() > 0.01) {
+                spike!![to] = spikeDir.x; spike[to + 1] = spikeDir.y; spike[to + 2] = spikeDir.z
+            }
+        }
+    }
 }
 
 private fun localMatrixD(n: Node): DoubleArray {
@@ -44,24 +78,4 @@ private fun localMatrixD(n: Node): DoubleArray {
         qx, qy, qz, qw,
         n.scale.x.toDouble(), n.scale.y.toDouble(), n.scale.z.toDouble(),
     )
-}
-
-private fun bakeMesh(mesh: Mesh, m: DoubleArray, spikes: Boolean): Geometry {
-    val src = mesh.geometry.toNonIndexed()
-    val local = if (spikes) src.positions.copyOf() else null
-    val g = Geometry(src.positions, src.normals, null, null, null)
-    if (g.normals == null) g.computeVertexNormals()
-    g.applyMatrixD(m)
-    g.setVertexColor(mesh.material.color)
-    if (spikes) {
-        val sp = FloatArray(g.vertexCount * 3)
-        val dir = mesh.spikeDir
-        if (dir != null) {
-            for (i in 0 until g.vertexCount) if (local!![i * 3 + 1].toDouble() > 0.01) {
-                sp[i * 3] = dir.x; sp[i * 3 + 1] = dir.y; sp[i * 3 + 2] = dir.z
-            }
-        }
-        g.setAttribute(SPIKE_ATTRIBUTE, sp, 3)
-    }
-    return g
 }
