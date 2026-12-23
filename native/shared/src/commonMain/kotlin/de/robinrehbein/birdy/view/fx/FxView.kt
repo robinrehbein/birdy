@@ -45,6 +45,8 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
     /** Trail shown on the hovering bird in the shop; null = the equipped one. */
     var previewTrail: TrailItem? = null
 
+    private var emittedTrail: TrailItem? = null
+    private var trailOptions = EmitOptions()
     private var trailAcc = 0.0
     private var lastHitStop = 0.0
     private val camQuat = Quat()
@@ -145,10 +147,13 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
         if (trail != null && trail.colors.isNotEmpty()) {
             trailAcc += dt * 50
             val drift = if (playing) 0.0 else 6.0 // the world stands still in the shop
-            val options = Bursts.trail(trail, drift)
+            if (trail !== emittedTrail || drift != trailOptions.drift) {
+                emittedTrail = trail
+                trailOptions = Bursts.trail(trail, drift)
+            }
             while (trailAcc >= 1) {
                 trailAcc -= 1
-                particles.emit(s.x, s.y - 0.1, 0.45, options)
+                particles.emit(s.x, s.y - 0.1, 0.45, trailOptions)
             }
         }
         val p = s.power
