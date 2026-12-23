@@ -74,6 +74,7 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
             is GameEvent.PowerUp -> particles.emit(s.x, s.y, 0.0, Bursts.powerUp(event.type))
             is GameEvent.NearMiss ->
                 particles.emit(s.x, s.y, 0.0, if (event.fever) Bursts.feverNearMiss else Bursts.nearMiss)
+            GameEvent.FeverEnded -> particles.emit(s.x, s.y, 0.0, Bursts.feverEnd)
             is GameEvent.ShieldPopped -> {
                 shield.pop()
                 particles.emit(s.x, s.y, 0.0, Bursts.shieldPop)

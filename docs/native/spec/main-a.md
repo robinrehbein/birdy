@@ -164,6 +164,18 @@ golden fixtures stay frozen at the original three; tests compare only those.
 - **Spawning**: `placePickup` draws uniformly from all four types, so each now has a 1/4 share.
 - No shop upgrade: there is no duration to extend.
 
+### 1.4 Native addition: feedback for fever and expiring power-ups (not in main.js)
+
+Feedback only: scoring, coins, timers and the simulation's random sequence are untouched.
+
+- **Haptics**: of all pulses requested by the events of one update only the longest plays. The
+  device drops a running vibration for a new one, so the near miss's 15 ms cut off the 24 ms of the
+  fever start (and a record's 30 ms).
+- **Fever end** (`FeverEnded`): emitted when a row passed without a near miss resets a chain of 3 or
+  more. Popup `feverEnd` at the bird, falling embers and `powerdown()`; no sound while the star is
+  active, where it would mean the star. A chain of 2 ends silently. A shield pop or a crash ends
+  fever with its own feedback instead.
+
 ## 2. Renderer / scene / engine object setup (lines 61–154)
 
 Executed once at module load (before any menu is shown).

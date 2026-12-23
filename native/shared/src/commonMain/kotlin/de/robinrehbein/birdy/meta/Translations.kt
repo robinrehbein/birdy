@@ -908,6 +908,7 @@ object Translations {
             ko = "콤보 ×{n}",
         ),
         "fever" to m("FEVER!", "FEVER!", "¡FIEBRE!", "FEVER!", "FIÈVRE !", "FEVER!", "ATEŞ MODU!", "DEMAM!", "フィーバー！", "피버!"),
+        "feverEnd" to m("Fever vorbei", "Fever over", "Fin de la fiebre", "Fim do fever", "Fin de la fièvre", "Fever finito", "Ateş modu bitti", "Demam berakhir", "フィーバー終了", "피버 종료"),
         "reviveFreeDaily" to m(
             de = "Gratis-Revive (1× täglich)",
             en = "Free revive (1/day)",

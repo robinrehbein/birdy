@@ -102,7 +102,11 @@ private fun GameSimulation.updateGates(dt: Double, dz: Double, r: Double) {
             addScore(gate)
             val clear = gate.minClear
             if (s.mode == GameMode.Playing && !s.invincible && clear != null && clear < Tuning.NEAR_MISS) nearMiss()
-            else s.nearChain = 0
+            else {
+                val fever = s.feverActive
+                s.nearChain = 0
+                if (fever) emit(GameEvent.FeverEnded)
+            }
             gate.minClear = null
             passFormation(gate)
         }

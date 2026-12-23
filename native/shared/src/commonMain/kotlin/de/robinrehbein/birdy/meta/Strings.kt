@@ -144,6 +144,7 @@ class TableStrings(private val storage: KeyValueStore, deviceLanguage: String) :
             "zoneProgress" to LocalizedText("Zone {n} · {pct}%", "Zone {n} · {pct}%"),
             "comboX" to LocalizedText("Kombo ×{n}", "Combo ×{n}"),
             "fever" to LocalizedText("FEVER!", "FEVER!"),
+            "feverEnd" to LocalizedText("Fever vorbei", "Fever over"),
             "reviveFreeDaily" to LocalizedText("Gratis-Revive (1× täglich)", "Free revive (1/day)"),
             "shareScore" to LocalizedText("[trophy] Score teilen", "[trophy] Share score"),
             "shareChallenge" to LocalizedText(

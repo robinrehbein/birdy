@@ -33,6 +33,9 @@ object Bursts {
     /** Continuous energetic Fever flight trail while chain >= 3. */
     val feverTrail = EmitOptions(count = 2, colors = listOf(0xffd400, 0xff8c24, 0xff4f8b, 0xffffff), speed = 1.4, size = 0.15, life = 0.42, gravity = 0.0)
 
+    /** Fever ran out: a few embers that fall instead of flying out. */
+    val feverEnd = EmitOptions(count = 14, colors = listOf(0xff8c24, 0xffd400, 0xb8a9a0), speed = 3.0, size = 0.11, life = 0.6, gravity = -9.0)
+
     /** Ground bounce sparkle when invincible Rainbow bird rebounds off the track. */
     val bounce = EmitOptions(count = 14, colors = listOf(0xfff176, 0xffd400, 0xffffff, 0x7be07b), speed = 5.5, size = 0.11, life = 0.45, gravity = -5.0)
 

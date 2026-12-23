@@ -37,6 +37,8 @@ sealed class GameEvent {
         val multiplier: Int = Tuning.comboMultiplier(chain),
         val fever: Boolean = chain >= Tuning.FEVER_CHAIN,
     ) : GameEvent()
+    /** A row passed without a near miss ended Fever (native addition): popup, `sfx.powerdown()`, falling embers. */
+    data object FeverEnded : GameEvent()
     /** `enterZone`: biome blend (3 s), `music.setTheme(zone)`, banner, `sfx.zone()`. */
     data class ZoneEntered(val zone: Int) : GameEvent()
     /** Invincible ground bounce: `sfx.bounce()`. */
