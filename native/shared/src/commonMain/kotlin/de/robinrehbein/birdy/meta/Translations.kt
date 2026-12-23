@@ -1091,5 +1091,14 @@ object Translations {
             ko = "16세 이상의 경우 자동 광고는 충분한 플레이 후 라운드 사이에만 표시되며, 보상형 광고 직후에는 나오지 않습니다.",
         ),
         "leagueDaysLeft" to m("{n}d", "{n}d", "{n} d", "{n} d", "{n} j", "{n} g", "{n} gün", "{n} hari", "あと{n}日", "{n}일 남음"),
+        "reducedMotion" to m("Weniger Bewegung", "Reduce motion", "Reducir movimiento", "Reduzir movimento", "Réduire les animations", "Riduci movimento", "Hareketi azalt", "Kurangi gerakan", "視差効果を減らす", "동작 줄이기"),
+        "stateOn" to m("An", "On", "Activado", "Ligado", "Activé", "Attivo", "Açık", "Aktif", "オン", "켜짐"),
+        "stateOff" to m("Aus", "Off", "Desactivado", "Desligado", "Désactivé", "Disattivo", "Kapalı", "Nonaktif", "オフ", "꺼짐"),
+        "a11ySound" to m("Ton", "Sound", "Sonido", "Som", "Son", "Audio", "Ses", "Suara", "サウンド", "소리"),
+        "a11yReminders" to m("Erinnerungen", "Reminders", "Recordatorios", "Lembretes", "Rappels", "Promemoria", "Hatırlatıcılar", "Pengingat", "リマインダー", "알림"),
+        "a11yPause" to m("Pause", "Pause", "Pausa", "Pausar", "Pause", "Pausa", "Duraklat", "Jeda", "一時停止", "일시정지"),
+        "a11yEquipped" to m("Ausgerüstet", "Equipped", "Equipado", "Equipado", "Équipé", "In uso", "Kuşanılmış", "Dipakai", "装備中", "착용 중"),
+        "a11yLocked" to m("Gesperrt, {n} Münzen", "Locked, {n} coins", "Bloqueado, {n} monedas", "Bloqueado, {n} moedas", "Verrouillé, {n} pièces", "Bloccato, {n} monete", "Kilitli, {n} jeton", "Terkunci, {n} koin", "ロック中、{n}コイン", "잠김, {n}코인"),
+        "a11yNew" to m("Neues verfügbar", "Something new", "Hay novedades", "Há novidades", "Nouveautés", "Novità", "Yeni içerik var", "Ada yang baru", "新着あり", "새 소식 있음"),
     )
 }

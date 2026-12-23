@@ -61,7 +61,7 @@ fun LeagueScreen(
     BoxWithConstraints(
         modifier
             .fillMaxSize()
-            .clickable(source, indication = null) { onCommand(UiCommand.OpenLeague(false)) },
+            .clickable(source, indication = null, onClickLabel = strings.t("back")) { onCommand(UiCommand.OpenLeague(false)) },
         contentAlignment = Alignment.Center,
     ) {
         Scrim(Modifier.fillMaxSize())

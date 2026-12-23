@@ -241,6 +241,27 @@ object Shots {
             g.advance(1.5)
             shot("24-menu-en")
         },
+        // The height marker in every zone: a ring where the bird fits, a cross where it would crash.
+        Session { g ->
+            g.startRun()
+            g.run(1.0)
+            for (zone in 0..3) {
+                if (zone > 0) g.sim.debug.jumpToZone(zone)
+                g.run(3.2)
+                marker(g, fits = true)
+                shot("31-ring-zone${zone + 1}")
+                marker(g, fits = false)
+                shot("31-cross-zone${zone + 1}")
+            }
+        },
+        Session { g ->
+            g.post(UiCommand.OpenSettings(true))
+            g.advance(1.0)
+            shot("32-settings")
+            g.post(UiCommand.SetReducedMotion(true))
+            g.advance(0.1)
+            shot("32b-settings-reduced-motion")
+        },
         // A new player's menu: how-to and power-up legend.
         Session(save = """{"runs":1,"tutorialDone":true}""") { g ->
             g.advance(1.5)
@@ -263,6 +284,19 @@ object Shots {
         g.sim.debug.setGod(false)
         g.run(10.0) { first.z > 3 }
         check(g.state.mode == GameMode.Playing)
+    }
+
+    /** A row ahead whose gap the bird is level with ([fits]) or well below. */
+    private fun marker(g: ShotGame, fits: Boolean) {
+        val s = g.state
+        val row = g.sim.gates.filter { it.active && !it.passed }.maxByOrNull { it.z }
+        val gap = GapSpec(if (fits) 5.6 else 9.0, 4.4)
+        g.sim.debug.scriptedRow(-16.0, listOf(gap, gap, gap), row)
+        s.lane = 1
+        s.x = 0.0
+        s.y = 5.6
+        s.vy = 0.0
+        g.advance(1.0 / 30)
     }
 
     /** No god mode, dive into the ground. */

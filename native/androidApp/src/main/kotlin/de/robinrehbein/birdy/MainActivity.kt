@@ -106,6 +106,9 @@ class MainActivity : ComponentActivity() {
             analytics = analytics,
             review = review,
             share = share,
+            systemAnimationsOff = android.provider.Settings.Global.getFloat(
+                contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f,
+            ) == 0f,
         )
         game = createBirdyGame(services, GlRenderer(AndroidGl()))
         game.displayDensity = resources.displayMetrics.density.toDouble()

@@ -134,6 +134,7 @@ class GameSession(
     private var shopPreviewBottom = 0.4083
     private var shopDragX: Double? = null
     private var showFps = settings.fpsOverlay
+    private var reducedMotion = settings.reducedMotion(default = services.systemAnimationsOff)
     private val secretTaps = SecretTaps()
     private var scorePop = 0
     private var coinBump = 0
@@ -210,6 +211,7 @@ class GameSession(
     }
 
     init {
+        applyMotion()
         shop = ShopController(progress, strings, preview, feedback, uiRandom) { skinId, source ->
             services.analytics.logSkinUnlocked(skinId, source)
         }
@@ -250,6 +252,11 @@ class GameSession(
         surfaceWidth = width.coerceAtLeast(1)
         surfaceHeight = height.coerceAtLeast(1)
         rig.resize(surfaceWidth, surfaceHeight)
+    }
+
+    private fun applyMotion() {
+        rig.reducedMotion = reducedMotion
+        views.fx?.reducedMotion = reducedMotion
     }
 
     // --- per frame --------------------------------------------------------------------------
@@ -425,6 +432,11 @@ class GameSession(
             is UiCommand.SetReminders -> {
                 val shown = runCatching { reminders.switchTo(cmd.on) }.getOrDefault(cmd.on)
                 toasts.push(t(if (!cmd.on) "remindOff" else if (shown) "remindOn" else "remindBlocked"))
+            }
+            is UiCommand.SetReducedMotion -> {
+                reducedMotion = cmd.on
+                settings.setReducedMotion(cmd.on)
+                applyMotion()
             }
             is UiCommand.SetLang -> {
                 strings.setLang(cmd.lang)
@@ -1084,8 +1096,9 @@ class GameSession(
             powerActive = PowerType.entries.map { s.power(it) > 0 },
             powerEnding = PowerType.entries.map { it.timed && s.power(it) > 0 && s.power(it) < 1.5 },
             toast = toasts.visible,
-            flashAlpha = flash.alpha,
-            recordFx = recordGlow.progress,
+            // Screen flashes (hit, shield, record glow) are off with reduced motion.
+            flashAlpha = if (reducedMotion) 0f else flash.alpha,
+            recordFx = if (reducedMotion) 1f else recordGlow.progress,
             recordHint = recordHint(s.mode, s.score, data.best),
             tutorialHand = hand,
             zonesHint = zonesUi,
@@ -1101,6 +1114,7 @@ class GameSession(
             lang = lang,
             muted = audio.muted,
             remindersOn = reminders.shownOn,
+            reducedMotion = reducedMotion,
             ads = ads,
             billing = billing,
             showFps = showFps,

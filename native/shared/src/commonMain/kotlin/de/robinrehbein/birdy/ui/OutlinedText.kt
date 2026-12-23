@@ -1,5 +1,6 @@
 package de.robinrehbein.birdy.ui
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.text.BasicText
@@ -50,12 +51,12 @@ fun OutlinedText(
     val outlineStyle = base.copy(color = outline)
     Box(modifier) {
         if (down != 0.dp) {
-            BasicText(plain, Modifier.offset(0.dp, down), style = outlineStyle)
+            BasicText(plain, Modifier.clearAndSetSemantics {}.offset(0.dp, down), style = outlineStyle)
         }
         if (thickness > 0.dp) {
-            BasicText(plain, Modifier.offset(thickness, 0.dp), style = outlineStyle)
-            BasicText(plain, Modifier.offset(-thickness, 0.dp), style = outlineStyle)
-            BasicText(plain, Modifier.offset(0.dp, -thickness), style = outlineStyle)
+            BasicText(plain, Modifier.clearAndSetSemantics {}.offset(thickness, 0.dp), style = outlineStyle)
+            BasicText(plain, Modifier.clearAndSetSemantics {}.offset(-thickness, 0.dp), style = outlineStyle)
+            BasicText(plain, Modifier.clearAndSetSemantics {}.offset(0.dp, -thickness), style = outlineStyle)
         }
         BasicText(text, style = base.copy(color = color))
     }
@@ -80,7 +81,7 @@ fun ShadowText(
 ) {
     val base = TextStyle(fontFamily = font, fontSize = size)
     Box(modifier) {
-        BasicText(text, Modifier.offset(0.dp, down), style = base.copy(color = shadow))
+        BasicText(text, Modifier.clearAndSetSemantics {}.offset(0.dp, down), style = base.copy(color = shadow))
         BasicText(text, style = base.copy(color = color))
     }
 }

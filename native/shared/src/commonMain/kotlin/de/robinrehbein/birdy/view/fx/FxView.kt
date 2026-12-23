@@ -45,6 +45,9 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
     /** Trail shown on the hovering bird in the shop; null = the equipped one. */
     var previewTrail: TrailItem? = null
 
+    /** No speed lines. */
+    var reducedMotion = false
+
     private var trailAcc = 0.0
     private var lastHitStop = 0.0
     private val camQuat = Quat()
@@ -132,7 +135,7 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
         val rush = SpeedLines.rush(playing, s.hold, s.speed, star)
         val feverRush = if (playing && !s.hold && s.feverActive) 0.55 else 0.0
         speedLines.setTint(if (playing && !s.hold && s.feverActive && !star) 0xffe599 else 0xffffff)
-        speedLines.update(dz, kotlin.math.max(rush, feverRush))
+        speedLines.update(dz, if (reducedMotion) 0.0 else kotlin.math.max(rush, feverRush))
         impact.update(dt, camQuat)
 
         // updateBirdVisual: blob, flight trail, aura.

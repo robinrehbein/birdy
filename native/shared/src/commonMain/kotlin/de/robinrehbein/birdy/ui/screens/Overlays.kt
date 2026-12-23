@@ -1,5 +1,6 @@
 package de.robinrehbein.birdy.ui.screens
 
+import de.robinrehbein.birdy.ui.LocalReducedMotion
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -42,7 +43,7 @@ fun ToastOverlay(toast: ToastUi?, modifier: Modifier = Modifier) {
         toast.age > 1.95f -> ((2.2f - toast.age) / 0.25f).coerceIn(0f, 1f)
         else -> 1f
     }
-    val slideY = (-12f * (1f - enter) * (1f - enter)).dp
+    val slideY = if (LocalReducedMotion.current) 0.dp else (-12f * (1f - enter) * (1f - enter)).dp
     val shape = RoundedCornerShape(14.dp)
     Box(
         modifier
@@ -99,14 +100,16 @@ fun PopupOverlay(popup: PopupUi?, sizeOf: androidx.compose.ui.unit.DpSize, modif
     if (popup == null) return
     val progress = (popup.age / 0.8f).coerceIn(0f, 1f)
     val fadeAlpha = if (progress < 0.65f) 1f else ((1f - progress) / 0.35f).coerceIn(0f, 1f)
+    val reducedMotion = LocalReducedMotion.current
     val popScale = when {
+        reducedMotion -> 1f
         progress < 0.12f -> 0.72f + (progress / 0.12f) * 0.44f
         progress < 0.28f -> 1.16f - ((progress - 0.12f) / 0.16f) * 0.16f
         else -> 1f
     }
     val boxW = 240.dp
     val clampedX = (sizeOf.width * popup.x - boxW / 2).coerceIn(8.dp, (sizeOf.width - boxW - 8.dp).coerceAtLeast(8.dp))
-    val floatY = sizeOf.height * popup.y - (progress * 42f).dp
+    val floatY = sizeOf.height * popup.y - (if (reducedMotion) 0f else progress * 42f).dp
     val isFever = popup.text.contains("×3") || popup.text.contains("×5")
     Box(modifier.fillMaxSize()) {
         Box(
@@ -137,7 +140,7 @@ fun ZoneBannerOverlay(banner: ZoneBannerUi?, modifier: Modifier = Modifier) {
         banner.age > 2.1f -> ((2.4f - banner.age) / 0.3f).coerceIn(0f, 1f)
         else -> 1f
     }
-    val slideY = (-18f * (1f - enter) * (1f - enter)).dp
+    val slideY = if (LocalReducedMotion.current) 0.dp else (-18f * (1f - enter) * (1f - enter)).dp
     val shape = RoundedCornerShape(18.dp)
     Box(
         modifier
@@ -168,7 +171,7 @@ fun TapFxOverlay(fx: List<TapFxUi>, sizeOf: androidx.compose.ui.unit.DpSize, mod
     Box(modifier.fillMaxSize()) {
         for (r in fx) {
             val progress = (r.age / 0.35f).coerceIn(0f, 1f)
-            val scale = 0.5f + 0.75f * progress
+            val scale = if (LocalReducedMotion.current) 1f else 0.5f + 0.75f * progress
             val fadeAlpha = 1f - progress
             Box(
                 Modifier
