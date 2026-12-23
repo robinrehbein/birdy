@@ -927,16 +927,16 @@ class GameSession(
                     services.ads?.status?.value?.interstitialReady == true,
                     ProductIds.isAdFree(progress.data.value.paidProducts),
                 )
-                // The notification prompt waits for a game over without a full-screen ad.
-                runCatching { reminders.onRunFinished(mayAsk = !showInterstitial) }
+                val newBest = e.summary.result.isBest && e.summary.score > 0
+                if (newBest) reviewGate.onNewBest(e.summary.score)
+                val askReview = newBest && !showInterstitial && reviewGate.shouldRequestReview()
+                // The notification prompt waits for a game over without a full-screen ad or review prompt.
+                runCatching { reminders.onRunFinished(mayAsk = !showInterstitial && !askReview) }
                 if (showInterstitial) emitEffect(UiEffect.ShowInterstitialAd)
-                if (e.summary.result.isBest && e.summary.score > 0) {
-                    reviewGate.onNewBest(e.summary.score)
-                    if (!showInterstitial && reviewGate.shouldRequestReview()) {
-                        reviewGate.markRequested()
-                        services.analytics.logReviewRequested(reviewGate.bestCount)
-                        emitEffect(UiEffect.RequestReview)
-                    }
+                if (askReview) {
+                    reviewGate.markRequested()
+                    services.analytics.logReviewRequested(reviewGate.bestCount)
+                    emitEffect(UiEffect.RequestReview)
                 }
                 val r = e.summary.result
                 if (r.completed.isNotEmpty() || r.achievements.isNotEmpty() || s.coins > 0) walletBump++
