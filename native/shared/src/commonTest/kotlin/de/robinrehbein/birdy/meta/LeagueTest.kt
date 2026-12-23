@@ -108,4 +108,55 @@ class LeagueTest {
         assertEquals(LeagueTier.Master, afterDemote.pendingReward?.previousTier)
         assertEquals(LeagueTier.Diamond, afterDemote.pendingReward?.nextTier)
     }
+
+    @Test
+    fun unclaimedRewardIsNotLostWhenTheNextWeekEnds() {
+        val store = MemoryKeyValueStore()
+        val clock = FakeClock(day = LocalDay(2026, 9, 28))
+        val league = WeeklyLeague(store, clock)
+        league.recordScore(999)
+        clock.day = LocalDay(2026, 10, 5)
+        league.recordScore(999) // Silver now; the Bronze reward stays unclaimed
+        clock.day = LocalDay(2026, 10, 12)
+        val pending = league.standing().pendingReward!!
+        assertEquals(LeagueTier.Silver, pending.previousTier)
+        assertEquals(LeagueTier.Bronze.rewardTop1 + LeagueTier.Silver.rewardTop1, pending.coins)
+    }
+
+    @Test
+    fun travellingWestAcrossMondayMidnightDoesNotEndTheWeek() {
+        val store = MemoryKeyValueStore()
+        val clock = FakeClock(day = LocalDay(2026, 9, 28))
+        val league = WeeklyLeague(store, clock)
+        league.recordScore(999)
+        clock.day = LocalDay(2026, 10, 5) // Monday: Silver
+        league.claimWeeklyReward()
+        league.recordScore(3)
+        clock.day = LocalDay(2026, 10, 4) // back to Sunday
+        val sunday = league.standing()
+        assertEquals(LeagueTier.Silver, sunday.tier)
+        assertEquals(3, sunday.playerScore)
+        assertNull(sunday.pendingReward)
+        clock.day = LocalDay(2026, 10, 5) // Monday again
+        val monday = league.standing()
+        assertEquals(LeagueTier.Silver, monday.tier)
+        assertEquals(3, monday.playerScore)
+        assertNull(monday.pendingReward)
+    }
+
+    @Test
+    fun aClockThatWasFarAheadDoesNotFreezeOrPayTheLeague() {
+        val store = MemoryKeyValueStore()
+        val clock = FakeClock(day = LocalDay(2031, 1, 6))
+        val league = WeeklyLeague(store, clock)
+        league.recordScore(999)
+        clock.day = LocalDay(2026, 10, 5)
+        val fixed = league.standing()
+        assertEquals("2026-W41", fixed.weekKey)
+        assertEquals(LeagueTier.Bronze, fixed.tier)
+        assertEquals(999, fixed.playerScore)
+        assertNull(fixed.pendingReward)
+        clock.day = LocalDay(2026, 10, 12)
+        assertEquals(LeagueTier.Silver, league.standing().tier)
+    }
 }

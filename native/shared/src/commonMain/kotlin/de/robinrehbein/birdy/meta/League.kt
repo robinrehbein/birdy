@@ -153,6 +153,12 @@ class WeeklyLeague(
     fun syncWeek(): LeagueState {
         val nowWeek = currentWeek()
         if (state.weekKey == nowWeek) return state
+        if (state.weekKey > nowWeek) {
+            // The clock went back, no week ended. One week (time zone change around Monday midnight):
+            // keep going until the calendar catches up. More (the clock was wrong): adopt the real week.
+            if (state.weekKey != LeagueWeek.weekKey(clock.today().plusDays(7))) save(state.copy(weekKey = nowWeek))
+            return state
+        }
         val finishedWeek = state.weekKey
         val finishedTier = state.tier
         val finishedScore = state.weeklyBest
@@ -173,7 +179,8 @@ class WeeklyLeague(
                 finalRank = rank,
                 previousTier = finishedTier,
                 nextTier = nextTier,
-                coins = coins,
+                // An unclaimed older reward is paid out together with this one.
+                coins = coins + (state.pendingReward?.coins ?: 0),
             )
         } else null
 
