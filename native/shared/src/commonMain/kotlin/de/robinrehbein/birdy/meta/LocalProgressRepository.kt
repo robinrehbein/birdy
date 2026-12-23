@@ -545,7 +545,7 @@ class LocalProgressRepository(
 
         val (afterAch, unlocked) = unlockInto(d)
         commit(afterAch)
-        return RunResult(isBest, completed, unlocked)
+        return RunResult(isBest, completed, unlocked, effectiveRun.coins)
     }
 
     private fun setStat(s: Stats, stat: String, value: Int): Stats = when (stat) {

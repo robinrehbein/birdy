@@ -105,6 +105,8 @@ data class RunResult(
     val isBest: Boolean,
     val completed: List<Mission>,
     val achievements: List<Achievement>,
+    /** Coins really credited for the run (Coin Boost applied); null = the run's own coins. */
+    val creditedCoins: Int? = null,
 )
 
 /** `claimGift()` result. */

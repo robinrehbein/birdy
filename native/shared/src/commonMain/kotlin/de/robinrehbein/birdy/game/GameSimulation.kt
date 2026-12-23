@@ -305,7 +305,9 @@ class GameSimulation(
             emit(GameEvent.Buzz(30))
         }
         val last = s.lastRun
-        emit(GameEvent.GameOver(RunSummary(s.score, s.coins, last?.time ?: s.runTime, s.zone, last?.cause, result)))
+        // The panel and the "coins x2" offer use what the wallet really got (Coin Boost included).
+        val coins = result.creditedCoins ?: s.coins
+        emit(GameEvent.GameOver(RunSummary(s.score, coins, last?.time ?: s.runTime, s.zone, last?.cause, result)))
     }
 
     /** `tryRestart()`: game over -> new run, debounced 350 ms. Returns true if a run started. */

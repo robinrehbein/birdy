@@ -103,6 +103,7 @@ val DeathCause.jsName: String
 /** Everything the game-over screen shows (main.js `lastRun`, main-b.md §5). */
 data class RunSummary(
     val score: Int,
+    /** Coins credited for the run, including the Coin Boost upgrade. */
     val coins: Int,
     val time: Double,
     val zone: Int,
