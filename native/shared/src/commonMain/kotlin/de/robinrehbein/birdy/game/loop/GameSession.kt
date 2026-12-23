@@ -145,6 +145,8 @@ class GameSession(
     /** Game-over "coins x2": used for this game over / ad in flight with the coins it will double. */
     private var doubleCoinsUsed = false
     private var doubleCoinsPending = 0
+    /** Start boost / daily box ads requested and not answered yet: a double tap must not ask twice. */
+    private val menuAdsPending = HashSet<RewardKind>()
     /** Paid for with an ad, so it is stored until a run uses it. */
     private var startBoostArmed = services.storage.getString(StorageKeys.START_BOOST) == "1"
         set(value) {
@@ -604,6 +606,7 @@ class GameSession(
     }
 
     private fun adResult(kind: RewardKind, earned: Boolean) {
+        menuAdsPending -= kind
         if (earned) {
             interstitialPacing.markRewardedShown()
             services.analytics.logAdImpression("rewarded", kind.name.lowercase())
@@ -730,13 +733,13 @@ class GameSession(
 
     private fun requestStartBoost() {
         val ads = services.ads?.status?.value ?: return
-        if (startBoostArmed || RewardKind.StartBoost !in ads.ready) return
+        if (startBoostArmed || RewardKind.StartBoost !in ads.ready || !menuAdsPending.add(RewardKind.StartBoost)) return
         emitEffect(UiEffect.ShowRewardedAd(RewardKind.StartBoost))
     }
 
     private fun requestDailyBox() {
         val ads = services.ads?.status?.value ?: return
-        if (!progress.dailyBoxAvailable() || RewardKind.DailyBox !in ads.ready) return
+        if (!progress.dailyBoxAvailable() || RewardKind.DailyBox !in ads.ready || !menuAdsPending.add(RewardKind.DailyBox)) return
         emitEffect(UiEffect.ShowRewardedAd(RewardKind.DailyBox))
     }
 

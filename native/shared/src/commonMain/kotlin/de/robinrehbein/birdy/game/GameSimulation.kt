@@ -127,7 +127,7 @@ class GameSimulation(
         nextGate = null
         emit(GameEvent.RunStarted(s.tutorialActive))
         // Second and fourth run: point out the swipe alternative once more.
-        if (runs == 1 || runs == 3) emit(GameEvent.Toast("swipeHint", delayMs = 900))
+        if (!s.tutorialActive && (runs == 1 || runs == 3)) emit(GameEvent.Toast("swipeHint", delayMs = 900))
 
         clearTrack()
         prespawnRows()
@@ -332,10 +332,10 @@ class GameSimulation(
         emit(GameEvent.PauseChanged(paused))
     }
 
-    /** Leaving a run before its game over still counts it; one that never took off is no run. */
+    /** Leaving a run before its game over still counts it; the tutorial and one that never took off are no run. */
     private fun saveAbandonedRun() {
         val s = state
-        if ((s.mode != GameMode.Playing && s.mode != GameMode.Dead) || s.runTime <= 0) return
+        if ((s.mode != GameMode.Playing && s.mode != GameMode.Dead) || s.runTime <= 0 || s.tutorialActive) return
         s.run = currentRun()
         val result = progress.finishRun(s.run)
         emit(GameEvent.RunAbandoned(RunSummary(s.score, result.creditedCoins ?: s.coins, s.runTime, s.zone, null, result)))
