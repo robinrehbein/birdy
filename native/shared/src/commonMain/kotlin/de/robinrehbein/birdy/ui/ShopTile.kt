@@ -151,7 +151,7 @@ fun ShopTile(
             if (tile.locked) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     GameIcon("lock", size = 12.dp, style = IconStyle.Sticker)
-                    OutlinedText(tile.price.toString(), Modifier.padding(start = 2.dp), size = 13.sp, thickness = 1.dp, down = 1.dp)
+                    InkText(tile.price.toString(), Modifier.padding(start = 2.dp), size = 13.sp)
                 }
             }
             if (tile.maxLevel > 0) UpgradePips(tile.level, tile.maxLevel)

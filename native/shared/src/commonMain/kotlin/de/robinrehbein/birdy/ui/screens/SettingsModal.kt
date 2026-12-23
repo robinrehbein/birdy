@@ -1,5 +1,7 @@
 package de.robinrehbein.birdy.ui.screens
 
+import de.robinrehbein.birdy.ui.MinTouchTarget
+import de.robinrehbein.birdy.ui.ModalPadding
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -79,7 +81,7 @@ fun SettingsModal(
         val maxH = minOf(maxHeight * 0.86f, 680.dp)
         Panel(
             Modifier
-                .padding(16.dp)
+                .padding(ModalPadding)
                 .heightIn(max = maxH)
                 .clickable(remember { MutableInteractionSource() }, indication = null) {},
             padV = 18.dp,
@@ -234,6 +236,7 @@ private fun LanguageChip(
     val bg = if (selected) BirdyColors.Orange else BirdyColors.Panel
     Row(
         modifier
+            .heightIn(min = MinTouchTarget)
             .background(bg, shape)
             .border(if (selected) 3.dp else 2.dp, BirdyColors.Ink, shape)
             .clickable(onClick = onClick)
