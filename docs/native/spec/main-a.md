@@ -891,16 +891,18 @@ Short authored sequences of consecutive rows between the random ones (`game/sim/
   unlike `makeReachable`), using the budgets of `score + 10` because the score rises while it is
   flown. If no mirrored variant fits, a random row spawns. Each row still passes through
   `makeReachable`, which has nothing to correct.
-- **Coins**: instead of the random coins, two per row on the way in (1/3 in the previous lane, 2/3
-  in the new one) plus one inside each tunnel gap. A due power-up waits for the next random row.
-- **Bonus**: passing the last row pays `FORMATION_BONUS` (5) coins and the toast
+- **Coins**: instead of the random coins, one per step of the path (`rows - 1` in all): 2/3 of the
+  way to the next row, already in the lane to take and near its height; in the tunnel inside the
+  gap. The entry row gets none. A due power-up waits for the next random row.
+- **Bonus**: passing the last row pays `FORMATION_BONUS` (3) coins and the toast
   `formation<Kind>`. `FormationRun.broken` forfeits it: level with one of its rows while invincible
   (star, grace), a shield popped since its first row, or a revive. A held shield is fine.
 - Record marker, scoring and near misses treat formation rows like any other row. `clearTrack`
   drops a half-spawned formation; `GateRows.configure` detaches a reused row.
 - Bots (6 seeds; 1500 novice / 1000 good / 100 pro runs each), before -> after: median score
   novice 9 -> 9, good 23 -> 24, pro 116 -> 115 (150 s limit); good median time 39.0 -> 41.5 s;
-  coins per row novice 1.03 -> 1.06, good 1.12 -> 1.36, pro 1.23 -> 1.82. The pro bot never died
+  coins per row novice 1.029 -> 1.035 (+0.6 %), good 1.118 -> 1.163 (+4.0 %), pro 1.229 -> 1.409
+  (+14.6 %; target: at most +8 % good, +15 % pro). The pro bot never died
   in a formation row (about 6900 flown).
 
 ### 8.2 `makeReachable(spec, lo, hi)` — fairness pass (lines 923–955)

@@ -189,8 +189,6 @@ object Shots {
         Session { g ->
             formation(g, Formation.Staircase)
             shot("30b-formation-staircase")
-            // Not invincible from here on: only a clean flight pays.
-            g.sim.debug.setGod(false)
             g.run(12.0) { g.ui.toast != null }
             g.run(0.4)
             shot("30c-formation-toast")
@@ -250,7 +248,7 @@ object Shots {
         },
     )
 
-    /** In zone 2 with [kind] as the next rows, seen from just before the first one. */
+    /** In zone 2, just past the first row of [kind]: the coin points to the second one. */
     private fun formation(g: ShotGame, kind: Formation) {
         g.startRun()
         g.run(1.0)
@@ -261,6 +259,10 @@ object Shots {
         val first = g.sim.gates.first { it.formation != null && it.formationStep == 0 }
         g.advance(1.0 / 30)
         g.run(10.0) { first.z > -26 }
+        // Not invincible from here on: only a clean flight pays.
+        g.sim.debug.setGod(false)
+        g.run(10.0) { first.z > 3 }
+        check(g.state.mode == GameMode.Playing)
     }
 
     /** No god mode, dive into the ground. */

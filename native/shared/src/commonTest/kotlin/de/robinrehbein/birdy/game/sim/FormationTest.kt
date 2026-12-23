@@ -277,16 +277,35 @@ class FormationTest {
             assertEquals(listOf(kind.textKey), h.bonuses.map { it.key })
             assertEquals(mapOf<String, Any?>("n" to Tuning.FORMATION_BONUS), h.bonuses[0].params)
             // The line was collected on the way, the bonus came on top.
-            val line = 2 * kind.rows + if (kind == Formation.Tunnel) kind.rows else 0
-            // (The test bird jumps to the next gap at once, so it misses coins of a slanted line.)
+            val line = kind.rows - 1
+            // (The test bird jumps to the next gap at once, so it can miss coins of a slanted line.)
             if (kind == Formation.Tunnel || kind == Formation.Funnel) assertEquals(line + Tuning.FORMATION_BONUS, h.state.coins, "$kind")
-            assertTrue(h.state.coins in Tuning.FORMATION_BONUS + 1..line + Tuning.FORMATION_BONUS, "$kind ${h.state.coins}")
+            assertTrue(h.state.coins in Tuning.FORMATION_BONUS..line + Tuning.FORMATION_BONUS, "$kind ${h.state.coins}")
             assertEquals(h.state.coins, h.eventsOf<GameEvent.CoinCollected>().sumOf { it.amount })
             h.run(0.5)
             assertEquals(1, h.bonuses.size)
             assertTrue(kind.textKey in Translations.TABLE)
         }
-        assertTrue(Tuning.FORMATION_BONUS <= 8)
+        val most = Tuning.FORMATION_BONUS + Formation.entries.maxOf { it.rows } - 1
+        assertTrue(Tuning.FORMATION_BONUS >= 3 && most <= 8, "at most $most coins for line and bonus")
+    }
+
+    @Test
+    fun oneCoinPerStepShowsTheLine() {
+        for (kind in Formation.entries) for (seed in 1..10) {
+            val (h, run) = start(kind, seed = seed)
+            val rows = rows(h, run)
+            val coins = h.sim.coins.filter { it.active }
+            assertTrue(coins.none { it.z > rows[0].z }, "none on the way in")
+            for ((i, pair) in rows.zipWithNext().withIndex()) {
+                val (a, b) = pair
+                val lane = run.line[i + 1]
+                val c = coins.single { it.z < a.z && it.z >= b.z }
+                assertEquals(WorldConst.LANES[lane], c.x, "$kind step $i: in the lane to take next")
+                assertTrue(c.y > b.lanes[lane].gapLow && c.y < b.lanes[lane].gapHigh, "$kind step $i: at the height of its gap")
+                assertTrue(c.z < (a.z + b.z) / 2, "$kind step $i: nearer to the row it announces")
+            }
+        }
     }
 
     @Test

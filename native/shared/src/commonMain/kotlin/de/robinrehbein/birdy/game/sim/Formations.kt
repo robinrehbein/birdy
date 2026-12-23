@@ -165,6 +165,9 @@ internal fun GameSimulation.nextFormationRow(): FormationRun? {
     return Formations.maybeStart(formations, s.score, s.gatesSpawned, s.prevGaps, rng).also { formations.spawning = it }
 }
 
+/** Where a formation's coin floats on the way from the previous row (0) to its own (1). */
+private const val COIN_AT = 2.0 / 3
+
 /** Marks [gate] as the formation's next row and lays the guiding coin line into it. */
 internal fun GameSimulation.joinFormation(gate: GateRow, run: FormationRun, spec: List<GapSpec?>, prev: List<GapSpec?>?) {
     val step = run.spawned++
@@ -172,17 +175,18 @@ internal fun GameSimulation.joinFormation(gate: GateRow, run: FormationRun, spec
     gate.formationStep = step
     if (run.spawned == run.rows.size) formations.spawning = null
 
+    // One coin per step of the path, none for the entry (its row is reached like a random one):
+    // more would pay clearly better than random rows (main-a.md §8.1b).
+    if (step == 0) return
     val lane = run.line[step]
     val y = spec[lane]!!.center
-    val from = if (step == 0) lane else run.line[step - 1]
-    val fromY = if (step == 0) y else prev!![from]!!.center
-    // Lane changes show as a break halfway, where the bird should switch.
-    for (k in 1..2) {
-        val t = k / 3.0
-        placeCoin(WorldConst.LANES[if (t < 0.5) from else lane], SimMath.lerp(fromY, y, t), gate.z + spacing() * (1 - t))
+    if (run.kind == Formation.Tunnel) {
+        placeCoin(WorldConst.LANES[lane], y, gate.z) // straight through the gaps
+        return
     }
-    // Straight through the tunnel; elsewhere the ring already marks the gap.
-    if (run.kind == Formation.Tunnel) placeCoin(WorldConst.LANES[lane], y, gate.z)
+    // Ahead of the gap, already in its lane and near its height: this is where to go next.
+    val fromY = prev!![run.line[step - 1]]!!.center
+    placeCoin(WorldConst.LANES[lane], SimMath.lerp(fromY, y, COIN_AT), gate.z + spacing() * (1 - COIN_AT))
 }
 
 /** Called while the bird is level with [gate]: entering a formation, or flying it invulnerable. */
