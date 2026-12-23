@@ -330,69 +330,59 @@ class GlRenderer(internal val gl: GlApi) : RenderBackend {
     private fun passUniforms(p: GlProgram, scene: Scene, camera: PerspectiveCamera) {
         if (p.passStamp == passStamp) return
         p.passStamp = passStamp
-        gl.uniformMatrix4fv(p.loc("viewMatrix"), 1, camera.viewMatrix.e)
-        gl.uniformMatrix4fv(p.loc("projectionMatrix"), 1, camera.projectionMatrix.e)
-        gl.uniform3f(p.loc("cameraPosition"), cameraPos[0], cameraPos[1], cameraPos[2])
+        p.viewMatrix.setMatrix4(camera.viewMatrix.e)
+        p.projectionMatrix.setMatrix4(camera.projectionMatrix.e)
+        p.cameraPosition.set(cameraPos[0], cameraPos[1], cameraPos[2])
         val h = hemi
         if (h != null) {
-            setLinearColor(p.loc("hemiSkyColor"), h.color, h.intensity)
-            setLinearColor(p.loc("hemiGroundColor"), h.groundColor, h.intensity)
-            gl.uniform3f(p.loc("hemiDirection"), hemiDir[0], hemiDir[1], hemiDir[2])
+            p.hemiSkyColor.setLinear(h.color, h.intensity)
+            p.hemiGroundColor.setLinear(h.groundColor, h.intensity)
+            p.hemiDirection.set(hemiDir[0], hemiDir[1], hemiDir[2])
         } else {
-            gl.uniform3f(p.loc("hemiSkyColor"), 0f, 0f, 0f)
-            gl.uniform3f(p.loc("hemiGroundColor"), 0f, 0f, 0f)
-            gl.uniform3f(p.loc("hemiDirection"), 0f, 1f, 0f)
+            p.hemiSkyColor.set(0f, 0f, 0f)
+            p.hemiGroundColor.set(0f, 0f, 0f)
+            p.hemiDirection.set(0f, 1f, 0f)
         }
         val s = sun
         if (s != null) {
-            setLinearColor(p.loc("sunColor"), s.color, s.intensity)
-            gl.uniform3f(p.loc("sunDirection"), sunDir[0], sunDir[1], sunDir[2])
+            p.sunColor.setLinear(s.color, s.intensity)
+            p.sunDirection.set(sunDir[0], sunDir[1], sunDir[2])
         } else {
-            gl.uniform3f(p.loc("sunColor"), 0f, 0f, 0f)
-            gl.uniform3f(p.loc("sunDirection"), 0f, 1f, 0f)
+            p.sunColor.set(0f, 0f, 0f)
+            p.sunDirection.set(0f, 1f, 0f)
         }
         val fog = scene.fog
         if (fog != null) {
             // Rendering to the canvas, three.js uploads the fog colour in output (sRGB) space.
-            gl.uniform3f(p.loc("fogColor"), fog.color.r, fog.color.g, fog.color.b)
-            gl.uniform1f(p.loc("fogNear"), fog.near)
-            gl.uniform1f(p.loc("fogFar"), fog.far)
+            p.fogColor.set(fog.color.r, fog.color.g, fog.color.b)
+            p.fogNear.set(fog.near)
+            p.fogFar.set(fog.far)
         }
-        gl.uniform1i(p.loc("dfgLUT"), 1)
+        p.dfgLUT.set(1)
         if (shadowActive) {
             val sh = sun!!.shadow
-            gl.uniform1i(p.loc("shadowMap"), 2)
-            gl.uniformMatrix4fv(p.loc("shadowMatrix"), 1, shadowMap.matrix)
-            gl.uniform2f(p.loc("shadowMapSize"), shadowMap.size.toFloat(), shadowMap.size.toFloat())
-            gl.uniform1f(p.loc("shadowBias"), sh.bias)
-            gl.uniform1f(p.loc("shadowNormalBias"), sh.normalBias)
-            gl.uniform1f(p.loc("shadowRadius"), SHADOW_RADIUS)
-            gl.uniform1f(p.loc("shadowIntensity"), SHADOW_INTENSITY)
+            p.shadowMap.set(2)
+            p.shadowMatrix.setMatrix4(shadowMap.matrix)
+            p.shadowMapSize.set(shadowMap.size.toFloat(), shadowMap.size.toFloat())
+            p.shadowBias.set(sh.bias)
+            p.shadowNormalBias.set(sh.normalBias)
+            p.shadowRadius.set(SHADOW_RADIUS)
+            p.shadowIntensity.set(SHADOW_INTENSITY)
         }
     }
 
-    private fun setLinearColor(loc: Int, c: Color, intensity: Float) {
-        if (loc < 0) return
-        gl.uniform3f(
-            loc,
-            Color.srgbToLinear(c.r) * intensity,
-            Color.srgbToLinear(c.g) * intensity,
-            Color.srgbToLinear(c.b) * intensity,
-        )
-    }
-
-    private fun applyUniform(loc: Int, u: Uniform, unit: Int): Int {
-        if (loc < 0) return unit
+    private fun applyUniform(slot: UniformSlot, u: Uniform, unit: Int): Int {
+        if (!slot.active) return unit
         when (u) {
-            is Uniform.F -> gl.uniform1f(loc, u.value)
-            is Uniform.V3 -> gl.uniform3f(loc, u.value.x, u.value.y, u.value.z)
-            is Uniform.C -> setLinearColor(loc, u.value, 1f)
-            is Uniform.M4 -> gl.uniformMatrix4fv(loc, 1, u.value.e)
+            is Uniform.F -> slot.set(u.value)
+            is Uniform.V3 -> slot.set(u.value.x, u.value.y, u.value.z)
+            is Uniform.C -> slot.setLinear(u.value, 1f)
+            is Uniform.M4 -> slot.setMatrix4(u.value.e)
             is Uniform.Tex -> {
                 val tex = u.value ?: return unit
                 gl.activeTexture(GL.TEXTURE0 + unit)
                 gl.bindTexture(GL.TEXTURE_2D, textureFor(tex))
-                gl.uniform1i(loc, unit)
+                slot.set(unit)
                 gl.activeTexture(GL.TEXTURE0)
                 return unit + 1
             }
@@ -411,7 +401,8 @@ class GlRenderer(internal val gl: GlApi) : RenderBackend {
         if (count <= 0) return
         val gpuInst = inst?.let { instancesFor(it) }
         val instanceCount = inst?.count?.coerceAtMost(inst.capacity) ?: 1
-        val program = programFor(mat, gpu, inst, side, scene)
+        val bound = programFor(mat, gpu, inst, side, scene)
+        val program = bound.program
         state.useProgram(program.id)
         passUniforms(program, scene, camera)
 
@@ -428,31 +419,31 @@ class GlRenderer(internal val gl: GlApi) : RenderBackend {
         val w = mesh.worldMatrix.e
         setFrontFace(det3(w) < 0f)
 
+        program.modelMatrix.setMatrix4(w)
         GlMath.mul(modelView, camera.viewMatrix.e, w)
-        GlMath.normalMatrix(normalMatrix, modelView)
-        gl.uniformMatrix4fv(program.loc("modelMatrix"), 1, w)
-        gl.uniformMatrix4fv(program.loc("modelViewMatrix"), 1, modelView)
-        gl.uniformMatrix3fv(program.loc("normalMatrix"), 1, normalMatrix)
-        setLinearColor(program.loc("diffuse"), mat.color, 1f)
-        gl.uniform1f(program.loc("opacity"), mat.opacity)
+        program.modelViewMatrix.setMatrix4(modelView)
+        if (program.normalMatrix.active) {
+            GlMath.normalMatrix(normalMatrix, modelView)
+            program.normalMatrix.setMatrix3(normalMatrix)
+        }
+        program.diffuse.setLinear(mat.color, 1f)
+        program.opacity.set(mat.opacity)
         if (mat is StandardMaterial) {
-            setLinearColor(program.loc("emissive"), mat.emissive, mat.emissiveIntensity)
-            gl.uniform1f(program.loc("roughness"), mat.roughness)
-            gl.uniform1f(program.loc("metalness"), mat.metalness)
-            if (shadowActive) gl.uniform1i(program.loc("receiveShadow"), if (mesh.receiveShadow) 1 else 0)
+            program.emissive.setLinear(mat.emissive, mat.emissiveIntensity)
+            program.roughness.set(mat.roughness)
+            program.metalness.set(mat.metalness)
+            if (shadowActive) program.receiveShadow.set(if (mesh.receiveShadow) 1 else 0)
         } else {
-            val loc = program.loc("emissive")
-            if (loc >= 0) gl.uniform3f(loc, 0f, 0f, 0f)
+            program.emissive.set(0f, 0f, 0f)
         }
         val map = mat.map
         if (map != null && mat !is CustomShaderMaterial) {
             gl.bindTexture(GL.TEXTURE_2D, textureFor(map))
-            gl.uniform1i(program.loc("map"), 0)
-            gl.uniform4f(program.loc("uvTransform"), map.repeatU, map.repeatV, map.offsetU, map.offsetV)
+            program.map.set(0)
+            program.uvTransform.set(map.repeatU, map.repeatV, map.offsetU, map.offsetV)
         }
         var unit = FIRST_USER_TEXTURE_UNIT
-        val uniforms = if (mat is CustomShaderMaterial) mat.uniforms else mat.patch?.uniforms
-        uniforms?.forEach { (name, u) -> unit = applyUniform(program.loc(name), u, unit) }
+        for (i in bound.uniforms.indices) unit = applyUniform(bound.slots[i], bound.uniforms[i], unit)
 
         gl.bindVertexArray(gpu.vao)
         if (gpuInst != null) gpu.attachInstances(gpuInst) else gpu.detachInstances()
@@ -534,7 +525,7 @@ class GlRenderer(internal val gl: GlApi) : RenderBackend {
         state.useProgram(program.id)
         if (program.passStamp != frame) {
             program.passStamp = frame
-            gl.uniformMatrix4fv(program.loc("lightViewProjection"), 1, shadowMap.viewProjection)
+            program.lightViewProjection.setMatrix4(shadowMap.viewProjection)
         }
         // three.js renders the opposite side into the shadow map (FrontSide -> BackSide).
         state.cull(
@@ -545,7 +536,7 @@ class GlRenderer(internal val gl: GlApi) : RenderBackend {
             },
         )
         setFrontFace(det3(w) < 0f)
-        gl.uniformMatrix4fv(program.loc("modelMatrix"), 1, w)
+        program.modelMatrix.setMatrix4(w)
         gl.bindVertexArray(gpu.vao)
         val instanceCount = inst?.count?.coerceAtMost(inst.capacity) ?: 1
         if (inst != null) gpu.attachInstances(instancesFor(inst)) else gpu.detachInstances()
@@ -584,7 +575,7 @@ class GlRenderer(internal val gl: GlApi) : RenderBackend {
         state.blending(GlState.NO_BLEND)
         gl.activeTexture(GL.TEXTURE0)
         gl.bindTexture(GL.TEXTURE_2D, buffer.colorTexture)
-        gl.uniform1i(p.loc("src"), 0)
+        p.uniform("src").set(0)
         gl.bindVertexArray(emptyVao)
         gl.drawArrays(GL.TRIANGLES, 0, 3)
         gl.bindVertexArray(0)
@@ -593,7 +584,7 @@ class GlRenderer(internal val gl: GlApi) : RenderBackend {
 
     // ---------------------------------------------------------------- caches
 
-    private fun programFor(mat: Material, gpu: GpuGeometry, inst: InstanceData?, side: Side, scene: Scene): GlProgram {
+    private fun programFor(mat: Material, gpu: GpuGeometry, inst: InstanceData?, side: Side, scene: Scene): MaterialProgram {
         var flags = 0
         if (inst != null) {
             flags = flags or F_INSTANCED
@@ -620,7 +611,7 @@ class GlRenderer(internal val gl: GlApi) : RenderBackend {
             cached.generation == generation
         ) {
             cached.lastUsed = frame
-            return cached.program
+            return cached
         }
         val kind = when (mat) {
             is CustomShaderMaterial -> "custom:${mat.key}"
@@ -640,8 +631,11 @@ class GlRenderer(internal val gl: GlApi) : RenderBackend {
                 else -> GlProgram(gl, ShaderLib.vertex(defines, patch), ShaderLib.fragment(defines, patch), gpu.extraNames)
             }
         }
-        materialPrograms[mat] = MaterialProgram(flags, patch, gpu.extrasKey, program, generation).also { it.lastUsed = frame }
-        return program
+        val uniforms = if (mat is CustomShaderMaterial) mat.uniforms else patch?.uniforms.orEmpty()
+        return MaterialProgram(flags, patch, gpu.extrasKey, program, generation, uniforms).also {
+            it.lastUsed = frame
+            materialPrograms[mat] = it
+        }
     }
 
     private fun geometryFor(geo: Geometry): GpuGeometry {
@@ -757,7 +751,11 @@ class GlRenderer(internal val gl: GlApi) : RenderBackend {
         val extrasKey: String,
         val program: GlProgram,
         val generation: Int,
+        uniforms: Map<String, Uniform>,
     ) {
+        /** The material's own uniforms and, by the same index, where they go. */
+        val uniforms = uniforms.values.toTypedArray()
+        val slots = Array(this.uniforms.size) { i -> program.uniform(uniforms.keys.elementAt(i)) }
         var lastUsed = 0
     }
 
