@@ -17,6 +17,7 @@ object SfxId {
     const val ZONE = 7
     const val BOUNCE = 8
     const val HIT = 9
+    const val SHIELD_POP = 10
 }
 
 /**
@@ -28,6 +29,9 @@ object SfxBank {
     private val POWERDOWN_NOTES = intArrayOf(79, 74, 67, 62)
     private val NEAR_OFFSETS = intArrayOf(0, 4, 7, 12)
     private val ZONE_NOTES = intArrayOf(72, 76, 79, 84, 88)
+
+    /** Native addition: glassy sparkle after the shield's pop. */
+    private val SHIELD_POP_NOTES = intArrayOf(91, 86, 96)
 
     fun play(id: Int, arg: Double, now: Double, sink: NoteSink) {
         when (id) {
@@ -71,6 +75,14 @@ object SfxBank {
                 tone(sink, now, 220.0, 60.0, 0.35, Wave.SAWTOOTH, 0.18)
                 tone(sink, now, 120.0, 40.0, 0.5, Wave.SQUARE, 0.1, 0.05)
                 sink.noise(Role.SFX, now, 0.25, 0.3, 400.0, Bus.SFX)
+            }
+            SfxId.SHIELD_POP -> {
+                tone(sink, now, 240.0, 1100.0, 0.09, Wave.TRIANGLE, 0.24)
+                sink.noise(Role.SFX, now + 0.05, 0.16, 0.16, 2600.0, Bus.SFX)
+                for (i in SHIELD_POP_NOTES.indices) {
+                    val f = midi(SHIELD_POP_NOTES[i])
+                    tone(sink, now, f, f, 0.12, Wave.TRIANGLE, 0.09, 0.07 + i * 0.05)
+                }
             }
         }
     }

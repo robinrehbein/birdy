@@ -106,6 +106,9 @@ class MainActivity : ComponentActivity() {
             analytics = analytics,
             review = review,
             share = share,
+            systemAnimationsOff = android.provider.Settings.Global.getFloat(
+                contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f,
+            ) == 0f,
         )
         game = createBirdyGame(services, GlRenderer(AndroidGl()))
         game.displayDensity = resources.displayMetrics.density.toDouble()
@@ -232,8 +235,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        // Joining the audio thread can take up to a second: keep it off the main thread.
-        if (isFinishing) Thread(game::release, "birdy-release").start()
+        billing.close()
+        // Every onCreate builds a new game, so also release on a recreate() (age-group change, font
+        // scale). Joining the audio thread can take up to a second: keep it off the main thread.
+        Thread(game::release, "birdy-release").start()
     }
 
     private fun enterImmersive() {

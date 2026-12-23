@@ -29,7 +29,12 @@ interface ProgressRepository {
     /** Today's 3 missions (generated from the day-seeded RNG on first access per day). */
     fun missions(): List<Mission>
     fun missionText(m: Mission): String
+    /** Credits [run] and drops the [savePendingRun] copy in the same write. */
     fun finishRun(run: RunStats): RunResult
+    /** Stores a run of league week [week] that may still go on, in case the process dies before [finishRun]. */
+    fun savePendingRun(run: RunStats, week: String) = Unit
+    /** At launch: credits the run an earlier process never finished, if any. */
+    fun recoverPendingRun(): RunResult? = null
     fun wouldComplete(run: RunStats): List<String>
     fun wouldUnlock(run: RunStats): List<Achievement>
     fun checkAchievements(): List<Achievement>

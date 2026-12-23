@@ -10,17 +10,21 @@ import kotlin.test.assertEquals
 class IconsGoldenTest {
     private val golden = Golden.json("meta-icons.json").jsonObject
 
+    /** Icons added by the native game: the frozen JS fixture can't contain them. */
+    private val nativeIcons = setOf("shield")
+    private val jsIcons = Icons.ALL.filter { it.name !in nativeIcons }
+
     @Test
     fun iconNamesMatch() {
         val expected = golden["iconNames"]!!.jsonArray.map { it.jsonPrimitive.content }
-        assertEquals(expected, Icons.ALL.map { it.name })
-        assertEquals(expected.size, Icons.ALL.size)
+        assertEquals(expected, jsIcons.map { it.name })
+        assertEquals(expected.size + nativeIcons.size, Icons.ALL.size)
     }
 
     @Test
     fun badgeColorsMatch() {
         val badges = golden["badgeColors"]!!.jsonObject
-        for (icon in Icons.ALL) {
+        for (icon in jsIcons) {
             assertEquals(badges[icon.name]!!.jsonPrimitive.content, icon.badge, icon.name)
         }
     }
@@ -28,7 +32,7 @@ class IconsGoldenTest {
     @Test
     fun parsedPartsMatch() {
         val parsed = golden["parsedParts"]!!.jsonObject
-        for (icon in Icons.ALL) {
+        for (icon in jsIcons) {
             val expectedParts = parsed[icon.name]!!.jsonArray
             assertEquals(expectedParts.size, icon.parts.size, icon.name)
             expectedParts.forEachIndexed { i, el ->

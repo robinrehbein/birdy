@@ -26,12 +26,15 @@ object Tuning {
     const val ZONE_ROWS = 10
     const val NEAR_MISS = 0.45
     const val HIT_STOP = 0.14
+    /** A timed power-up warns that it runs out from this many seconds before its end (looks and haptics only). */
+    const val POWER_ENDING_TIME = 1.5
 
     /** Per-upgrade-level bonus for [PowerType] durations / magnet reach (`UPGRADE_BONUS`). */
     fun upgradeBonus(type: PowerType): Double = when (type) {
         PowerType.Star -> 1.5
         PowerType.Magnet -> 3.0
         PowerType.Mini -> 3.0
+        PowerType.Shield -> 0.0 // untimed: nothing to extend
     }
 
     /** `powerDuration(type)` for a given upgrade level. */
@@ -81,8 +84,21 @@ object Tuning {
      * (the surface is paused while the ad shows, so this only runs if the callback never comes).
      */
     const val REVIVE_PENDING_TIMEOUT = 8.0
+    /**
+     * Shield (native addition): grace blink after it absorbed a hit. A row is about 3.7 units deep
+     * (0.2 s at the slowest speed) and rows are at least 1.1 s apart, so this always gets the bird
+     * clear of the row that was hit and always ends before the next one.
+     */
+    const val SHIELD_GRACE = 0.8
+    /** Short freeze-frame and shake when the shield pops (a crash has [HIT_STOP] and 0.5). */
+    const val SHIELD_HIT_STOP = 0.06
+    const val SHIELD_SHAKE = 0.25
+    /** Coins for collecting a shield while one is already up. */
+    const val SHIELD_BONUS = 5
     /** Coins for beating the record mid-run (best >= 5). */
     const val RECORD_BONUS = 10
+    /** Coins for flying a whole formation without help (native addition). */
+    const val FORMATION_BONUS = 3
     /** The HUD counts down the rows to a new record from this many rows out. */
     const val RECORD_HINT_ROWS = 5
 
@@ -117,9 +133,21 @@ object WorldConst {
     const val BANK_Y = 16.0
 }
 
-/** Power-up catalogue (powerups.js POWERUPS; order = POWERUP_TYPES). */
-enum class PowerType(val id: String, val baseDuration: Double, val color: Int, val icon: String) {
+/**
+ * Power-up catalogue (powerups.js POWERUPS; order = POWERUP_TYPES), plus the native-only [Shield].
+ * A power-up that is not [timed] never counts down: its [GameState.power] slot is a charge
+ * ([baseDuration] = 1) that stays until it is used.
+ */
+enum class PowerType(
+    val id: String,
+    val baseDuration: Double,
+    val color: Int,
+    val icon: String,
+    val timed: Boolean = true,
+) {
     Star("star", 6.0, 0xffd400, "rainbow"),
     Magnet("magnet", 9.0, 0xe53935, "magnet"),
     Mini("mini", 9.0, 0x9b59b6, "mushroom"),
+    /** Native addition: absorbs one fatal hit ([de.robinrehbein.birdy.game.sim.absorbHit]). */
+    Shield("shield", 1.0, 0x29b6f6, "shield", timed = false),
 }

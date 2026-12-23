@@ -1,5 +1,14 @@
 package de.robinrehbein.birdy.ui.screens
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
+import de.robinrehbein.birdy.ui.MinTouchTarget
+import de.robinrehbein.birdy.ui.ModalPadding
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -72,14 +81,14 @@ fun SettingsModal(
     BoxWithConstraints(
         modifier
             .fillMaxSize()
-            .clickable(source, indication = null) { onCommand(UiCommand.OpenSettings(false)) },
+            .clickable(source, indication = null, onClickLabel = strings.t("back")) { onCommand(UiCommand.OpenSettings(false)) },
         contentAlignment = Alignment.Center,
     ) {
         Scrim(Modifier.fillMaxSize())
         val maxH = minOf(maxHeight * 0.86f, 680.dp)
         Panel(
             Modifier
-                .padding(16.dp)
+                .padding(ModalPadding)
                 .heightIn(max = maxH)
                 .clickable(remember { MutableInteractionSource() }, indication = null) {},
             padV = 18.dp,
@@ -99,6 +108,7 @@ fun SettingsModal(
                         icon = if (state.muted) "mute" else "sound",
                         label = strings.t(if (state.muted) "muteOff" else "muteOn"),
                         active = !state.muted,
+                        stateLabel = strings.t(if (state.muted) "stateOff" else "stateOn"),
                         onClick = { onCommand(UiCommand.SetMuted(!state.muted)) },
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
@@ -106,10 +116,22 @@ fun SettingsModal(
                         icon = "gift",
                         label = strings.t(if (state.remindersOn) "remindOn" else "remindOff"),
                         active = state.remindersOn,
+                        stateLabel = strings.t(if (state.remindersOn) "stateOn" else "stateOff"),
                         onClick = { onCommand(UiCommand.SetReminders(!state.remindersOn)) },
                         modifier = Modifier.weight(1f).fillMaxHeight(),
                     )
                 }
+
+                val motionState = strings.t(if (state.reducedMotion) "stateOn" else "stateOff")
+                ToggleTile(
+                    icon = "sparkle",
+                    label = "${strings.t("reducedMotion")}: $motionState",
+                    active = state.reducedMotion,
+                    stateLabel = motionState,
+                    description = strings.t("reducedMotion"),
+                    onClick = { onCommand(UiCommand.SetReducedMotion(!state.reducedMotion)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
                 // 10-language picker
                 Column(
@@ -196,12 +218,23 @@ private fun ToggleTile(
     icon: String,
     label: String,
     active: Boolean,
+    stateLabel: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    description: String? = null,
 ) {
     val shape = RoundedCornerShape(12.dp)
     val bg = if (active) BirdyColors.MissionDone else BirdyColors.PanelInset
-    Box(modifier.clickable(onClick = onClick)) {
+    Box(
+        modifier
+            .heightIn(min = MinTouchTarget)
+            .toggleable(value = active, role = Role.Switch) { onClick() }
+            .semantics {
+                stateDescription = stateLabel
+                if (description != null) contentDescription = description
+            },
+        propagateMinConstraints = true,
+    ) {
         Box(Modifier.matchParentSize().offset(y = 3.dp).background(BirdyColors.Ink, shape))
         Row(
             Modifier
@@ -215,6 +248,8 @@ private fun ToggleTile(
             GameIcon(icon, size = 22.dp, modifier = Modifier.alpha(if (active) 1f else 0.55f))
             BasicText(
                 label,
+                // With a description the visible "name: state" would be read twice.
+                modifier = if (description != null) Modifier.clearAndSetSemantics {} else Modifier,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(fontFamily = displayFont(), fontSize = 13.sp, color = BirdyColors.Ink),
@@ -234,9 +269,10 @@ private fun LanguageChip(
     val bg = if (selected) BirdyColors.Orange else BirdyColors.Panel
     Row(
         modifier
+            .heightIn(min = MinTouchTarget)
             .background(bg, shape)
             .border(if (selected) 3.dp else 2.dp, BirdyColors.Ink, shape)
-            .clickable(onClick = onClick)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 8.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -254,7 +290,8 @@ private fun LanguageChip(
             ),
         )
         if (selected) {
-            OutlinedText("✓", size = 13.sp, thickness = 1.dp, down = 1.dp, color = BirdyColors.White)
+            // The radio button state already says "selected".
+            OutlinedText("✓", Modifier.clearAndSetSemantics {}, size = 13.sp, thickness = 1.dp, down = 1.dp, color = BirdyColors.White)
         }
     }
 }

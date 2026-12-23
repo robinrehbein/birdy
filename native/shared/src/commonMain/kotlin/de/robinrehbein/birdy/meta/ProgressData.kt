@@ -34,6 +34,13 @@ data class ProgressData(
     /** Equipped id per kind id. */
     val equip: Map<String, String> = emptyMap(),
     val upgrades: Map<String, Int> = emptyMap(),
+    /** An unfinished run (app in the background, revive ad): credited at the next launch if the process dies first. */
+    val pendingRun: RunStats? = null,
+    /**
+     * League week [pendingRun] belongs to; it is written to the league only when the run is recovered.
+     * Null in saves of versions that had already recorded the score there.
+     */
+    val pendingRunWeek: String? = null,
 )
 
 @Serializable
@@ -75,6 +82,7 @@ data class Achievement(
  * Per-run counters handed to `finishRun` (main-a.md §6 step 12). Field names equal the JS `run`
  * keys because mission templates look them up by name ([valueOf]).
  */
+@Serializable
 data class RunStats(
     val score: Int = 0,
     val coins: Int = 0,
@@ -105,6 +113,8 @@ data class RunResult(
     val isBest: Boolean,
     val completed: List<Mission>,
     val achievements: List<Achievement>,
+    /** Coins really credited for the run (Coin Boost applied); null = the run's own coins. */
+    val creditedCoins: Int? = null,
 )
 
 /** `claimGift()` result. */

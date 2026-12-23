@@ -13,7 +13,8 @@ internal class GpuGeometry(private val gl: GlApi, private val geo: Geometry) {
     private val buffers = HashMap<String, Int>()
     private var ebo = 0
     private var uploadedVersion = -1
-    private var instancedAttribs = false
+    /** The instance buffers this VAO points at (VAO state survives between draws and frames). */
+    private var attached: GpuInstances? = null
     var lastUsed = 0
 
     /** Names of [Geometry.extraAttributes] in location order, and a cache key for them. */
@@ -65,6 +66,7 @@ internal class GpuGeometry(private val gl: GlApi, private val geo: Geometry) {
 
     /** Points locations 4..8 at [inst]'s buffers while this VAO is bound. */
     fun attachInstances(inst: GpuInstances) {
+        if (attached === inst) return
         gl.bindBuffer(GL.ARRAY_BUFFER, inst.matrixBuffer)
         for (i in 0 until 4) {
             gl.enableVertexAttribArray(Attr.INSTANCE_MATRIX + i)
@@ -79,14 +81,14 @@ internal class GpuGeometry(private val gl: GlApi, private val geo: Geometry) {
         } else {
             gl.disableVertexAttribArray(Attr.INSTANCE_COLOR)
         }
-        instancedAttribs = true
+        attached = inst
     }
 
     /** Disables the instance arrays again so plain draws never fetch from a stale buffer. */
     fun detachInstances() {
-        if (!instancedAttribs) return
+        if (attached == null) return
         for (i in 0 until 5) gl.disableVertexAttribArray(Attr.INSTANCE_MATRIX + i)
-        instancedAttribs = false
+        attached = null
     }
 
     fun dispose() {

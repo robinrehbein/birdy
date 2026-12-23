@@ -18,7 +18,7 @@ import kotlin.random.Random
 
 /**
  * Effects around the bird: particles (bursts + flight trails), speed lines, the crash bonk, the
- * power-up aura, the six power-up pickups, the blob shadow and the height marker
+ * power-up aura, the shield bubble, the pooled power-up pickups, the blob shadow and the height marker
  * (effects.js, powerups.js, main.js `updateBirdVisual`/`updateMarker`/`update`).
  *
  * Wiring per frame, in this order:
@@ -35,6 +35,7 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
     val speedLines = SpeedLines(random)
     val impact = Impact()
     val aura = Aura()
+    val shield = ShieldBubble()
     val blob = BlobShadow()
     val marker = HeightMarker()
     private val pickupVisuals = HashMap<de.robinrehbein.birdy.game.Pickup, PickupVisual>()
@@ -44,6 +45,11 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
     /** Trail shown on the hovering bird in the shop; null = the equipped one. */
     var previewTrail: TrailItem? = null
 
+    /** No speed lines, and the aura of an ending power-up dims instead of blinking. */
+    var reducedMotion = false
+
+    private var emittedTrail: TrailItem? = null
+    private var trailOptions = EmitOptions()
     private var trailAcc = 0.0
     private var lastHitStop = 0.0
     private val camQuat = Quat()
@@ -51,7 +57,7 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
 
     override fun attach(scene: Scene) {
         this.scene = scene
-        scene.add(blob.mesh, marker.mesh, particles.mesh, speedLines.mesh, impact.mesh, aura.mesh)
+        scene.add(blob.mesh, marker.mesh, particles.mesh, speedLines.mesh, impact.mesh, aura.mesh, shield.group)
     }
 
     /** Fires a burst at the bird's current position (menu/shop celebrations). */
@@ -68,6 +74,11 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
             is GameEvent.PowerUp -> particles.emit(s.x, s.y, 0.0, Bursts.powerUp(event.type))
             is GameEvent.NearMiss ->
                 particles.emit(s.x, s.y, 0.0, if (event.fever) Bursts.feverNearMiss else Bursts.nearMiss)
+            GameEvent.FeverEnded -> particles.emit(s.x, s.y, 0.0, Bursts.feverEnd)
+            is GameEvent.ShieldPopped -> {
+                shield.pop()
+                particles.emit(s.x, s.y, 0.0, Bursts.shieldPop)
+            }
             GameEvent.Bounce -> particles.emit(s.x, s.radius, 0.0, Bursts.bounce)
             is GameEvent.Revived -> particles.emit(s.x, s.y, 0.0, Bursts.celebrate)
             is GameEvent.ZoneEntered -> particles.emit(s.x, s.y, 0.0, Bursts.zone)
@@ -80,9 +91,13 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
             is GameEvent.RunStarted -> {
                 particles.clear()
                 impact.clear()
+                shield.clear()
                 trailAcc = 0.0
             }
-            is GameEvent.WentToMenu -> marker.hide()
+            is GameEvent.WentToMenu -> {
+                marker.hide()
+                shield.clear()
+            }
             else -> Unit
         }
     }
@@ -123,7 +138,7 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
         val rush = SpeedLines.rush(playing, s.hold, s.speed, star)
         val feverRush = if (playing && !s.hold && s.feverActive) 0.55 else 0.0
         speedLines.setTint(if (playing && !s.hold && s.feverActive && !star) 0xffe599 else 0xffffff)
-        speedLines.update(dz, kotlin.math.max(rush, feverRush))
+        speedLines.update(dz, if (reducedMotion) 0.0 else kotlin.math.max(rush, feverRush))
         impact.update(dt, camQuat)
 
         // updateBirdVisual: blob, flight trail, aura.
@@ -136,15 +151,20 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
         if (trail != null && trail.colors.isNotEmpty()) {
             trailAcc += dt * 50
             val drift = if (playing) 0.0 else 6.0 // the world stands still in the shop
-            val options = Bursts.trail(trail, drift)
+            if (trail !== emittedTrail || drift != trailOptions.drift) {
+                emittedTrail = trail
+                trailOptions = Bursts.trail(trail, drift)
+            }
             while (trailAcc >= 1) {
                 trailAcc -= 1
-                particles.emit(s.x, s.y - 0.1, 0.45, options)
+                particles.emit(s.x, s.y - 0.1, 0.45, trailOptions)
             }
         }
         val p = s.power
         val kind = Aura.kindFor(playing, p[PowerType.Star.ordinal], p[PowerType.Magnet.ordinal], p[PowerType.Mini.ordinal])
-        aura.update(kind, s.x, s.y, 0.0, s.time, s.pose.baseScale, camQuat)
+        val strength = if (kind != null && s.powerEnding(kind)) Aura.endingStrength(s.time, reducedMotion) else 1.0
+        aura.update(kind, s.x, s.y, 0.0, s.time, s.pose.baseScale, camQuat, strength)
+        shield.update(playing && s.power(PowerType.Shield) > 0, s.x, s.y, 0.0, s.time, dt, s.pose.baseScale, camQuat)
     }
 
     /** Mirrors the simulation's pickup pool (position, forward shrink, visibility). */

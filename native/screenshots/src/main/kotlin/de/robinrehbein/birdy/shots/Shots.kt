@@ -1,5 +1,6 @@
 package de.robinrehbein.birdy.shots
 
+import de.robinrehbein.birdy.game.Formation
 import de.robinrehbein.birdy.game.GameMode
 import de.robinrehbein.birdy.game.GapSpec
 import de.robinrehbein.birdy.game.PowerType
@@ -154,6 +155,70 @@ object Shots {
             g.run(1.5)
             shot("15-power-mini")
         },
+        // The last 1.5 s of a power-up: the ring around the bird blinks (here its "off" half).
+        Session { g ->
+            g.startRun()
+            g.run(5.0)
+            g.sim.debug.activatePower(PowerType.Mini)
+            g.run(7.0)
+            shot("34-mini-before-end")
+            g.run(2.0) { g.state.powerEnding(PowerType.Mini) }
+            g.run(1.0) { g.state.time * 4 % 1 >= 0.5 }
+            shot("34b-mini-ending")
+        },
+        // Shield: the pickup ahead, the bubble with its HUD chip, and the pop on a blocked lane.
+        Session { g ->
+            g.startRun()
+            g.run(5.8)
+            val pickup = g.sim.pickups.first { it.type == PowerType.Shield && !it.active }
+            pickup.active = true
+            pickup.visible = true
+            pickup.x = -3.0
+            pickup.y = 5.5
+            pickup.z = -5.0
+            g.advance(0.1)
+            shot("28-shield-pickup")
+            pickup.active = false
+            pickup.visible = false
+            g.sim.debug.activatePower(PowerType.Shield)
+            g.run(1.5)
+            shot("28b-power-shield")
+            g.sim.debug.setGod(false)
+            val row = g.sim.gates.filter { it.active && !it.passed }.maxByOrNull { it.z }
+            g.sim.debug.scriptedRow(-2.5, listOf(GapSpec(5.0, 5.0), null, GapSpec(5.0, 5.0)), row)
+            g.state.lane = 1
+            g.state.x = 0.0
+            while (g.state.power(PowerType.Shield) > 0) g.advance(1.0 / 30)
+            g.advance(0.17)
+            shot("28c-shield-pop")
+        },
+        // Fever running, then lost on a row passed with room to spare.
+        Session { g ->
+            g.startRun()
+            g.run(5.8)
+            passRow(g, 1.5, chain = 3)
+            g.advance(0.2)
+            shot("33-fever")
+            passRow(g, 5.0, chain = 4)
+            g.advance(0.2)
+            shot("33b-fever-end")
+        },
+        // Formations with their coin line, and the toast for a clean one.
+        Session { g ->
+            formation(g, Formation.Slalom)
+            shot("30-formation-slalom")
+        },
+        Session { g ->
+            formation(g, Formation.Staircase)
+            shot("30b-formation-staircase")
+            g.run(12.0) { g.ui.toast != null }
+            g.run(0.4)
+            shot("30c-formation-toast")
+        },
+        Session { g ->
+            formation(g, Formation.Tunnel)
+            shot("30d-formation-tunnel")
+        },
         Session { g ->
             g.startRun()
             g.run(4.0)
@@ -198,7 +263,81 @@ object Shots {
             g.advance(1.5)
             shot("24-menu-en")
         },
+        // The height marker in every zone: a ring where the bird fits, a cross where it would crash.
+        Session { g ->
+            g.startRun()
+            g.run(1.0)
+            for (zone in 0..3) {
+                if (zone > 0) g.sim.debug.jumpToZone(zone)
+                g.run(3.2)
+                marker(g, fits = true)
+                shot("31-ring-zone${zone + 1}")
+                marker(g, fits = false)
+                shot("31-cross-zone${zone + 1}")
+            }
+        },
+        Session { g ->
+            g.post(UiCommand.OpenSettings(true))
+            g.advance(1.0)
+            shot("32-settings")
+            g.post(UiCommand.SetReducedMotion(true))
+            g.advance(0.1)
+            shot("32b-settings-reduced-motion")
+        },
+        // A new player's menu: how-to and power-up legend.
+        Session(save = """{"runs":1,"tutorialDone":true}""") { g ->
+            g.advance(1.5)
+            shot("29-menu-first-runs")
+        },
     )
+
+    /** In zone 2, just past the first row of [kind]: the coin points to the second one. */
+    private fun formation(g: ShotGame, kind: Formation) {
+        g.startRun()
+        g.run(1.0)
+        g.sim.debug.jumpToZone(1)
+        g.state.score = 14
+        g.run(3.2) // the zone banner is gone
+        check(g.sim.debug.startFormation(kind))
+        val first = g.sim.gates.first { it.formation != null && it.formationStep == 0 }
+        g.advance(1.0 / 30)
+        g.run(10.0) { first.z > -26 }
+        // Not invincible from here on: only a clean flight pays.
+        g.sim.debug.setGod(false)
+        g.run(10.0) { first.z > 3 }
+        check(g.state.mode == GameMode.Playing)
+    }
+
+    /** A row ahead whose gap the bird is level with ([fits]) or well below. */
+    private fun marker(g: ShotGame, fits: Boolean) {
+        val s = g.state
+        val row = g.sim.gates.filter { it.active && !it.passed }.maxByOrNull { it.z }
+        val gap = GapSpec(if (fits) 5.6 else 9.0, 4.4)
+        g.sim.debug.scriptedRow(-16.0, listOf(gap, gap, gap), row)
+        s.lane = 1
+        s.x = 0.0
+        s.y = 5.6
+        s.vy = 0.0
+        g.advance(1.0 / 30)
+    }
+
+    /** Flies level through a row with gaps of [size], with [chain] near misses before it. */
+    private fun passRow(g: ShotGame, size: Double, chain: Int) {
+        val s = g.state
+        g.sim.debug.setGod(false)
+        s.nearChain = chain
+        val row = g.sim.gates.filter { it.active && !it.passed }.maxByOrNull { it.z }
+        val gap = GapSpec(5.0, size)
+        val scripted = g.sim.debug.scriptedRow(-2.5, listOf(gap, gap, gap), row)
+        scripted.minClear = null
+        while (!scripted.passed) {
+            s.y = 5.0
+            s.vy = 0.0
+            g.advance(1.0 / 30)
+        }
+        g.sim.debug.setGod(true)
+        s.vy = 6.0
+    }
 
     /** No god mode, dive into the ground. */
     private fun crash(g: ShotGame) {

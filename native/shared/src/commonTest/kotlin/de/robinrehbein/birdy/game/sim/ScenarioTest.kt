@@ -261,6 +261,7 @@ class ScenarioTest {
         assertEquals(0, h.state.nearChain)
         assertEquals(1, h.state.comboMultiplier)
         assertFalse(h.state.feverActive)
+        assertEquals(1, h.eventsOf<GameEvent.FeverEnded>().size)
         assertEquals(6, h.state.score)
         assertEquals(5, h.state.run.bestChain)
     }

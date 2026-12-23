@@ -21,12 +21,15 @@ object GateRows {
     fun configure(row: GateRow, z: Double, spec: List<GapSpec?>, cloud: Int) {
         row.z = z
         row.cloud = cloud
+        row.zone = 0
         row.visible = true
         row.passed = false
         row.record = false
         row.wanderFrom = -1
         row.wanderTo = -1
         row.wanderT = 0.0
+        row.formation = null
+        row.formationStep = 0
         setOpacity(row, 1.0)
         spec.forEachIndexed { i, gap ->
             val lane = row.lanes[i]

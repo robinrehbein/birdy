@@ -111,6 +111,9 @@ Invariants:
   per-frame values (tutorial hand position, flash alpha) are included only while they animate.
 - Storage writes (`SharedPreferences.commit`) happen on the game thread. They are small and rare
   (after actions, not per frame), matching JS `save()` timing.
+  Exception: `onPause` stores an unfinished run (`ProgressData.pendingRun`) from the main thread
+  while the GL thread is stopped, because the process may be killed right after. `finishRun` drops
+  that copy; if the process died, the next launch credits it, in the league week it was stored in.
 - GL context loss (Android): `onSurfaceCreated` → `RenderBackend.onContextCreated()` drops all GPU
   caches, and objects are re-uploaded lazily. CPU-side scene data is never lost.
 

@@ -32,6 +32,13 @@ object RowGenerator {
     /** Chance per row of a wandering gap: rises over the zone like the wave. */
     fun wanderChance(gatesSpawned: Int): Double = 0.1 + 0.1 * Difficulty.zonePos(gatesSpawned)
 
+    /** Gap size at intensity [d]; [warm] 1..0 widens the warm-up rows. */
+    fun gapSize(d: Double, warm: Double = 0.0): Double = max(Difficulty.MIN_GAP, 5.2 - 1.4 * d + 1.8 * warm)
+
+    /** Lowest and highest centre for a gap of [size] (after the warm-up). */
+    fun bandLow(size: Double): Double = size / 2 + 1.2
+    fun bandHigh(size: Double): Double = Tuning.CEILING - 2.5 - size / 2
+
     /** Scripted first-run rows: middle only, then middle blocked; null afterwards. */
     fun tutorialSpec(gatesSpawned: Int): List<GapSpec?>? {
         val gap = GapSpec(center = 5.2, size = 6.2)
@@ -54,9 +61,9 @@ object RowGenerator {
         val d = Difficulty.intensity(score, gatesSpawned)
         // Warm-up: the first rows are extra wide and near the start height.
         val warm = max(0.0, 1 - gatesSpawned.toDouble() / Tuning.WARMUP_GATES)
-        val size = max(Difficulty.MIN_GAP, 5.2 - 1.4 * d + 1.8 * warm)
-        val lo = max(size / 2 + 1.2, SimMath.lerp(0.0, 4.2, warm))
-        val hi = max(lo, min(Tuning.CEILING - 2.5 - size / 2, SimMath.lerp(99.0, 6.5, warm)))
+        val size = gapSize(d, warm)
+        val lo = max(bandLow(size), SimMath.lerp(0.0, 4.2, warm))
+        val hi = max(lo, min(bandHigh(size), SimMath.lerp(99.0, 6.5, warm)))
         val spec = arrayOfNulls<Gap>(3)
         for (i in 0 until 3) spec[i] = Gap(center = lo + rng.nextDouble() * (hi - lo), size = size)
 

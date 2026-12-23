@@ -27,28 +27,34 @@ fun Geometry.applyMat4(m: Mat4): Geometry = applyMatrixD(DoubleArray(16) { m.e[i
 
 internal fun Geometry.applyMatrixD(m: DoubleArray): Geometry {
     val p = positions
-    for (i in 0 until p.size / 3) {
-        val x = p[i * 3].toDouble(); val y = p[i * 3 + 1].toDouble(); val z = p[i * 3 + 2].toDouble()
-        val w = 1 / (m[3] * x + m[7] * y + m[11] * z + m[15])
-        p[i * 3] = ((m[0] * x + m[4] * y + m[8] * z + m[12]) * w).toFloat()
-        p[i * 3 + 1] = ((m[1] * x + m[5] * y + m[9] * z + m[13]) * w).toFloat()
-        p[i * 3 + 2] = ((m[2] * x + m[6] * y + m[10] * z + m[14]) * w).toFloat()
-    }
+    for (i in p.indices step 3) transformPosition(m, p, i, p, i)
     val n = normals
     if (n != null) {
         val nm = DMat.normalMatrix(m)
-        for (i in 0 until n.size / 3) {
-            val x = n[i * 3].toDouble(); val y = n[i * 3 + 1].toDouble(); val z = n[i * 3 + 2].toDouble()
-            val nx = nm[0] * x + nm[3] * y + nm[6] * z
-            val ny = nm[1] * x + nm[4] * y + nm[7] * z
-            val nz = nm[2] * x + nm[5] * y + nm[8] * z
-            val l = sqrt(nx * nx + ny * ny + nz * nz)
-            val inv = 1 / (if (l == 0.0) 1.0 else l)
-            n[i * 3] = (nx * inv).toFloat(); n[i * 3 + 1] = (ny * inv).toFloat(); n[i * 3 + 2] = (nz * inv).toFloat()
-        }
+        for (i in n.indices step 3) transformNormal(nm, n, i, n, i)
     }
     markDirty()
     return this
+}
+
+/** Writes the position at [src]`[from]`, transformed by the 4x4 [m], to [out]`[to]`. */
+internal fun transformPosition(m: DoubleArray, src: FloatArray, from: Int, out: FloatArray, to: Int) {
+    val x = src[from].toDouble(); val y = src[from + 1].toDouble(); val z = src[from + 2].toDouble()
+    val w = 1 / (m[3] * x + m[7] * y + m[11] * z + m[15])
+    out[to] = ((m[0] * x + m[4] * y + m[8] * z + m[12]) * w).toFloat()
+    out[to + 1] = ((m[1] * x + m[5] * y + m[9] * z + m[13]) * w).toFloat()
+    out[to + 2] = ((m[2] * x + m[6] * y + m[10] * z + m[14]) * w).toFloat()
+}
+
+/** Same for a normal and the 3x3 normal matrix [nm]; the result has unit length. */
+internal fun transformNormal(nm: DoubleArray, src: FloatArray, from: Int, out: FloatArray, to: Int) {
+    val x = src[from].toDouble(); val y = src[from + 1].toDouble(); val z = src[from + 2].toDouble()
+    val nx = nm[0] * x + nm[3] * y + nm[6] * z
+    val ny = nm[1] * x + nm[4] * y + nm[7] * z
+    val nz = nm[2] * x + nm[5] * y + nm[8] * z
+    val l = sqrt(nx * nx + ny * ny + nz * nz)
+    val inv = 1 / (if (l == 0.0) 1.0 else l)
+    out[to] = (nx * inv).toFloat(); out[to + 1] = (ny * inv).toFloat(); out[to + 2] = (nz * inv).toFloat()
 }
 
 fun Geometry.translate(x: Double, y: Double, z: Double): Geometry = applyMatrixD(DMat.translation(x, y, z))

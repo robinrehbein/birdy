@@ -28,14 +28,18 @@ class Aura {
 
     /**
      * [kind] null hides the ring. [size] is the bird's base scale; ([x], [y], [z]) the bird position.
+     * [strength] scales the opacity ([endingStrength]).
      */
-    fun update(kind: PowerType?, x: Double, y: Double, z: Double, time: Double, size: Double, cameraQuat: Quat) {
+    fun update(
+        kind: PowerType?, x: Double, y: Double, z: Double, time: Double, size: Double, cameraQuat: Quat,
+        strength: Double = 1.0,
+    ) {
         mesh.visible = kind != null
         if (kind == null) return
         mesh.position.set(x.toFloat(), y.toFloat(), z.toFloat())
         mesh.quaternionOverride!!.set(cameraQuat)
         val look = look(kind, time, size, mesh.material.color)
-        mesh.material.opacity = look.opacity.toFloat()
+        mesh.material.opacity = (look.opacity * strength).toFloat()
         mesh.scale.setScalar(look.scale.toFloat())
     }
 
@@ -49,6 +53,16 @@ class Aura {
             magnet > 0 -> PowerType.Magnet
             mini > 0 -> PowerType.Mini
             else -> null
+        }
+
+        /**
+         * Ring strength while the power-up runs out: on/off 4 times per second like the HUD pill;
+         * [steady] (reduced motion) = dimmed without blinking.
+         */
+        fun endingStrength(time: Double, steady: Boolean): Double = when {
+            steady -> 0.45
+            (time * 4) % 1 < 0.5 -> 1.0
+            else -> 0.1
         }
 
         /** Writes the ring colour into [color] and returns opacity and scale for [kind] at [time]. */
@@ -65,6 +79,12 @@ class Aura {
             PowerType.Mini -> {
                 color.setHex(0xc58bff)
                 Look(0.85, size * (1.5 + 0.15 * sin(time * 8)))
+            }
+            // Not picked by [kindFor]: the shield has its own [ShieldBubble], which can be up
+            // together with any ring. A calm ring in its colour keeps this exhaustive.
+            PowerType.Shield -> {
+                color.setHex(kind.color)
+                Look(0.6, size * 1.25)
             }
         }
     }

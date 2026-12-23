@@ -1,5 +1,12 @@
 package de.robinrehbein.birdy.ui.screens
 
+import androidx.compose.ui.semantics.Role
+import de.robinrehbein.birdy.game.ShopTileUi
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.text.TextAutoSize
+import de.robinrehbein.birdy.ui.fadeBottom
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import de.robinrehbein.birdy.ui.MinTouchTarget
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -25,12 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.BlendMode
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -78,7 +80,8 @@ fun ShopScreen(
     thumbnails: Map<String, ThumbnailUi> = emptyMap(),
 ) {
     BoxWithConstraints(modifier.fillMaxSize()) {
-        val panelMax = minOf(maxHeight * 0.68f, 600.dp)
+        // 68 % leaves the bird its band; short screens may take more, but never cover the title.
+        val panelMax = minOf(maxOf(maxHeight * 0.68f, 480.dp), maxHeight - 170.dp, 600.dp)
         val gridMax = minOf(maxHeight * 0.29f, 212.dp)
         val headingText = if (ui.category == ShopCategory.Deals) cleanLabel(strings.t(ShopCategory.Deals.titleKey)) else ui.name
 
@@ -87,23 +90,30 @@ fun ShopScreen(
             onCommand = onCommand,
             title = { Heading(headingText, size = 40.sp) },
         ) { frame ->
-            Panel(frame.heightIn(max = panelMax), padV = 16.dp, scrollable = true) {
+            // Only the grid (or the deals) shrinks and scrolls: tabs, actions and Back stay visible.
+            Panel(frame.heightIn(max = panelMax), padH = 14.dp, padV = 16.dp) {
                 ShopCategoriesBar(ui.category, strings, onCommand)
 
                 if (ui.category == ShopCategory.Deals) {
-                    DealsContent(ui, strings, onCommand)
+                    val dealsScroll = rememberScrollState()
+                    Column(Modifier.weight(1f, fill = false).fadeBottom(dealsScroll.canScrollForward).verticalScroll(dealsScroll)) {
+                        DealsContent(ui, strings, onCommand)
+                    }
                 } else {
                     if (ui.category.tabs.size > 1 || ui.category == ShopCategory.Bird) {
                         SubTabsRow(ui.category, ui.tab, ui.diceEnabled, strings, onCommand)
                     }
 
+                    val gridState = rememberLazyGridState()
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(5),
+                        state = gridState,
                         modifier = Modifier
+                            .weight(1f, fill = false)
                             .fillMaxWidth()
                             .padding(bottom = 12.dp)
                             .heightIn(max = gridMax)
-                            .fadeBottom(ui.tiles.size > 15),
+                            .fadeBottom(gridState.canScrollForward),
                         contentPadding = PaddingValues(bottom = 8.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -115,6 +125,7 @@ fun ShopScreen(
                             val thumb = tile.thumbKey?.let { thumbnails[it] }
                             ShopTile(
                                 tile = tile,
+                                stateText = tileState(tile, strings),
                                 tab = ui.tab,
                                 flatColor = flatColor,
                                 trailColors = trailColors,
@@ -172,6 +183,14 @@ fun ShopScreen(
     }
 }
 
+/** What the tile's check, star, lock and pips show, in words. */
+private fun tileState(tile: ShopTileUi, strings: Strings): String = listOfNotNull(
+    if (tile.equipped) strings.t("a11yEquipped") else null,
+    if (tile.locked) strings.t("a11yLocked", mapOf("n" to tile.price)) else null,
+    if (tile.rare) strings.t("rare") else null,
+    if (tile.maxLevel > 0) strings.t("level", mapOf("n" to tile.level, "max" to tile.maxLevel)) else null,
+).joinToString(", ")
+
 @Composable
 private fun ShopCategoriesBar(active: ShopCategory, strings: Strings, onCommand: (UiCommand) -> Unit) {
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -204,7 +223,10 @@ private fun CategoryButton(
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(12.dp)
-    Box(modifier.clickable(onClick = onClick), propagateMinConstraints = true) {
+    Box(
+        modifier.selectable(selected = selected, role = Role.Tab, onClick = onClick),
+        propagateMinConstraints = true,
+    ) {
         Box(Modifier.matchParentSize().offset(y = 3.dp).background(BirdyColors.Ink, shape))
         Column(
             Modifier
@@ -262,6 +284,7 @@ private fun SubTabsRow(
                 selected = true,
                 enabled = diceEnabled,
                 modifier = Modifier.weight(1f),
+                isTab = false,
                 onClick = { onCommand(UiCommand.RandomizeOutfit) },
             )
         }
@@ -276,6 +299,7 @@ private fun SubPill(
     selected: Boolean,
     enabled: Boolean,
     modifier: Modifier = Modifier,
+    isTab: Boolean = true,
     onClick: () -> Unit,
 ) {
     val shape = RoundedCornerShape(10.dp)
@@ -284,8 +308,13 @@ private fun SubPill(
             .alpha(if (enabled) 1f else 0.45f)
             .background(bg, shape)
             .border(2.dp, BirdyColors.Ink, shape)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 5.dp, horizontal = 2.dp),
+            .then(
+                // The dice is an action, not one of the tabs.
+                if (isTab) Modifier.selectable(selected = selected, enabled = enabled, role = Role.Tab, onClick = onClick)
+                else Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick),
+            )
+            .heightIn(min = MinTouchTarget)
+            .padding(vertical = 5.dp, horizontal = 1.dp),
         contentAlignment = Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -293,10 +322,10 @@ private fun SubPill(
             BasicText(
                 label,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
+                softWrap = false,
+                autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 10.sp, stepSize = 0.5.sp),
                 style = TextStyle(
                     fontFamily = bodyFont(),
-                    fontSize = 10.sp,
                     color = if (selected) BirdyColors.White else BirdyColors.Ink,
                 ),
             )
@@ -383,14 +412,3 @@ private fun DealsContent(ui: ShopUi, strings: Strings, onCommand: (UiCommand) ->
         }
     }
 }
-
-/** Subtle bottom fade while the grid has more rows below without washing out visible prices. */
-private fun Modifier.fadeBottom(on: Boolean): Modifier = if (!on) this else this
-    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-    .drawWithContent {
-        drawContent()
-        drawRect(
-            Brush.verticalGradient(0.86f to Color.Black, 1f to Color.Black.copy(alpha = 0.18f)),
-            blendMode = BlendMode.DstIn,
-        )
-    }

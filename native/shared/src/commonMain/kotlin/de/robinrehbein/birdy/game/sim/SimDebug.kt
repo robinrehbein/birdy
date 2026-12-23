@@ -1,5 +1,6 @@
 package de.robinrehbein.birdy.game.sim
 
+import de.robinrehbein.birdy.game.Formation
 import de.robinrehbein.birdy.game.GameEvent
 import de.robinrehbein.birdy.game.GameMode
 import de.robinrehbein.birdy.game.GameSimulation
@@ -38,6 +39,19 @@ class SimDebug internal constructor(private val sim: GameSimulation) {
         if (s.mode == GameMode.Playing) sim.prespawnRows()
     }
 
+    /** Rebuilds the track ahead so that it starts with [kind] (first rows of [zone]); false if it has no layout. */
+    fun startFormation(kind: Formation, zone: Int = 1): Boolean {
+        val s = sim.state
+        s.gatesSpawned = zone * Tuning.ZONE_ROWS
+        s.rushAt = s.gatesSpawned
+        s.prevGaps = null
+        sim.zoneMarks.clear()
+        sim.clearTrack()
+        sim.formations.spawning = Formations.plan(kind, s.score, s.gatesSpawned, null, sim.rng) ?: return false
+        sim.prespawnRows()
+        return true
+    }
+
     /**
      * Configures a row directly (`gate.configure(z, spec)` in store-shots.mjs): reuses [row] or
      * the first inactive (else nearest unpassed) gate. Returns the configured row.
@@ -48,6 +62,7 @@ class SimDebug internal constructor(private val sim: GameSimulation) {
             ?: sim.gates.filter { !it.passed }.maxBy { it.z }
         gate.active = true
         GateRows.configure(gate, z, spec, sim.rowClouds.next())
+        gate.zone = sim.state.zone
         return gate
     }
 

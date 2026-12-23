@@ -1,5 +1,11 @@
 package de.robinrehbein.birdy.ui
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.displayCutout
@@ -9,11 +15,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.changedToDown
 import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
@@ -62,6 +71,13 @@ private const val SHORT_SCREEN_MAX_HEIGHT_DP = 720
  */
 @Composable
 fun BirdyApp(state: UiState, strings: Strings, onCommand: (UiCommand) -> Unit) {
+    CompositionLocalProvider(LocalReducedMotion provides state.reducedMotion) {
+        BirdyScreens(state, strings, onCommand)
+    }
+}
+
+@Composable
+private fun BirdyScreens(state: UiState, strings: Strings, onCommand: (UiCommand) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val sizeOf = DpSize(maxWidth, maxHeight)
         val shortScreen = maxHeight.value < SHORT_SCREEN_MAX_HEIGHT_DP
@@ -74,16 +90,27 @@ fun BirdyApp(state: UiState, strings: Strings, onCommand: (UiCommand) -> Unit) {
                     val down = awaitFirstDown()
                     val w = size.width.toFloat().coerceAtLeast(1f)
                     val h = size.height.toFloat().coerceAtLeast(1f)
+                    // The latest finger down is the active one, so overlapping two-thumb taps all count.
+                    var active: PointerId? = down.id
                     onCommand(UiCommand.Touch(down.position.x / w, down.position.y / h))
-                    while (true) {
+                    do {
                         val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        if (!change.pressed) break
-                        if (change.positionChanged()) {
-                            onCommand(UiCommand.TouchMove(change.position.x / w, change.position.y / h))
+                        for (change in event.changes) {
+                            if (change.changedToDown()) {
+                                if (active != null) onCommand(UiCommand.TouchUp)
+                                active = change.id
+                                onCommand(UiCommand.Touch(change.position.x / w, change.position.y / h))
+                            } else if (change.id == active) {
+                                if (!change.pressed) {
+                                    active = null
+                                    onCommand(UiCommand.TouchUp)
+                                } else if (change.positionChanged()) {
+                                    onCommand(UiCommand.TouchMove(change.position.x / w, change.position.y / h))
+                                }
+                            }
                         }
-                    }
-                    onCommand(UiCommand.TouchUp)
+                    } while (event.changes.any { it.pressed })
+                    if (active != null) onCommand(UiCommand.TouchUp)
                 }
             },
         ) {
@@ -104,7 +131,7 @@ fun BirdyApp(state: UiState, strings: Strings, onCommand: (UiCommand) -> Unit) {
                     Menu.Achievements -> AchievementsScreen(state.achievements, strings, onCommand)
                 }
                 GameMode.Playing, GameMode.Dead -> {
-                    HudScreen(state, strings, onCommand)
+                    HudScreen(rememberHudState(state), strings, onCommand)
                     ZoneHintOverlay(state.zonesHint, sizeOf)
                     TutorialHandOverlay(state.tutorialHand, sizeOf)
                     PopupOverlay(state.popup, sizeOf)
@@ -117,7 +144,7 @@ fun BirdyApp(state: UiState, strings: Strings, onCommand: (UiCommand) -> Unit) {
                     GameOverScreen(it, state.progress.coins, state.walletBump, strings, shortScreen, onCommand)
                 }
             }
-            TopButtons(state, onCommand)
+            TopButtons(state, strings, onCommand)
             if (state.leagueOpen) LeagueScreen(state.league, strings, onCommand)
             if (state.missionsOpen) {
                 MissionsModal(
@@ -159,34 +186,54 @@ fun BirdyApp(state: UiState, strings: Strings, onCommand: (UiCommand) -> Unit) {
 }
 
 /**
+ * [state] as of the last change of a value [HudScreen] shows, so that the HUD is skipped on the many
+ * frames that only advance a ripple, banner or toast. Every field the HUD reads must be listed here.
+ */
+@Composable
+private fun rememberHudState(state: UiState): UiState = remember(
+    state.mode, state.paused, state.comboMultiplier, state.feverActive, state.score, state.scorePop, state.zone,
+    state.zoneProgress, state.recordHint, state.runCoins, state.coinBump, state.power, state.powerActive,
+    state.powerEnding, state.lane,
+) { state }
+
+/**
  * Top-left utility chips outside active flight: Mute/Sound and Settings modal trigger.
  * During active flight (`Playing` / `Dead`), `HudScreen` shows a dedicated Pause button instead.
  */
 @Composable
-private fun TopButtons(state: UiState, onCommand: (UiCommand) -> Unit) {
+private fun TopButtons(state: UiState, strings: Strings, onCommand: (UiCommand) -> Unit) {
     val inRun = state.mode == GameMode.Playing || state.mode == GameMode.Dead
     if (inRun) return
     androidx.compose.foundation.layout.Row(
         Modifier.windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)).padding(start = 14.dp, top = 16.dp),
         horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(10.dp),
     ) {
-        CornerChip(onClick = { onCommand(UiCommand.SetMuted(!state.muted)) }) {
+        val soundState = strings.t(if (state.muted) "stateOff" else "stateOn")
+        CornerChip(
+            Modifier
+                .toggleable(value = !state.muted, role = Role.Switch) { onCommand(UiCommand.SetMuted(!it)) }
+                .semantics { contentDescription = strings.t("a11ySound"); stateDescription = soundState },
+        ) {
             GameIcon(if (state.muted) "mute" else "sound", size = 25.dp)
         }
-        CornerChip(onClick = { onCommand(UiCommand.OpenSettings(true)) }) {
+        CornerChip(
+            Modifier
+                .clickable(role = Role.Button) { onCommand(UiCommand.OpenSettings(true)) }
+                .semantics { contentDescription = strings.t("settings") },
+        ) {
             GearIcon(size = 22.dp)
         }
     }
 }
 
 @Composable
-private fun CornerChip(onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun CornerChip(action: Modifier, content: @Composable () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
     Box(
         Modifier
             .height(44.dp)
             .widthIn(min = 44.dp)
-            .clickable(onClick = onClick),
+            .then(action),
     ) {
         Box(Modifier.matchParentSize().offset(y = 3.dp).background(BirdyColors.Ink, shape))
         Box(

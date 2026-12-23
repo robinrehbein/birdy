@@ -9,6 +9,7 @@ import de.robinrehbein.birdy.engine.scene.Mesh
 import de.robinrehbein.birdy.engine.scene.Node
 import de.robinrehbein.birdy.engine.scene.ShaderPatch
 import de.robinrehbein.birdy.engine.scene.StandardMaterial
+import de.robinrehbein.birdy.engine.scene.VertexAttribute
 import de.robinrehbein.birdy.engine.scene.Uniform
 import de.robinrehbein.birdy.game.WorldConst
 import de.robinrehbein.birdy.meta.PipeColors
@@ -19,6 +20,11 @@ import de.robinrehbein.birdy.meta.PipeColors
  * the colour attribute; materials registered with [register] get the metal/roughness of the style.
  */
 class PipeKit {
+    companion object {
+        /** Vertex attribute: 0 = [PipeColors.pipe], 1 = light, 2 = dark. */
+        const val SLOT = "pipeSlot"
+    }
+
     private val radius = WorldConst.PIPE_RADIUS
     private val pipeGeo = Primitives.cylinder(radius, radius, 1.0, 16).translate(0.0, 0.5, 0.0)
     private val lipGeo = Primitives.cylinder(radius + 0.25, radius + 0.25, 0.83, 16)
@@ -32,6 +38,21 @@ class PipeKit {
     val capBelow: Geometry = capParts(WorldLook.PIPE_COLORS, -0.4)
     /** Lip with its dark band above (top pipe). */
     val capAbove: Geometry = capParts(WorldLook.PIPE_COLORS, 0.4)
+
+    init {
+        // Which of pipe/light/dark each vertex shows, for the zone colours ([ZonePipes]): bake
+        // once more with red/green/blue markers and read them back.
+        val marker = PipeColors(0xff0000, 0x00ff00, 0x0000ff)
+        tagSlots(body, bodyParts(marker))
+        tagSlots(capBelow, capParts(marker, -0.4))
+        tagSlots(capAbove, capParts(marker, 0.4))
+    }
+
+    private fun tagSlots(target: Geometry, marked: Geometry) {
+        val c = marked.colors!!
+        val slots = FloatArray(target.vertexCount) { i -> if (c[i * 3] > 0.5f) 0f else if (c[i * 3 + 1] > 0.5f) 1f else 2f }
+        target.extraAttributes[SLOT] = VertexAttribute(slots, 1)
+    }
 
     var style: PipeColors? = null
         private set

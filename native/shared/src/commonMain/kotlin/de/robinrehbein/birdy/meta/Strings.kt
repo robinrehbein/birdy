@@ -85,6 +85,7 @@ class TableStrings(private val storage: KeyValueStore, deviceLanguage: String) :
     companion object {
         /** `{name}` -> params["name"]?.toString() ?: "" (i18n.js `t()`, meta.md §3.2). */
         fun substitute(s: String, params: Map<String, Any?>): String {
+            if ('{' !in s) return s
             val out = StringBuilder()
             var i = 0
             while (i < s.length) {
@@ -121,6 +122,16 @@ class TableStrings(private val storage: KeyValueStore, deviceLanguage: String) :
             // Record gate banner, blocky 3D letters (only A-Z/0-9 used: R E K O D B S T).
             "recordGate" to LocalizedText("Rekord {n}", "Best {n}"),
             "recordBonus" to LocalizedText("[trophy] Neuer Rekord! +{n} [coin]", "[trophy] New best! +{n} [coin]"),
+            "shieldBonus" to LocalizedText("[shield] Schild schon aktiv! +{n} [coin]", "[shield] Already shielded! +{n} [coin]"),
+            "shieldSaved" to LocalizedText("Gerettet!", "Saved!"),
+            // Toasts for cleanly flown formations (Formation.textKey).
+            "formationStaircase" to LocalizedText("Treppe geschafft! +{n} [coin]", "Staircase cleared! +{n} [coin]"),
+            "formationSlalom" to LocalizedText("Slalom geschafft! +{n} [coin]", "Slalom cleared! +{n} [coin]"),
+            "formationTunnel" to LocalizedText("Tunnel geschafft! +{n} [coin]", "Tunnel cleared! +{n} [coin]"),
+            "formationWave" to LocalizedText("Welle geschafft! +{n} [coin]", "Wave cleared! +{n} [coin]"),
+            "formationFunnel" to LocalizedText("Trichter geschafft! +{n} [coin]", "Funnel cleared! +{n} [coin]"),
+            // Extends "legend", whose text is frozen by the golden fixture.
+            "legendShield" to LocalizedText("[shield] fängt einen Crash ab", "[shield] absorbs one crash"),
             "recordIn" to LocalizedText("[trophy] noch {n}", "[trophy] {n} to go"),
             "remindStreak" to LocalizedText("Deine {n}-Tage-Serie läuft heute ab!", "Your {n}-day streak ends today!"),
             "remindGift" to LocalizedText("Dein Tagesgeschenk wartet (+{n} Münzen)", "Your daily gift is waiting (+{n} coins)"),
@@ -132,7 +143,14 @@ class TableStrings(private val storage: KeyValueStore, deviceLanguage: String) :
             "language" to LocalizedText("Sprache", "Language"),
             "zoneProgress" to LocalizedText("Zone {n} · {pct}%", "Zone {n} · {pct}%"),
             "comboX" to LocalizedText("Kombo ×{n}", "Combo ×{n}"),
+            // Game over: what ended the run.
+            "deathPipeTop" to LocalizedText("Zu hoch: oben angestoßen", "Too high: you hit the top pipe"),
+            "deathPipeBottom" to LocalizedText("Zu tief: unten angestoßen", "Too low: you hit the bottom pipe"),
+            "deathPlant" to LocalizedText("Ein Kaktus hat dich erwischt", "A cactus got you"),
+            "deathBlocked" to LocalizedText("Diese Bahn war versperrt", "That lane was blocked"),
+            "deathGround" to LocalizedText("Auf den Boden gefallen", "You fell to the ground"),
             "fever" to LocalizedText("FEVER!", "FEVER!"),
+            "feverEnd" to LocalizedText("Fever vorbei", "Fever over"),
             "reviveFreeDaily" to LocalizedText("Gratis-Revive (1× täglich)", "Free revive (1/day)"),
             "shareScore" to LocalizedText("[trophy] Score teilen", "[trophy] Share score"),
             "shareChallenge" to LocalizedText(
@@ -176,6 +194,16 @@ class TableStrings(private val storage: KeyValueStore, deviceLanguage: String) :
                 "Automatische Anzeigen erscheinen ab 16 Jahren nur zwischen Runden nach längerem Flug – nie direkt nach belohnten Videos.",
                 "For 16+, automatic ads only appear between runs after extended play – never right after a rewarded video.",
             ),
+            "leagueDaysLeft" to LocalizedText("{n}d", "{n}d"),
+            "reducedMotion" to LocalizedText("Weniger Bewegung", "Reduce motion"),
+            "stateOn" to LocalizedText("An", "On"),
+            "stateOff" to LocalizedText("Aus", "Off"),
+            "a11ySound" to LocalizedText("Ton", "Sound"),
+            "a11yReminders" to LocalizedText("Erinnerungen", "Reminders"),
+            "a11yPause" to LocalizedText("Pause", "Pause"),
+            "a11yEquipped" to LocalizedText("Ausgerüstet", "Equipped"),
+            "a11yLocked" to LocalizedText("Gesperrt, {n} Münzen", "Locked, {n} coins"),
+            "a11yNew" to LocalizedText("Neues verfügbar", "Something new"),
         )
 
         val STRINGS: Map<String, LocalizedText> = mapOf(

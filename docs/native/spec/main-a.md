@@ -144,6 +144,43 @@ function buzz(ms) {
   (flap/impact feedback). Documented here because it's defined here.
 - Porting: Android `Vibrator`/`VibratorManager` `.vibrate(VibrationEffect.createOneShot(ms, DEFAULT_AMPLITUDE))`, gated the same way on a mute/haptics flag, behind the `Haptics` platform interface.
 
+### 1.3 Native addition: shield power-up (not in main.js)
+
+`PowerType.Shield` (`id = "shield"`, colour `0x29b6f6`, icon `shield`) is the fourth entry. The
+golden fixtures stay frozen at the original three; tests compare only those.
+
+- **Untimed** (`timed = false`): `power[Shield]` is a charge (1 = held), never counted down by
+  `updatePowers`, no `PowerDown`. The HUD shows an icon chip without a timer bar. It resets with
+  the other powers (new run, menu); a revive also starts without one.
+- **Absorb** (`absorbHit`, `game/sim/RunProgress.kt`): asked only where the bird would die and is
+  not `invincible()`, so star, star grace and `god` never use it up. Consumes the charge, sets
+  `grace = SHIELD_GRACE` (0.8 s), ends the near-miss chain, 0.06 s hit-stop, 0.25 shake, emits
+  `ShieldPopped(cause)`. `die()` never runs, so there is no revive offer and no `lastRun`.
+  A ground hit also bounces (`FLAP_VELOCITY * 0.9`). The row still scores, as with the star.
+- **Why 0.8 s**: a row is at most about 3.7 units deep (0.2 s at speed 18) and rows are at least
+  1.1 s apart (`spacing / baseSpeed`), so the grace always clears the hit row and always ends before
+  the next one.
+- **Second shield while held**: +`SHIELD_BONUS` (5) coins and a toast; it does not stack.
+- **Spawning**: `placePickup` draws uniformly from all four types, so each now has a 1/4 share.
+- No shop upgrade: there is no duration to extend.
+
+### 1.4 Native addition: feedback for fever and expiring power-ups (not in main.js)
+
+Feedback only: scoring, coins, timers and the simulation's random sequence are untouched.
+
+- **Haptics**: of all pulses requested by the events of one update only the longest plays. The
+  device drops a running vibration for a new one, so the near miss's 15 ms cut off the 24 ms of the
+  fever start (and a record's 30 ms).
+- **Fever end** (`FeverEnded`): emitted when a row passed without a near miss resets a chain of 3 or
+  more. Popup `feverEnd` at the bird, falling embers and `powerdown()`; no sound while the star is
+  active, where it would mean the star. A chain of 2 ends silently. A shield pop or a crash ends
+  fever with its own feedback instead.
+- **Power-up about to end** (`PowerEnding`): emitted once when a timed power-up drops below
+  `POWER_ENDING_TIME` (1.5 s, the same limit as the blinking HUD pill). A 12 ms pulse, and the aura
+  around the bird blinks 4 times per second; with reduced motion it stays dimmed instead. The aura
+  precedence (star, magnet, mini) is unchanged, so a mini hidden behind a magnet ends with the pulse
+  and the pill only.
+
 ## 2. Renderer / scene / engine object setup (lines 61–154)
 
 Executed once at module load (before any menu is shown).
@@ -844,6 +881,46 @@ The easy lane is never touched. About 5 % of late rows get one.
 - **Bot**: predicting skills (pro) plan for the destination as soon as the slide starts;
   others re-pick their lane when the chosen one closes.
 - No coins are placed in a wandering gap and no coin trail/pickup leads into it.
+
+### 8.1b Native addition: formations (not in main.js)
+
+Short authored sequences of consecutive rows between the random ones (`game/sim/Formations.kt`,
+`Formation`/`FormationRun` in `WorldObjects.kt`):
+
+| Formation | Rows | Shape | Gap vs. random row |
+|---|---|---|---|
+| `Staircase` | 3 | only open lane 0-1-2 or 2-1-0, centre rises or falls by one step per row | same |
+| `Slalom` | 4 | only open lane alternates between two neighbours, level | -0.3 |
+| `Tunnel` | 4 | one lane, level | -0.5 |
+| `Wave` | 4 | one lane, centre alternates high/low | same |
+| `Funnel` | 3 | 3 open lanes, then 2, then 1 (never more than one lane step to the target), level | -0.3 |
+
+- **When**: `nextFormationRow` rolls before each random row: score >= 8, past the warm-up, not in
+  the tutorial, chance `0.12 + 0.12*difficulty()`, all rows fit before the next coin rush, at least
+  2 random rows since the last formation, never the same kind twice in a row, at most 1 per zone
+  (2 from score 40). All draws come from the simulation's `rng`; none happen while no formation
+  could start.
+- **Tightness**: gap size follows `intensity` like random rows, floored at `MIN_GAP`. With
+  `d = min(1, intensity)` the staircase step is `0.55 + 0.35*d` of the one-lane budget and the wave
+  swing `0.5 + 0.35*d` of the same-lane budget. Formation gaps carry no obstacle.
+- **Fairness**: the whole formation is planned before its first row. The first row must be within
+  90 % of the reach (§8.2) of **every** open gap of the previous row at once (a joint solution,
+  unlike `makeReachable`), using the budgets of `score + 10` because the score rises while it is
+  flown. If no mirrored variant fits, a random row spawns. Each row still passes through
+  `makeReachable`, which has nothing to correct.
+- **Coins**: instead of the random coins, one per step of the path (`rows - 1` in all): 2/3 of the
+  way to the next row, already in the lane to take and near its height; in the tunnel inside the
+  gap. The entry row gets none. A due power-up waits for the next random row.
+- **Bonus**: passing the last row pays `FORMATION_BONUS` (3) coins and the toast
+  `formation<Kind>`. `FormationRun.broken` forfeits it: level with one of its rows while invincible
+  (star, grace), a shield popped since its first row, or a revive. A held shield is fine.
+- Record marker, scoring and near misses treat formation rows like any other row. `clearTrack`
+  drops a half-spawned formation; `GateRows.configure` detaches a reused row.
+- Bots (6 seeds; 1500 novice / 1000 good / 100 pro runs each), before -> after: median score
+  novice 9 -> 9, good 23 -> 24, pro 116 -> 115 (150 s limit); good median time 39.0 -> 41.5 s;
+  coins per row novice 1.029 -> 1.035 (+0.6 %), good 1.118 -> 1.163 (+4.0 %), pro 1.229 -> 1.409
+  (+14.6 %; target: at most +8 % good, +15 % pro). The pro bot never died
+  in a formation row (about 6900 flown).
 
 ### 8.2 `makeReachable(spec, lo, hi)` — fairness pass (lines 923–955)
 

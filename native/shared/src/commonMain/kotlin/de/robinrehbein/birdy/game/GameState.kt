@@ -84,7 +84,7 @@ class GameState {
     var lastGateZ = 0.0
     var gatesSpawned = 0
     var gatesToPower = 6
-    /** Remaining seconds per power-up; 0 = inactive. */
+    /** Remaining seconds per power-up (1 = held for an untimed one, [PowerType.timed]); 0 = inactive. */
     val power = DoubleArray(PowerType.entries.size)
     var grace = 0.0
     var wingPhase = 0.0
@@ -137,6 +137,9 @@ class GameState {
     val pose = BirdPose()
 
     fun power(type: PowerType): Double = power[type.ordinal]
+
+    /** A timed power-up in its last [Tuning.POWER_ENDING_TIME] seconds. */
+    fun powerEnding(type: PowerType): Boolean = type.timed && power(type) > 0 && power(type) < Tuning.POWER_ENDING_TIME
 
     /** `invincible()` (main.js:741). */
     val invincible: Boolean get() = power(PowerType.Star) > 0 || grace > 0 || god

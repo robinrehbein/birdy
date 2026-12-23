@@ -21,4 +21,6 @@ class PlatformServices(
     val review: Review = NoOpReview,
     /** Native OS share sheet; no-op where unsupported. */
     val share: Share = NoOpShare,
+    /** The system has animations switched off: the default for the reduced-motion setting. */
+    val systemAnimationsOff: Boolean = false,
 )

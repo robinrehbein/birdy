@@ -1,6 +1,7 @@
 package de.robinrehbein.birdy.game
 
 import de.robinrehbein.birdy.game.sim.Difficulty
+import de.robinrehbein.birdy.game.sim.FormationTrack
 import de.robinrehbein.birdy.game.sim.RowCloudPicker
 import de.robinrehbein.birdy.game.sim.SimDebug
 import de.robinrehbein.birdy.game.sim.SimMath
@@ -58,6 +59,7 @@ class GameSimulation(
      */
     var clockMillis: () -> Long = { (state.time * 1000).toLong() }
 
+    internal val formations = FormationTrack()
     internal val rowClouds = RowCloudPicker()
     internal val swipeState = SwipeState()
 
@@ -125,7 +127,7 @@ class GameSimulation(
         nextGate = null
         emit(GameEvent.RunStarted(s.tutorialActive))
         // Second and fourth run: point out the swipe alternative once more.
-        if (runs == 1 || runs == 3) emit(GameEvent.Toast("swipeHint", delayMs = 900))
+        if (!s.tutorialActive && (runs == 1 || runs == 3)) emit(GameEvent.Toast("swipeHint", delayMs = 900))
 
         clearTrack()
         prespawnRows()
@@ -140,6 +142,7 @@ class GameSimulation(
     }
 
     internal fun clearTrack() {
+        formations.reset()
         for (g in gates) { g.active = false; g.visible = false }
         for (c in coins) { c.active = false; c.visible = false }
         for (p in pickups) { p.active = false; p.visible = false }
@@ -246,10 +249,12 @@ class GameSimulation(
         val reach = WorldConst.PIPE_RADIUS + 0.25 + s.radius
         val marker = gates.firstOrNull { it.active && !it.passed && it.record }
         var cleared = 0
+        formations.flying?.broken = true
         for (g in gates) {
             if (!g.active || g.passed || g.z < -reach) continue
             g.passed = true
             g.minClear = null
+            g.formation?.broken = true
             g.visible = false
             cleared++
         }
@@ -261,6 +266,8 @@ class GameSimulation(
         s.vy = 0.0
         s.hold = true
         s.grace = Tuning.REVIVE_GRACE
+        // A shield touched in the very frame of the crash doesn't carry over.
+        s.power[PowerType.Shield.ordinal] = 0.0
         s.pose.rotX = 0.0
         s.pose.rotZ = 0.0
         s.pose.visible = true
@@ -290,12 +297,15 @@ class GameSimulation(
         return SimMath.clamp((lane.hitLow + lane.hitHigh) / 2, 2.0, Tuning.CEILING - 2)
     }
 
+    /** The run's counters as `finishRun` takes them. */
+    internal fun currentRun(): RunStats = state.run.copy(coins = state.coins, score = state.score)
+
     /** `showGameOver()`: persists the run through `progress.finishRun`. */
     internal fun showGameOver() {
         val s = state
         s.mode = GameMode.Over
         s.overAt = clockMillis()
-        s.run = s.run.copy(coins = s.coins, score = s.score)
+        s.run = currentRun()
         val result = progress.finishRun(s.run)
         if (result.isBest && s.score > 0) {
             // Record fanfare.
@@ -303,7 +313,9 @@ class GameSimulation(
             emit(GameEvent.Buzz(30))
         }
         val last = s.lastRun
-        emit(GameEvent.GameOver(RunSummary(s.score, s.coins, last?.time ?: s.runTime, s.zone, last?.cause, result)))
+        // The panel and the "coins x2" offer use what the wallet really got (Coin Boost included).
+        val coins = result.creditedCoins ?: s.coins
+        emit(GameEvent.GameOver(RunSummary(s.score, coins, last?.time ?: s.runTime, s.zone, last?.cause, result)))
     }
 
     /** `tryRestart()`: game over -> new run, debounced 350 ms. Returns true if a run started. */
@@ -320,10 +332,24 @@ class GameSimulation(
         emit(GameEvent.PauseChanged(paused))
     }
 
+    /** A run that counts and is not saved yet; the tutorial and one that never took off are no run. */
+    internal val hasUnsavedRun: Boolean
+        get() = (state.mode == GameMode.Playing || state.mode == GameMode.Dead) && state.runTime > 0 && !state.tutorialActive
+
+    /** Leaving a run before its game over still counts it. */
+    private fun saveAbandonedRun() {
+        val s = state
+        if (!hasUnsavedRun) return
+        s.run = currentRun()
+        val result = progress.finishRun(s.run)
+        emit(GameEvent.RunAbandoned(RunSummary(s.score, result.creditedCoins ?: s.coins, s.runTime, s.zone, null, result)))
+    }
+
     /** `goToMenu()` state reset (main-b.md §3 checklist, simulation part). */
     fun goToMenu() {
         val s = state
         setPaused(false)
+        saveAbandonedRun()
         s.mode = GameMode.Ready
         s.hold = false
         s.revive = null
@@ -573,6 +599,12 @@ class GameSimulation(
     /** `activatePower(type)`. */
     fun activatePower(type: PowerType) {
         val s = state
+        if (type == PowerType.Shield && s.power(type) > 0) {
+            // Only one shield at a time: a second one pays coins instead.
+            s.coins += Tuning.SHIELD_BONUS
+            emit(GameEvent.CoinCollected(s.coins, s.x, s.y, 0.0, Tuning.SHIELD_BONUS))
+            emit(GameEvent.Toast("shieldBonus", mapOf("n" to Tuning.SHIELD_BONUS)))
+        }
         s.power[type.ordinal] = powerDuration(type)
         addToRun { it.copy(powerups = it.powerups + 1) }
         checkMissions()

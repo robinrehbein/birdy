@@ -1,5 +1,10 @@
 package de.robinrehbein.birdy.ui.screens
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import de.robinrehbein.birdy.ui.LocalReducedMotion
+import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -55,6 +60,7 @@ import de.robinrehbein.birdy.meta.Strings
 import de.robinrehbein.birdy.ui.BirdyColors
 import de.robinrehbein.birdy.ui.CoinIcon
 import de.robinrehbein.birdy.ui.GameIcon
+import de.robinrehbein.birdy.ui.IconStyle
 import de.robinrehbein.birdy.ui.OutlinedText
 import de.robinrehbein.birdy.ui.RichText
 import de.robinrehbein.birdy.ui.displayFont
@@ -82,7 +88,7 @@ fun HudScreen(
             horizontalAlignment = Alignment.Start,
         ) {
             if (state.mode == GameMode.Playing && !state.paused) {
-                PauseChip(onClick = { onCommand(UiCommand.SetPaused(true)) })
+                PauseChip(strings.t("a11yPause"), onClick = { onCommand(UiCommand.SetPaused(true)) })
             }
             if (state.comboMultiplier > 1 || state.feverActive) {
                 ComboFeverBadge(state.comboMultiplier, state.feverActive, strings)
@@ -91,9 +97,10 @@ fun HudScreen(
 
         // Top-center: score + sleek Zone Progress bar + record countdown
         val scoreSize = (maxWidth.value * 0.10f).coerceIn(46f, 76f)
+        val reducedMotion = LocalReducedMotion.current
         val pop = remember { Animatable(1f) }
         LaunchedEffect(state.scorePop) {
-            if (state.scorePop > 0) {
+            if (state.scorePop > 0 && !reducedMotion) {
                 pop.snapTo(1.25f)
                 pop.animateTo(1f, tween(200, easing = LinearOutSlowInEasing))
             }
@@ -128,7 +135,7 @@ fun HudScreen(
         // Top-right: run coins with bump + active power-up pills
         val coinPop = remember { Animatable(1f) }
         LaunchedEffect(state.coinBump) {
-            if (state.coinBump > 0) {
+            if (state.coinBump > 0 && !reducedMotion) {
                 coinPop.snapTo(1.26f)
                 coinPop.animateTo(1f, tween(220, easing = LinearOutSlowInEasing))
             }
@@ -162,9 +169,11 @@ fun HudScreen(
 }
 
 @Composable
-private fun PauseChip(onClick: () -> Unit) {
+private fun PauseChip(label: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(12.dp)
-    Box(Modifier.size(44.dp).clickable(onClick = onClick)) {
+    Box(
+        Modifier.size(44.dp).clickable(role = Role.Button, onClick = onClick).semantics { contentDescription = label },
+    ) {
         Box(Modifier.matchParentSize().offset(y = 3.dp).background(BirdyColors.Ink, shape))
         Box(
             Modifier
@@ -221,13 +230,7 @@ private fun ZoneProgressBar(zone: Int, progress: Float, strings: Strings) {
 
 @Composable
 private fun ComboFeverBadge(multiplier: Int, feverActive: Boolean, strings: Strings) {
-    val pulse = rememberInfiniteTransition(label = "fever")
-    val feverScale by pulse.animateFloat(
-        initialValue = 1f,
-        targetValue = if (feverActive) 1.08f else 1f,
-        animationSpec = infiniteRepeatable(tween(340), RepeatMode.Reverse),
-        label = "feverScale",
-    )
+    val feverScale = if (LocalReducedMotion.current) 1f else feverPulse(feverActive)
     val shape = RoundedCornerShape(50)
     val bg = if (feverActive) {
         Brush.horizontalGradient(listOf(BirdyColors.FeverOrange, BirdyColors.FeverGold))
@@ -251,16 +254,42 @@ private fun ComboFeverBadge(multiplier: Int, feverActive: Boolean, strings: Stri
 }
 
 @Composable
+private fun feverPulse(active: Boolean): Float {
+    val pulse = rememberInfiniteTransition(label = "fever")
+    val scale by pulse.animateFloat(
+        initialValue = 1f,
+        targetValue = if (active) 1.08f else 1f,
+        animationSpec = infiniteRepeatable(tween(340), RepeatMode.Reverse),
+        label = "feverScale",
+    )
+    return scale
+}
+
+@Composable
 private fun PowerPill(power: PowerType, remaining: Float, ending: Boolean) {
     val barColor = when (power) {
         PowerType.Star -> BirdyColors.Gold
         PowerType.Magnet -> BirdyColors.Danger
         PowerType.Mini -> BirdyColors.Purple
+        PowerType.Shield -> BirdyColors.RealMoney
+    }
+    if (!power.timed) {
+        // Stays until used: an icon chip in the power-up's colour, no timer bar.
+        Box(
+            Modifier
+                .padding(vertical = 2.dp)
+                .background(BirdyColors.Ink.copy(alpha = 0.65f), RoundedCornerShape(50))
+                .border(2.5.dp, barColor, RoundedCornerShape(50))
+                .padding(6.dp),
+        ) {
+            GameIcon(power.icon, size = 26.dp, style = IconStyle.Sticker)
+        }
+        return
     }
     Row(
         Modifier
             .padding(vertical = 2.dp)
-            .alpha(if (ending && blinkOff()) 0.35f else 1f)
+            .alpha(if (ending && (LocalReducedMotion.current || blinkOff())) 0.45f else 1f)
             .background(BirdyColors.Ink.copy(alpha = 0.65f), RoundedCornerShape(50))
             .padding(start = 4.dp, top = 3.dp, bottom = 3.dp, end = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -293,7 +322,7 @@ fun LaneDots(lane: Int, modifier: Modifier = Modifier) {
     ) {
         for (i in 0..2) {
             val on = i == lane
-            val pillHeight by animateDpAsState(if (on) 22.dp else 16.dp, tween(120), label = "laneDot$i")
+            val pillHeight by animateDpAsState(if (on) 22.dp else 16.dp, if (LocalReducedMotion.current) snap() else tween(120), label = "laneDot$i")
             val shape = RoundedCornerShape(5.dp)
             Box(
                 Modifier

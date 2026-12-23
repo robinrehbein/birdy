@@ -1,5 +1,11 @@
 package de.robinrehbein.birdy.ui.screens
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.layout.heightIn
+import de.robinrehbein.birdy.ui.MinTouchTarget
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,7 +45,7 @@ import de.robinrehbein.birdy.ui.displayFont
 fun PauseScreen(state: UiState, strings: Strings, onCommand: (UiCommand) -> Unit, modifier: Modifier = Modifier) {
     val source = remember { MutableInteractionSource() }
     Box(
-        modifier.fillMaxSize().clickable(source, indication = null) { onCommand(UiCommand.Resume) },
+        modifier.fillMaxSize().clickable(source, indication = null, onClickLabel = strings.t("continue")) { onCommand(UiCommand.Resume) },
         contentAlignment = Alignment.Center,
     ) {
         Scrim(Modifier.fillMaxSize())
@@ -58,13 +64,16 @@ fun PauseScreen(state: UiState, strings: Strings, onCommand: (UiCommand) -> Unit
                 Modifier.padding(bottom = 12.dp),
             )
             // Quick Sound toggle inside Pause
+            val soundState = strings.t(if (state.muted) "stateOff" else "stateOn")
             Row(
                 Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
+                    .heightIn(min = MinTouchTarget)
                     .background(if (state.muted) BirdyColors.PanelInset else BirdyColors.MissionDone, RoundedCornerShape(12.dp))
                     .border(2.5.dp, BirdyColors.Ink, RoundedCornerShape(12.dp))
-                    .clickable { onCommand(UiCommand.SetMuted(!state.muted)) }
+                    .toggleable(value = !state.muted, role = Role.Switch) { onCommand(UiCommand.SetMuted(!it)) }
+                    .semantics { stateDescription = soundState }
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,

@@ -10,6 +10,7 @@ import de.robinrehbein.birdy.game.GameSimulation
 import de.robinrehbein.birdy.game.GateRow
 import de.robinrehbein.birdy.game.Menu
 import de.robinrehbein.birdy.game.PowerType
+import de.robinrehbein.birdy.game.Tuning
 import de.robinrehbein.birdy.game.sim.FakeProgress
 import de.robinrehbein.birdy.meta.Catalog
 import de.robinrehbein.birdy.view.FrameInfo
@@ -114,6 +115,39 @@ class FxViewTest {
         assertFalse(fx.aura.mesh.visible)
     }
 
+    /** Ring opacities over the last second of a mini power-up, 60 frames. */
+    private fun endingOpacities(): List<Float> {
+        val s = sim.state
+        s.mode = GameMode.Playing
+        s.power[PowerType.Mini.ordinal] = 1.0
+        return List(60) {
+            s.time = it / 60.0
+            fx.update(frame())
+            fx.aura.mesh.material.opacity
+        }
+    }
+
+    @Test
+    fun auraBlinksWhileThePowerUpRunsOut() {
+        val s = sim.state
+        s.mode = GameMode.Playing
+        s.power[PowerType.Mini.ordinal] = Tuning.POWER_ENDING_TIME
+        s.time = 0.2
+        fx.update(frame())
+        assertEquals(0.85f, fx.aura.mesh.material.opacity, "full strength until then")
+        val seen = endingOpacities()
+        assertEquals(setOf(0.85f, 0.085f), seen.toSet())
+        assertEquals(7, seen.zipWithNext().count { (a, b) -> a != b }, "4 blinks per second")
+    }
+
+    @Test
+    fun reducedMotionDimsTheEndingAuraWithoutBlinking() {
+        fx.reducedMotion = true
+        val seen = endingOpacities().toSet()
+        assertEquals(1, seen.size)
+        assertTrue(seen.single() < 0.5f)
+    }
+
     @Test
     fun starEmitsRainbowTrailAndSpeedLines() {
         val s = sim.state
@@ -208,7 +242,8 @@ class FxViewTest {
         fx.update(frame())
         val node = scene.children.first { it.name == "pickup-magnet" && it.visible }
         assertEquals(-30f, node.position.z)
-        assertEquals(6, scene.children.count { it.name.startsWith("pickup-") })
+        // Two per type: the original six plus the native shield.
+        assertEquals(8, scene.children.count { it.name.startsWith("pickup-") })
         pu.visible = false
         fx.update(frame())
         assertFalse(node.visible)

@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.sp
 
 /**
  * `.stats`: three equal inset cards (8px gap, radius 10, padding 8/4), each a small orange
- * label over a big white outlined number (`strong` 32px, `0 2px / 2px` outline).
+ * label over a big ink number (`strong` 32px).
  */
 @Composable
 fun StatsGrid(items: List<Pair<String, String>>, modifier: Modifier = Modifier, valueSize: TextUnit = 32.sp) {
@@ -32,7 +32,7 @@ fun StatsGrid(items: List<Pair<String, String>>, modifier: Modifier = Modifier, 
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 BasicText(label, style = TextStyle(fontFamily = displayFont(), fontSize = 14.sp, color = BirdyColors.Orange))
-                OutlinedText(value, size = valueSize, thickness = 2.dp, down = 2.dp)
+                InkText(value, size = valueSize)
             }
         }
     }

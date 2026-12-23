@@ -1,5 +1,7 @@
 package de.robinrehbein.birdy.ui.screens
 
+import de.robinrehbein.birdy.ui.ModalPadding
+import de.robinrehbein.birdy.ui.InkText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,7 +25,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,7 +39,6 @@ import de.robinrehbein.birdy.ui.ButtonStyle
 import de.robinrehbein.birdy.ui.GameButton
 import de.robinrehbein.birdy.ui.GameIcon
 import de.robinrehbein.birdy.ui.Heading
-import de.robinrehbein.birdy.ui.OutlinedText
 import de.robinrehbein.birdy.ui.Panel
 import de.robinrehbein.birdy.ui.RichText
 import de.robinrehbein.birdy.ui.Scrim
@@ -61,7 +61,7 @@ fun LeagueScreen(
     BoxWithConstraints(
         modifier
             .fillMaxSize()
-            .clickable(source, indication = null) { onCommand(UiCommand.OpenLeague(false)) },
+            .clickable(source, indication = null, onClickLabel = strings.t("back")) { onCommand(UiCommand.OpenLeague(false)) },
         contentAlignment = Alignment.Center,
     ) {
         Scrim(Modifier.fillMaxSize())
@@ -72,7 +72,7 @@ fun LeagueScreen(
         }
         Panel(
             Modifier
-                .padding(16.dp)
+                .padding(ModalPadding)
                 .clickable(remember { MutableInteractionSource() }, indication = null) {},
             padV = 18.dp,
         ) {
@@ -95,7 +95,7 @@ fun LeagueScreen(
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         GameIcon("trophy", size = 24.dp)
                         Column {
-                            OutlinedText(strings.t(tierKey), size = 18.sp, color = BirdyColors.White, thickness = 2.dp, down = 2.dp)
+                            InkText(strings.t(tierKey), size = 18.sp)
                             if (standing.tier.promotionSlots > 0) {
                                 BasicText(
                                     strings.t("leaguePromote", mapOf("n" to standing.tier.promotionSlots)),
@@ -105,9 +105,9 @@ fun LeagueScreen(
                         }
                     }
                     Column(horizontalAlignment = Alignment.End) {
-                        OutlinedText("#${standing.playerRank}", size = 20.sp, color = BirdyColors.Gold, thickness = 2.dp, down = 2.dp)
+                        InkText("#${standing.playerRank}", size = 20.sp)
                         BasicText(
-                            "${standing.daysLeft}d",
+                            strings.t("leagueDaysLeft", mapOf("n" to standing.daysLeft)),
                             style = TextStyle(fontFamily = bodyFont(), fontSize = 12.sp, color = BirdyColors.Ink.copy(alpha = 0.8f)),
                         )
                     }
@@ -152,6 +152,7 @@ fun LeagueScreen(
                 // Leaderboard rows
                 LazyColumn(
                     Modifier
+                        .weight(1f, fill = false)
                         .fillMaxWidth()
                         .heightIn(max = listMax)
                         .padding(bottom = 10.dp),
@@ -193,21 +194,7 @@ private fun LeagueRow(rank: Int, entry: LeagueEntry, promo: Boolean, demote: Boo
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val rankColor = when {
-            rank == 1 -> BirdyColors.Gold
-            promo -> BirdyColors.Green
-            demote -> BirdyColors.Danger
-            else -> BirdyColors.Ink
-        }
-        Box(Modifier.widthIn(min = 32.dp)) {
-            OutlinedText(
-                "$rank.",
-                size = 15.sp,
-                color = if (entry.isPlayer) BirdyColors.White else rankColor,
-                thickness = if (entry.isPlayer) 1.5.dp else 0.dp,
-                down = 1.dp,
-            )
-        }
+        InkText("$rank.", Modifier.widthIn(min = 32.dp), size = 15.sp)
         val label = if (entry.isPlayer) "★ ${playerDisplayName(lang)}" else entry.name
         BasicText(
             label,
@@ -220,14 +207,7 @@ private fun LeagueRow(rank: Int, entry: LeagueEntry, promo: Boolean, demote: Boo
                 color = BirdyColors.Ink,
             ),
         )
-        OutlinedText(
-            entry.score.toString(),
-            size = 16.sp,
-            color = BirdyColors.White,
-            thickness = 1.5.dp,
-            down = 1.dp,
-            align = TextAlign.End,
-        )
+        InkText(entry.score.toString(), size = 16.sp)
     }
 }
 

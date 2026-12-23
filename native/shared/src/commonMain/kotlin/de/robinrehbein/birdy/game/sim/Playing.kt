@@ -24,6 +24,7 @@ internal fun GameSimulation.updatePlaying(dt: Double) {
         moveWorld(8 * dt)
         s.y = s.holdY + sin(s.time * 3) * 0.35
         s.vy = cos(s.time * 3) * 1.05
+        tickSwipeInput(dt) // a swipe buffered while hovering expires here too
         return
     }
     if (updateTutorial()) return
@@ -73,6 +74,8 @@ internal fun GameSimulation.updatePlaying(dt: Double) {
         if (s.invincible) {
             s.vy = Tuning.FLAP_VELOCITY * 0.9
             emit(GameEvent.Bounce)
+        } else if (absorbHit(DeathCause.Ground)) {
+            s.vy = Tuning.FLAP_VELOCITY * 0.9 // bounces like the star; the pop is the feedback
         } else {
             die(DeathCause.Ground)
         }
@@ -99,8 +102,13 @@ private fun GameSimulation.updateGates(dt: Double, dz: Double, r: Double) {
             addScore(gate)
             val clear = gate.minClear
             if (s.mode == GameMode.Playing && !s.invincible && clear != null && clear < Tuning.NEAR_MISS) nearMiss()
-            else s.nearChain = 0
+            else {
+                val fever = s.feverActive
+                s.nearChain = 0
+                if (fever) emit(GameEvent.FeverEnded)
+            }
             gate.minClear = null
+            passFormation(gate)
         }
         // Passed rows vanish within a short distance behind the bird (looks only).
         val behind = gz - (WorldConst.PIPE_RADIUS + r)
@@ -108,7 +116,9 @@ private fun GameSimulation.updateGates(dt: Double, dz: Double, r: Double) {
         if (gate.passed && gate.opacity <= 0) gate.visible = false
         if (!gate.passed && (next == null || gz > next.z)) next = gate
 
-        if (!s.invincible && abs(gz) < WorldConst.PIPE_RADIUS + 0.25 + r) {
+        val level = abs(gz) < WorldConst.PIPE_RADIUS + 0.25 + r
+        if (level) touchFormation(gate)
+        if (!s.invincible && level) {
             for (lane in gate.lanes) {
                 if (hypot(s.x - lane.x, gz) > WorldConst.PIPE_RADIUS + 0.15 + r) continue
                 if (!lane.blocked) {
@@ -116,9 +126,18 @@ private fun GameSimulation.updateGates(dt: Double, dz: Double, r: Double) {
                     val clear = min(s.y - r * 0.8 - lane.hitLow, lane.hitHigh - (s.y + r * 0.8))
                     gate.minClear = min(gate.minClear ?: Double.POSITIVE_INFINITY, clear)
                 }
-                if (lane.blocked) die(DeathCause.Blocked)
-                else if (s.y + r * 0.8 >= lane.hitHigh) die(DeathCause.PipeTop)
-                else if (s.y - r * 0.8 <= lane.hitLow) die(if (lane.hitLow > lane.gapLow + 0.01) DeathCause.Plant else DeathCause.PipeBottom)
+                val cause = when {
+                    lane.blocked -> DeathCause.Blocked
+                    s.y + r * 0.8 >= lane.hitHigh -> DeathCause.PipeTop
+                    s.y - r * 0.8 <= lane.hitLow -> if (lane.hitLow > lane.gapLow + 0.01) DeathCause.Plant else DeathCause.PipeBottom
+                    else -> null
+                } ?: continue
+                if (absorbHit(cause)) {
+                    // Between two lanes both pipes touch the bird: the second one must not kill it.
+                    gate.minClear = null
+                    break
+                }
+                die(cause)
             }
         }
     }

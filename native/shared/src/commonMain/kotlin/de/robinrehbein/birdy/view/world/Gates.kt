@@ -94,7 +94,7 @@ internal class GateLayer(
     private val nextGateActiveUniform: Uniform.F? = null,
 ) {
     private val capacity = poolSize * 3
-    private val pipeMat = pipes.newMaterial().apply { patch = haze }
+    private val pipeMat = pipes.newMaterial().apply { patch = ZonePipes.patch(haze, Uniform.F(0f)) }
     private val bankMat = CloudMaterials.bank()
     private val gapRimMat = BasicMaterial().apply {
         color.setHex(0xf6ffdc)
@@ -104,7 +104,7 @@ internal class GateLayer(
     }
 
     private fun instanced(geo: Geometry, name: String, casts: Boolean) = Mesh(geo, pipeMat, name).apply {
-        instances = InstanceData(capacity).apply { count = 0 }
+        instances = InstanceData(capacity, withColors = true).apply { count = 0 }
         castShadow = casts
         receiveShadow = true
         scene.add(this)
@@ -162,6 +162,9 @@ internal class GateLayer(
             nodes.setFading(fading, row.opacity.toFloat())
             val z = row.z
             val isNext = row === nextRow
+            // Looked up every frame, so a restyle (shop, menu) reaches rows already in the pool.
+            val zone = ZonePipes.indexFor(row.zone, pipes.style)
+            nodes.fadeZone.value = zone.toFloat()
             for ((k, lane) in row.lanes.withIndex()) {
                 var x = lane.x
                 var lz = z
@@ -187,16 +190,29 @@ internal class GateLayer(
                     nodes.lanes[k].place(bottom, top, x, lz - z)
                     continue
                 }
+                setZone(bottomBodies, nb, zone)
                 setBody(bottomBodies, nb++, x, bottom, lz)
-                bottom.lipAt?.let { setLip(bottomLips, nbl++, x, it, lz) }
+                bottom.lipAt?.let {
+                    setZone(bottomLips, nbl, zone)
+                    setLip(bottomLips, nbl++, x, it, lz)
+                }
                 if (top.visible) {
+                    setZone(topBodies, nt, zone)
                     setBody(topBodies, nt++, x, top, lz)
-                    top.lipAt?.let { setLip(topLips, ntl++, x, it, lz) }
+                    top.lipAt?.let {
+                        setZone(topLips, ntl, zone)
+                        setLip(topLips, ntl++, x, it, lz)
+                    }
                 }
             }
         }
         finish(bottomBodies, nb); finish(bottomLips, nbl); finish(topBodies, nt); finish(topLips, ntl)
         finish(gapRims, nr)
+    }
+
+    /** The instance colour's red channel carries the palette index, not a colour. */
+    private fun setZone(mesh: Mesh, i: Int, zone: Int) {
+        mesh.instances!!.colors!![i * 3] = zone.toFloat()
     }
 
     private fun setBody(mesh: Mesh, i: Int, x: Double, seg: Segment, z: Double) {
@@ -223,7 +239,13 @@ internal class GateLayer(
 internal class RowNodes(scene: Scene, pipes: PipeKit, haze: ShaderPatch, bankMat: StandardMaterial) {
     val group = Node("gate").apply { visible = false }
     val bank = Mesh(RowCloudGeometry.all[0], bankMat, "bank")
-    val fadeMat: StandardMaterial = pipes.newMaterial().apply { patch = haze }
+    /** Palette index ([ZonePipes]) of this row's own fading pipes. */
+    val fadeZone = Uniform.F(0f)
+    val fadeMat: StandardMaterial = pipes.newMaterial().apply {
+        patch = ZonePipes.patch(haze, fadeZone)
+        transparent = true
+        depthWrite = false
+    }
     private val fade = Node("fade").apply { visible = false }
     val lanes = WorldConst.LANES.map { x -> LaneNodes(x, pipes, fadeMat, fade) }
     val plants = WorldConst.LANES.map { x -> PlantNodes(x) }
@@ -246,9 +268,7 @@ internal class RowNodes(scene: Scene, pipes: PipeKit, haze: ShaderPatch, bankMat
 
     fun setFading(fading: Boolean, opacity: Float) {
         fade.visible = fading
-        fadeMat.transparent = fading
-        fadeMat.depthWrite = !fading
-        fadeMat.opacity = if (fading) opacity else 1f
+        fadeMat.opacity = opacity
     }
 }
 

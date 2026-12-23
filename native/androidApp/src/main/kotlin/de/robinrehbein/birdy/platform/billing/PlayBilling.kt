@@ -140,6 +140,9 @@ class PlayBilling(
         client.acknowledgePurchase(params) { result -> onDone(result.responseCode == BillingClient.BillingResponseCode.OK) }
     }
 
+    /** Drops the Play connection; its listeners would otherwise keep the destroyed Activity alive. */
+    fun close() = client.endConnection()
+
     private fun refreshProducts(productIds: List<String>) {
         val products = productIds.map {
             QueryProductDetailsParams.Product.newBuilder().setProductId(it).setProductType(ProductType.INAPP).build()

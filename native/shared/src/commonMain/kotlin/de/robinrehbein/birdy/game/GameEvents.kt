@@ -27,14 +27,20 @@ sealed class GameEvent {
     ) : GameEvent()
     /** `activatePower`: `sfx.powerup()`, 24-particle burst; star also `music.setHype(true)`. */
     data class PowerUp(val type: PowerType) : GameEvent()
+    /** A timed power-up entered its last [Tuning.POWER_ENDING_TIME] seconds (native addition): short pulse, blinking aura. */
+    data class PowerEnding(val type: PowerType) : GameEvent()
     /** Timer ran out: `sfx.powerdown()`; star also `music.setHype(false)`, `bird.setGlow(null)`. */
     data class PowerDown(val type: PowerType) : GameEvent()
+    /** The shield absorbed an otherwise fatal hit ([cause]) and is gone (native addition). */
+    data class ShieldPopped(val cause: DeathCause) : GameEvent()
     /** `nearMiss()`: coin bump, `sfx.near(chain - 1)`, "Knapp!" popup (×multiplier if > 1), particles. */
     data class NearMiss(
         val chain: Int,
         val multiplier: Int = Tuning.comboMultiplier(chain),
         val fever: Boolean = chain >= Tuning.FEVER_CHAIN,
     ) : GameEvent()
+    /** A row passed without a near miss ended Fever (native addition): popup, `sfx.powerdown()`, falling embers. */
+    data object FeverEnded : GameEvent()
     /** `enterZone`: biome blend (3 s), `music.setTheme(zone)`, banner, `sfx.zone()`. */
     data class ZoneEntered(val zone: Int) : GameEvent()
     /** Invincible ground bounce: `sfx.bounce()`. */
@@ -70,6 +76,8 @@ sealed class GameEvent {
     data object HoldEnded : GameEvent()
     /** `setPaused(p)`: pause screen and `audio.setSuspended(p)`. */
     data class PauseChanged(val paused: Boolean) : GameEvent()
+    /** The player left a started run for the menu; it was saved like a game over, without the panel. */
+    data class RunAbandoned(val summary: RunSummary) : GameEvent()
     /** `goToMenu()`: hype off, glow off, `music.setMode(menu)`, menus/wallet shown. */
     data object WentToMenu : GameEvent()
     /** `spawnRush`: switch scenery to `zoneBiome(zone).scenery` now (chunks ahead use it). */
@@ -101,6 +109,7 @@ val DeathCause.jsName: String
 /** Everything the game-over screen shows (main.js `lastRun`, main-b.md §5). */
 data class RunSummary(
     val score: Int,
+    /** Coins credited for the run, including the Coin Boost upgrade. */
     val coins: Int,
     val time: Double,
     val zone: Int,

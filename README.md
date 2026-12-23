@@ -5,7 +5,7 @@
 Built with **Kotlin Multiplatform**, **Compose Multiplatform**, and a custom hand-written **OpenGL ES renderer** (plus a procedural Kotlin audio synthesizer — no audio files, no external game engine).
 
 - **Three-Lane Arcade Flight:** Tap or swipe up to flap; swipe left/right to switch between three lanes, each with its own pipe gaps, moving obstacles, and rhythm-synced cacti.
-- **Dynamic Zones & Power-Ups:** Progress through changing worlds with rainbow invincibility, coin magnets, mini-bird power-ups, daily missions, and unlockable bird skins and trails.
+- **Dynamic Zones & Power-Ups:** Progress through changing worlds with rainbow invincibility, coin magnets, mini-bird and one-hit shield power-ups, daily missions, and unlockable bird skins and trails.
 - **Shared KMP Core:** `shared/commonMain` contains the game simulation, renderer logic, procedural music synthesizer, and Compose Multiplatform UI with zero Android imports.
 - **Local-First:** High scores, coins, and unlocks stay on-device with no account required (available in English and German).
 
@@ -35,6 +35,7 @@ eigener OpenGL-ES-Renderer).
 - Leuchtende Ringe markieren die Lücken, die nächste Reihe leuchtet gelb. Durchflogene Reihen werden durchsichtig, damit sie die Sicht nicht verdecken.
 - Ab 6 Punkten bewegen sich manche Lücken auf und ab, ab 10 Punkten springen grimmige Stachelkakteen im Takt der Musik aus den Röhren. Eine Spur pro Reihe bleibt immer „einfach“.
 - Ab 40 Punkten gibt es wandernde Lücken: Kurz bevor der Vogel ankommt, tauscht eine Lücke sichtbar mit der Nachbarröhre den Platz – die einfache Spur bleibt dabei immer, wo sie ist.
+- Ab 8 Punkten tauchen zwischen den zufälligen Reihen **Formationen** auf: 3–4 Reihen mit erkennbarer Form – **Treppe** (die Lücke wandert Spur für Spur nach oben oder unten), **Slalom** (die offene Spur wechselt hin und her), **Tunnel** (eine Spur, enge Lücken), **Welle** (eine Spur, abwechselnd hoch und tief) und **Trichter** (drei offene Spuren, dann zwei, dann eine). Eine Münze pro Schritt zeigt den Weg. Wer die ganze Formation ohne Crash, Schild-Treffer, Regenbogen oder Weiterfliegen schafft, bekommt 3 Münzen extra. Höchstens eine pro Zone, ab 40 Punkten zwei.
 - Mit steigender Punktzahl werden die Lücken kleiner, der Abstand kürzer und das Tempo höher. Jede Zone steigert sich bis zum Münzregen und startet danach etwas leichter; nach 40 Punkten wird es langsam weiter schwerer statt auf einem Plateau zu bleiben.
 - Der Rekord wird lokal auf dem Gerät gespeichert.
 
@@ -56,7 +57,7 @@ Beim **allerersten Start** führt dich eine Geister-Hand durch die erste Runde: 
 Flatter-Lektion (Tippen oder nach oben wischen), dann friert das Spiel vor einer blockierten
 Röhren-Reihe ein, bis du zur Seite wischst.
 
-Ein kleiner **Zielring** an der nächsten Reihe zeigt, auf welcher Höhe du ankommst: grün heißt, du passt gerade durch; rot heißt, du würdest anstoßen.
+Eine kleine **Zielmarke** an der nächsten Reihe zeigt, auf welcher Höhe du ankommst: ein grüner **Ring** heißt, du passt gerade durch; ein rotes **Kreuz** heißt, du würdest anstoßen. Form und Farbe sagen dasselbe, damit es auch bei Rot-Grün-Schwäche lesbar bleibt.
 
 Nach einem Crash **tippst du irgendwo**, um nochmal zu spielen. Der Vogel schwebt, bis du das erste Mal tippst.
 
@@ -67,6 +68,13 @@ Nach einem Crash **tippst du irgendwo**, um nochmal zu spielen. Der Vogel schweb
 | Neustart | Nach einem Crash irgendwo antippen |
 | Ton an/aus | 🔊-Knopf oben links |
 
+## Einstellungen und Barrierefreiheit
+
+Der Zahnrad-Knopf oben links öffnet die Einstellungen: Ton, Erinnerungen, **Weniger Bewegung**, Sprache, Datenschutz und Altersgruppe.
+
+- **Weniger Bewegung** (Standard: aus; sind auf dem Gerät die Animationen abgeschaltet, ist es anfangs an) schaltet Kamerawackeln, Bildschirmblitze (auch das Rekord-Leuchten mit Konfetti), Sichtfeld-Zoom, Geschwindigkeitsstreifen und das Hüpfen/Pulsieren der Anzeigen ab. Spielablauf und Timing bleiben gleich, auch das kurze Einfrieren beim Aufprall.
+- **TalkBack:** Symbol-Knöpfe, Schalter, Sprachauswahl und Shop-Kacheln haben Namen, Rolle und Zustand in der Spielsprache.
+
 ## Power-ups
 
 Power-ups schweben in Blasen zwischen den Röhren:
@@ -76,6 +84,7 @@ Power-ups schweben in Blasen zwischen den Röhren:
 | 🌈 Regenbogen | 6 s unverwundbar und schneller, Regenbogen-Spur, Boden federt ab |
 | 🧲 Magnet | 9 s lang werden Münzen angezogen |
 | 🍄 Mini | 9 s lang ist der Vogel kleiner und passt leichter durch Lücken |
+| 🛡️ Schild | Schutzblase, die genau einen Crash abfängt und dann platzt; bleibt, bis sie gebraucht wird. Ein zweites Schild bringt stattdessen 5 Münzen |
 
 ## Sprache
 
@@ -96,7 +105,7 @@ Das Spiel gibt es auf **Deutsch und Englisch**. Die Sprache richtet sich nach de
   Tonart, eigenen Instrumenten und eigenem Groove. Ein Durchlauf ist ein 16-taktiger Song mit
   A-Teil, B-Teil und Breakdown.
 - Menü und Game-Over spielen eine ruhige Fassung ohne Schlagzeug. Die Stachelkakteen springen im Takt der Musik.
-- Soundeffekte gibt es für Flattern, Ausweichen, Punkte, Münzen, „Knapp!“, Power-ups, Zonenwechsel und Crash. Oben links schaltest du den Ton aus (samt Vibration), die Einstellung bleibt gespeichert.
+- Soundeffekte gibt es für Flattern, Ausweichen, Punkte, Münzen, „Knapp!“, Power-ups, den platzenden Schild, Zonenwechsel und Crash. Oben links schaltest du den Ton aus (samt Vibration), die Einstellung bleibt gespeichert.
 
 ## Game-Over und Rekord
 

@@ -66,7 +66,7 @@ class RenderTest {
 
     @Test
     fun everySfxRendersCleanly() {
-        for (id in 0..9) {
+        for (id in 0..SfxId.SHIELD_POP) {
             val pcm = renderSfx(id, if (id == SfxId.NEAR) 3.0 else 1.0, rng = Random(id))
             check(pcm, "sfx $id")
         }

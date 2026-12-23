@@ -32,8 +32,8 @@ import de.robinrehbein.birdy.game.jsRound
 import de.robinrehbein.birdy.meta.Kind
 import de.robinrehbein.birdy.meta.LeagueStanding
 import de.robinrehbein.birdy.meta.LocalProgressRepository
-import de.robinrehbein.birdy.meta.LocalizedText
-import de.robinrehbein.birdy.meta.Missions
+import de.robinrehbein.birdy.meta.ContentTexts
+import de.robinrehbein.birdy.meta.ZoneBiome
 import de.robinrehbein.birdy.meta.PipeItem
 import de.robinrehbein.birdy.meta.ProgressData
 import de.robinrehbein.birdy.meta.ProgressRepository
@@ -48,6 +48,7 @@ import de.robinrehbein.birdy.platform.BillingStatus
 import de.robinrehbein.birdy.platform.PlatformServices
 import de.robinrehbein.birdy.platform.ReviewGate
 import de.robinrehbein.birdy.platform.RewardKind
+import de.robinrehbein.birdy.platform.StorageKeys
 import de.robinrehbein.birdy.platform.ads.InterstitialPacing
 import de.robinrehbein.birdy.platform.purchase.ProductIds
 import de.robinrehbein.birdy.view.FrameInfo
@@ -61,17 +62,19 @@ import de.robinrehbein.birdy.view.world.Biome
 import de.robinrehbein.birdy.view.world.PipePreview
 import de.robinrehbein.birdy.view.world.WorldPicks
 import de.robinrehbein.birdy.view.world.WorldView
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
 
 /** The visual layers the game drives besides generic [SceneView]s (all optional for tests). */
-class GameViews(
+open class GameViews(
     val world: WorldView? = null,
     val bird: BirdView? = null,
     val fx: FxView? = null,
     val thumbs: ThumbnailRenderer? = null,
 ) {
-    val layers: List<SceneView> get() = listOfNotNull(world, bird, fx)
+    /** Updated in this order every frame (open: the frame-cost probe measures between the layers). */
+    open val layers: List<SceneView> = listOfNotNull(world, bird, fx)
 }
 
 /**
@@ -133,7 +136,10 @@ class GameSession(
     private var shopPreviewBottom = 0.4083
     private var shopDragX: Double? = null
     private var showFps = settings.fpsOverlay
+    private var reducedMotion = settings.reducedMotion(default = services.systemAnimationsOff)
     private val secretTaps = SecretTaps()
+    /** Longest vibration requested since [routeEvents] last played one, 0 = none. */
+    private var pulse = 0
     private var scorePop = 0
     private var coinBump = 0
     private var walletBump = 0
@@ -144,13 +150,20 @@ class GameSession(
     /** Game-over "coins x2": used for this game over / ad in flight with the coins it will double. */
     private var doubleCoinsUsed = false
     private var doubleCoinsPending = 0
-    private var startBoostArmed = false
+    /** Start boost / daily box ads requested and not answered yet: a double tap must not ask twice. */
+    private val menuAdsPending = HashSet<RewardKind>()
+    /** Paid for with an ad, so it is stored until a run uses it. */
+    private var startBoostArmed = services.storage.getString(StorageKeys.START_BOOST) == "1"
+        set(value) {
+            field = value
+            services.storage.putString(StorageKeys.START_BOOST, if (value) "1" else "0")
+        }
     private var settingsOpen = false
     private var leagueOpen = false
     private var missionsOpen = false
     private var tutorialStartedLogged = false
     private var lastReviveOffer: ReviveOffer? = null
-    private var leagueStanding: LeagueStanding = league.standing()
+    private var leagueStanding: LeagueStanding = recoverRun()
     private val thumbnails = HashMap<String, ThumbnailUi>()
     private var thumbnailVersion = 0
 
@@ -202,6 +215,7 @@ class GameSession(
     }
 
     init {
+        applyMotion()
         shop = ShopController(progress, strings, preview, feedback, uiRandom) { skinId, source ->
             services.analytics.logSkinUnlocked(skinId, source)
         }
@@ -241,6 +255,11 @@ class GameSession(
         surfaceWidth = width.coerceAtLeast(1)
         surfaceHeight = height.coerceAtLeast(1)
         rig.resize(surfaceWidth, surfaceHeight)
+    }
+
+    private fun applyMotion() {
+        rig.reducedMotion = reducedMotion
+        views.fx?.reducedMotion = reducedMotion
     }
 
     // --- per frame --------------------------------------------------------------------------
@@ -318,6 +337,8 @@ class GameSession(
             is UiCommand.SetPaused -> if (!cmd.paused || s.mode == GameMode.Playing) sim.setPaused(cmd.paused)
             is UiCommand.Resume -> if (s.paused) sim.setPaused(false)
             is UiCommand.Restart, is UiCommand.GameOverTap -> {
+                // A second tap on the now disabled "coins x2" button lands on the tap-to-retry layer.
+                if (cmd == UiCommand.GameOverTap && doubleCoinsPending > 0) return
                 settingsOpen = false
                 leagueOpen = false
                 missionsOpen = false
@@ -414,6 +435,11 @@ class GameSession(
             is UiCommand.SetReminders -> {
                 val shown = runCatching { reminders.switchTo(cmd.on) }.getOrDefault(cmd.on)
                 toasts.push(t(if (!cmd.on) "remindOff" else if (shown) "remindOn" else "remindBlocked"))
+            }
+            is UiCommand.SetReducedMotion -> {
+                reducedMotion = cmd.on
+                settings.setReducedMotion(cmd.on)
+                applyMotion()
             }
             is UiCommand.SetLang -> {
                 strings.setLang(cmd.lang)
@@ -518,6 +544,11 @@ class GameSession(
             lastReviveOffer = sim.state.revive
             return
         }
+        if (s.mode == GameMode.Dead) {
+            // Back in the short death freeze: skip to the game over, which saves the run.
+            sim.showGameOver()
+            return
+        }
         when (MenuFlow.backAction(s.mode, s.paused, s.menu)) {
             BackAction.Pause -> sim.setPaused(true)
             BackAction.ToMenu -> goToMenu()
@@ -531,11 +562,30 @@ class GameSession(
     private fun visibility(visible: Boolean) {
         val s = sim.state
         if (!visible) {
+            // Android may kill the process from here on without another call.
+            if (sim.hasUnsavedRun) savePendingRun()
             runCatching { reminders.onBackground() }
             if (s.mode == GameMode.Playing) sim.setPaused(true) else audio.setSuspended(true)
-        } else if (!s.paused) {
-            audio.setSuspended(false)
+        } else {
+            runCatching { reminders.onForeground() }
+            if (!s.paused) audio.setSuspended(false)
         }
+    }
+
+    // --- unfinished runs --------------------------------------------------------------------------
+
+    /** The league gets the score only once: from [runEnded], or from [recoverRun] for this week. */
+    private fun savePendingRun() = progress.savePendingRun(sim.currentRun(), league.openWeek())
+
+    /** Credits a run the last process never finished, in its own league week before that one is closed. */
+    private fun recoverRun(): LeagueStanding {
+        val data = progress.data.value
+        val run = data.pendingRun
+        val week = data.pendingRunWeek
+        // League first: dying in between repeats this harmlessly, the run is still pending.
+        if (run != null && week != null) league.recordRecovered(run.score, week)
+        progress.recoverPendingRun()
+        return league.standing()
     }
 
     // --- revive -----------------------------------------------------------------------------------
@@ -566,6 +616,8 @@ class GameSession(
         when (val pay = sim.acceptRevive()) {
             RevivePay.Ad -> {
                 services.analytics.logReviveAccepted("ad")
+                // The process may not survive the ad: finishRun or the next launch settles this copy.
+                savePendingRun()
                 emitEffect(UiEffect.ShowRewardedAd(RewardKind.Revive))
             }
             RevivePay.Coins -> {
@@ -586,6 +638,7 @@ class GameSession(
     }
 
     private fun adResult(kind: RewardKind, earned: Boolean) {
+        menuAdsPending -= kind
         if (earned) {
             interstitialPacing.markRewardedShown()
             services.analytics.logAdImpression("rewarded", kind.name.lowercase())
@@ -676,7 +729,7 @@ class GameSession(
     /** Achievements earned outside a run (gift streak, unlocks) are paid at once. */
     fun celebrateMenuAchievements() {
         for (a in progress.checkAchievements()) {
-            toasts.push("[trophy] ${L(a.name)} +${a.reward}")
+            toasts.push("[trophy] ${ContentTexts.achievementName(a, strings.lang.value)} +${a.reward}")
             audio.sfx(Sfx.PowerUp(PowerType.Star))
         }
         walletBump++
@@ -712,13 +765,13 @@ class GameSession(
 
     private fun requestStartBoost() {
         val ads = services.ads?.status?.value ?: return
-        if (startBoostArmed || RewardKind.StartBoost !in ads.ready) return
+        if (startBoostArmed || RewardKind.StartBoost !in ads.ready || !menuAdsPending.add(RewardKind.StartBoost)) return
         emitEffect(UiEffect.ShowRewardedAd(RewardKind.StartBoost))
     }
 
     private fun requestDailyBox() {
         val ads = services.ads?.status?.value ?: return
-        if (!progress.dailyBoxAvailable() || RewardKind.DailyBox !in ads.ready) return
+        if (!progress.dailyBoxAvailable() || RewardKind.DailyBox !in ads.ready || !menuAdsPending.add(RewardKind.DailyBox)) return
         emitEffect(UiEffect.ShowRewardedAd(RewardKind.DailyBox))
     }
 
@@ -731,6 +784,7 @@ class GameSession(
         } else if (!doubleCoinsUsed && progress.grantDoubleCoins(coins) > 0) {
             doubleCoinsUsed = true
             toasts.push(t("doubleCoinsGranted"))
+            gameOverUi = summary?.let { texts.gameOver(it) } // the next-unlock goal counts wallet coins
             for (i in 0 until 3) scheduler.after(i * 75) { audio.sfx(Sfx.Coin) }
             burst(MenuBurst.Gift)
             walletBump++
@@ -792,15 +846,42 @@ class GameSession(
             pending.clear()
             for (e in batch) route(e)
         }
+        if (pulse > 0) {
+            val millis = pulse
+            pulse = 0
+            runCatching { services.haptics.vibrate(millis) }
+        }
     }
 
     private fun t(key: String, params: Map<String, Any?> = emptyMap()) = strings.t(key, params)
-    private fun L(text: LocalizedText) = text.get(strings.lang.value)
+    private fun biomeName(b: Biome): String = when (val s = b.source) {
+        is WorldItem -> ContentTexts.itemName(s, strings.lang.value)
+        is ZoneBiome -> ContentTexts.zoneName(s, strings.lang.value)
+        else -> b.name.get(strings.lang.value)
+    }
 
     private fun zoneBiome(zone: Int): Biome = WorldPicks.zoneBiome(zone, progress)
 
+    /**
+     * Requests a vibration for the events routed together; the longest one plays. The device drops a
+     * running vibration for a new one, so a weak pulse right after a strong one would cut it off.
+     */
     private fun vibrate(millis: Int) {
-        if (!audio.muted) runCatching { services.haptics.vibrate(millis) }
+        if (!audio.muted) pulse = max(pulse, millis)
+    }
+
+    /** Analytics and weekly league for a run that was just saved. */
+    private fun runEnded(run: RunSummary) {
+        services.analytics.logRunEnd(
+            score = run.score,
+            durationSec = kotlin.math.floor(run.time + 0.5).toInt(),
+            zone = run.zone + 1,
+            deathCause = run.cause?.jsName,
+        )
+        for (ach in run.result.achievements) {
+            ach.skin?.let { services.analytics.logSkinUnlocked(it, "achievement") }
+        }
+        leagueStanding = league.recordScore(run.score)
     }
 
     private fun syncHype() {
@@ -834,9 +915,17 @@ class GameSession(
                 audio.sfx(Sfx.PowerUp(e.type))
                 vibrate(18)
             }
+            is GameEvent.PowerEnding -> vibrate(12)
             is GameEvent.PowerDown -> {
                 audio.sfx(Sfx.PowerDown)
                 syncHype()
+            }
+            is GameEvent.ShieldPopped -> {
+                audio.sfx(Sfx.ShieldPop)
+                syncHype()
+                flash.hit(0.25)
+                val p = rig.project(s.x, s.y + 1.2, 0.0)
+                hud.popup(t("shieldSaved"), p[0], p[1])
             }
             is GameEvent.NearMiss -> {
                 coinBump++
@@ -851,11 +940,18 @@ class GameSession(
                 }
                 hud.popup(label, p[0], p[1])
             }
+            GameEvent.FeverEnded -> {
+                syncHype()
+                // Under the star the music stays hyped: the "it ran out" sound would mean the star.
+                if (s.power(PowerType.Star) <= 0) audio.sfx(Sfx.PowerDown)
+                val p = rig.project(s.x, s.y + 1.2, 0.0)
+                hud.popup(t("feverEnd"), p[0], p[1])
+            }
             is GameEvent.ZoneEntered -> {
                 val b = zoneBiome(e.zone)
                 views.world?.biomes?.set(e.zone, 3.0, b)
                 audio.setTheme(e.zone)
-                hud.banner(t("zone", mapOf("n" to e.zone + 1)), L(b.name))
+                hud.banner(t("zone", mapOf("n" to e.zone + 1)), biomeName(b))
                 audio.sfx(Sfx.Zone)
                 vibrate(14)
             }
@@ -879,16 +975,7 @@ class GameSession(
                 gameOverUi = texts.gameOver(e.summary)
                 doubleCoinsUsed = false
                 doubleCoinsPending = 0
-                services.analytics.logRunEnd(
-                    score = e.summary.score,
-                    durationSec = kotlin.math.floor(e.summary.time + 0.5).toInt(),
-                    zone = e.summary.zone + 1,
-                    deathCause = e.summary.cause?.jsName,
-                )
-                for (ach in e.summary.result.achievements) {
-                    ach.skin?.let { services.analytics.logSkinUnlocked(it, "achievement") }
-                }
-                leagueStanding = league.recordScore(e.summary.score)
+                runEnded(e.summary)
                 interstitialPacing.onRunFinished(e.summary.time)
                 // A run revived with a rewarded ad already showed an ad: no second one right away.
                 val adJustShown = revivedWithAd
@@ -897,27 +984,32 @@ class GameSession(
                     services.ads?.status?.value?.interstitialReady == true,
                     ProductIds.isAdFree(progress.data.value.paidProducts),
                 )
-                // The notification prompt waits for a game over without a full-screen ad.
-                runCatching { reminders.onRunFinished(mayAsk = !showInterstitial) }
+                val newBest = e.summary.result.isBest && e.summary.score > 0
+                if (newBest) reviewGate.onNewBest(e.summary.score)
+                val askReview = newBest && !showInterstitial && reviewGate.shouldRequestReview()
+                // The notification prompt waits for a game over without a full-screen ad or review prompt.
+                runCatching { reminders.onRunFinished(mayAsk = !showInterstitial && !askReview) }
                 if (showInterstitial) emitEffect(UiEffect.ShowInterstitialAd)
-                if (e.summary.result.isBest && e.summary.score > 0) {
-                    reviewGate.onNewBest(e.summary.score)
-                    if (!showInterstitial && reviewGate.shouldRequestReview()) {
-                        reviewGate.markRequested()
-                        services.analytics.logReviewRequested(reviewGate.bestCount)
-                        emitEffect(UiEffect.RequestReview)
-                    }
+                if (askReview) {
+                    reviewGate.markRequested()
+                    services.analytics.logReviewRequested(reviewGate.bestCount)
+                    emitEffect(UiEffect.RequestReview)
                 }
                 val r = e.summary.result
                 if (r.completed.isNotEmpty() || r.achievements.isNotEmpty() || s.coins > 0) walletBump++
             }
+            is GameEvent.RunAbandoned -> {
+                // No interstitial, review or permission prompt here: those belong to a game over.
+                runEnded(e.summary)
+                walletBump++
+            }
             is GameEvent.MissionPreview -> for (id in e.missionIds) {
                 val m = progress.missions().firstOrNull { it.id == id } ?: continue
-                toasts.push("[check] ${L(Missions.byId(m.id).text(m.goal))} +${m.reward}")
+                toasts.push("[check] ${ContentTexts.missionText(m.id, m.goal, strings.lang.value)} +${m.reward}")
                 audio.sfx(Sfx.PowerUp(PowerType.Star))
             }
             is GameEvent.AchievementPreview -> for (a in e.achievements) {
-                toasts.push("[trophy] ${L(a.name)} +${a.reward}")
+                toasts.push("[trophy] ${ContentTexts.achievementName(a, strings.lang.value)} +${a.reward}")
                 audio.sfx(Sfx.PowerUp(PowerType.Star))
             }
             is GameEvent.Buzz -> vibrate(e.millis)
@@ -937,10 +1029,13 @@ class GameSession(
                     services.analytics.logTutorialStart()
                 }
                 toasts.clear() // no leftovers from the menu or the last run
+                hud.clear()
                 views.world?.recordLabel = strings.t("recordGate", mapOf("n" to progress.data.value.best))
                 views.world?.let { w ->
                     val b0 = zoneBiome(0)
                     if (w.biomes.current !== b0) w.biomes.set(0, 1.2, b0)
+                    // The last run may have switched the scenery for a zone it never reached.
+                    else w.scenery.setTheme(b0.scenery)
                 }
                 audio.setTheme(0)
                 audio.setMode(MusicMode.Game)
@@ -1022,7 +1117,6 @@ class GameSession(
             )
         } else null
         val zonesUi = zones.update(s.zonesHint, s.zonesShowSerial, s.lane, { input.laneBounds(s.y) }, t("zoneFlap"), t("zoneMove"))
-        val power = PowerType.entries.map { (s.power(it) / sim.powerDuration(it)).toFloat().coerceIn(0f, 1f) }
         val fps = quality.fps
         return base.copy(
             booted = true,
@@ -1034,12 +1128,13 @@ class GameSession(
             runCoins = s.coins,
             lane = s.lane,
             zone = s.zone,
-            power = if (power == base.power) base.power else power,
-            powerActive = PowerType.entries.map { s.power(it) > 0 },
-            powerEnding = PowerType.entries.map { s.power(it) > 0 && s.power(it) < 1.5 },
+            power = base.power.updated { (s.power(it) / sim.powerDuration(it)).toFloat().coerceIn(0f, 1f) },
+            powerActive = base.powerActive.updated { s.power(it) > 0 },
+            powerEnding = base.powerEnding.updated { s.powerEnding(it) },
             toast = toasts.visible,
-            flashAlpha = flash.alpha,
-            recordFx = recordGlow.progress,
+            // Screen flashes (hit, shield, record glow) are off with reduced motion.
+            flashAlpha = if (reducedMotion) 0f else flash.alpha,
+            recordFx = if (reducedMotion) 1f else recordGlow.progress,
             recordHint = recordHint(s.mode, s.score, data.best),
             tutorialHand = hand,
             zonesHint = zonesUi,
@@ -1055,6 +1150,7 @@ class GameSession(
             lang = lang,
             muted = audio.muted,
             remindersOn = reminders.shownOn,
+            reducedMotion = reducedMotion,
             ads = ads,
             billing = billing,
             showFps = showFps,
@@ -1081,6 +1177,12 @@ class GameSession(
             leagueOpen = leagueOpen,
             missionsOpen = missionsOpen,
         )
+    }
+
+    /** One value per [PowerType]; the same list again while no value changed. */
+    private inline fun <T> List<T>.updated(value: (PowerType) -> T): List<T> {
+        for (p in PowerType.entries) if (getOrNull(p.ordinal) != value(p)) return PowerType.entries.map(value)
+        return this
     }
 
     private fun syncReviveAnalytics() {

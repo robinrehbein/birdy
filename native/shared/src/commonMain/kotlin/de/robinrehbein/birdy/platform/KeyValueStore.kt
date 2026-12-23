@@ -23,6 +23,8 @@ object StorageKeys {
     const val LANG = "birdy-lang"
     const val QUALITY = "birdy-quality"
     const val FPS = "birdy-fps"
+    /** Native-only: "1"/"0" = reduced motion on/off (absent = follow the system). */
+    const val REDUCED_MOTION = "birdy-reduced-motion"
     const val INTERSTITIAL_PACING = "birdy-interstitial-pacing"
     /** Native-only: "0" = reminder notifications switched off (absent = on). */
     const val REMINDERS = "birdy-reminders"
@@ -38,6 +40,9 @@ object StorageKeys {
     const val LEAGUE_STATE = "birdy-league-state"
     /** Native-only: day key of the last claimed rewarded daily bonus box. */
     const val DAILY_BOX_DAY = "birdy-daily-box-day"
+
+    /** Native-only: "1" while a start boost earned with an ad waits for its run. */
+    const val START_BOOST = "birdy-start-boost"
 
     val LEGACY_KEYS = listOf(PROGRESS, LEGACY_BEST, MUTED, LANG, QUALITY, FPS)
 }

@@ -1,5 +1,11 @@
 package de.robinrehbein.birdy.ui
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Column
@@ -65,6 +71,12 @@ fun Panel(
     )
 }
 
+/**
+ * Outer padding of centred cards: the top keeps them clear of the corner chips and the wallet
+ * (20dp + 44dp) on short screens.
+ */
+internal val ModalPadding = PaddingValues(start = 16.dp, top = 66.dp, end = 16.dp, bottom = 10.dp)
+
 /** Dim scrim behind pause/game-over (`rgba(43,30,46,0.3)`; the backdrop blur is not reproduced). */
 @Composable
 fun Scrim(modifier: Modifier = Modifier) {
@@ -81,3 +93,14 @@ fun Heading(
 ) {
     OutlinedText(text, modifier, size = size, color = color, thickness = 3.dp, down = 4.dp)
 }
+
+/** Subtle bottom fade while scrolling content has more below, without washing out visible prices. */
+internal fun Modifier.fadeBottom(on: Boolean): Modifier = if (!on) this else this
+    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        drawRect(
+            Brush.verticalGradient(0.86f to Color.Black, 1f to Color.Black.copy(alpha = 0.18f)),
+            blendMode = BlendMode.DstIn,
+        )
+    }

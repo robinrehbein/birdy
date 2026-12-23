@@ -33,7 +33,7 @@ class AudioExportTest {
         }
         val hype = renderMusic(seconds = 16.0, themeIndex = 0, rng = Random(9), hype = true)
         WavWriter.write(File(dir, "theme0-hype.wav"), hype)
-        val sfxNames = listOf("flap", "swoosh", "point", "coin", "powerup", "powerdown", "near", "zone", "bounce", "hit")
+        val sfxNames = listOf("flap", "swoosh", "point", "coin", "powerup", "powerdown", "near", "zone", "bounce", "hit", "shield-pop")
         for ((id, name) in sfxNames.withIndex()) {
             val pcm = renderSfx(id, if (id == SfxId.NEAR) 0.0 else 1.0, rng = Random(id))
             WavWriter.write(File(dir, "sfx-$name.wav"), pcm)

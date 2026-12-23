@@ -10,9 +10,9 @@ import de.robinrehbein.birdy.game.ShopUi
 import de.robinrehbein.birdy.game.UiEffect
 import de.robinrehbein.birdy.meta.Achievements
 import de.robinrehbein.birdy.meta.Catalog
+import de.robinrehbein.birdy.meta.ContentTexts
 import de.robinrehbein.birdy.meta.CatalogItem
 import de.robinrehbein.birdy.meta.Kind
-import de.robinrehbein.birdy.meta.LocalizedText
 import de.robinrehbein.birdy.meta.PipeItem
 import de.robinrehbein.birdy.meta.ProgressRepository
 import de.robinrehbein.birdy.meta.SkinItem
@@ -87,12 +87,13 @@ class ShopController(
         private set
     private var adBusy = false
     private var passBusy = false
+    private var isOpen = false
 
     var ads = AdsStatus()
     var billing = BillingStatus()
 
     private fun t(key: String, vararg params: Pair<String, Any?>) = strings.t(key, mapOf(*params))
-    private fun L(text: LocalizedText) = text.get(strings.lang.value)
+    private val lang get() = strings.lang.value
 
     private val adsAvailable get() = RewardKind.Coins in ads.ready
     private val passAvailable get() = RewardKind.Pass in ads.ready
@@ -107,6 +108,7 @@ class ShopController(
 
     /** `openShop(open)` minus the menu state (the game sets `state.menu`). */
     fun open(open: Boolean) {
+        isOpen = open
         category = ShopCategory.of(tab)
         sel = defaultSel()
         if (open) {
@@ -219,7 +221,7 @@ class ShopController(
         feedback.walletBump()
         feedback.sfx(Sfx.PowerUp(PowerType.Star))
         feedback.burst(MenuBurst.Confetti)
-        feedback.toast(t("surpriseGot", "name" to L(item.name)))
+        feedback.toast(t("surpriseGot", "name" to ContentTexts.itemName(item, lang)))
         feedback.celebrateLater(400)
         applyPreview()
     }
@@ -270,7 +272,8 @@ class ShopController(
             RewardKind.DoubleCoins -> return // game-over bonus, handled by GameSession
             RewardKind.StartBoost, RewardKind.DailyBox -> return
         }
-        applyPreview()
+        // The player may have left the shop before the ad covered it.
+        if (isOpen) applyPreview()
     }
 
     // --- real money -----------------------------------------------------------------------------
@@ -366,7 +369,7 @@ class ShopController(
             val owned = progress.owns(kind, k.id)
             ShopTileUi(
                 id = k.id,
-                name = L(k.name),
+                name = ContentTexts.itemName(k, lang),
                 locked = !owned,
                 selected = k.id == sel,
                 equipped = k.id == equipped,
@@ -393,7 +396,7 @@ class ShopController(
         var desc = ""
         if ((item as? SkinItem)?.rare == true) {
             val ach = Achievements.ALL.firstOrNull { it.skin == item.id }
-            desc = if (progress.owns(kind, item.id) || ach == null) t("rareOwned") else t("rareOr", "text" to L(ach.text))
+            desc = if (progress.owns(kind, item.id) || ach == null) t("rareOwned") else t("rareOr", "text" to ContentTexts.achievementText(ach, lang))
         }
         val action: ButtonUi
         val isBuy: Boolean
@@ -409,7 +412,7 @@ class ShopController(
             isBuy = false
         }
         return ShopUi(
-            category = category, tab = tab, selectedId = item.id, tiles = tiles, name = L(item.name), desc = desc,
+            category = category, tab = tab, selectedId = item.id, tiles = tiles, name = ContentTexts.itemName(item, lang), desc = desc,
             action = action, actionIsBuy = isBuy, diceEnabled = diceEnabled(), surprise = surprise,
             rewardAd = rewardAd, stylePass = stylePass, adPrivacy = adPrivacy,
             realBuy = realBuy, realBuyProductId = realBuyId, removeAdsBuy = removeAdsBuy(),
@@ -423,7 +426,7 @@ class ShopController(
     ): ShopUi {
         val tiles = Catalog.upgrades.map { u ->
             ShopTileUi(
-                id = u.id, name = L(u.name), locked = false, selected = u.id == sel, equipped = false, rare = false,
+                id = u.id, name = ContentTexts.upgradeName(u, lang), locked = false, selected = u.id == sel, equipped = false, rare = false,
                 price = 0, icon = u.icon, level = progress.level(u.id), maxLevel = Catalog.UPGRADE_MAX,
             )
         }
@@ -433,8 +436,8 @@ class ShopController(
         val action = if (price == null) ButtonUi(t("maxed"), false)
         else ButtonUi(if (coins < price) t("needMore", "n" to price - coins) else t("upgrade", "n" to price), coins >= price)
         return ShopUi(
-            category = category, tab = tab, selectedId = u.id, tiles = tiles, name = L(u.name),
-            desc = "${L(u.text)} · ${t("level", "n" to lvl, "max" to Catalog.UPGRADE_MAX)}",
+            category = category, tab = tab, selectedId = u.id, tiles = tiles, name = ContentTexts.upgradeName(u, lang),
+            desc = "${ContentTexts.upgradeText(u, lang)} · ${t("level", "n" to lvl, "max" to Catalog.UPGRADE_MAX)}",
             action = action, actionIsBuy = price != null, diceEnabled = diceEnabled(), surprise = surprise,
             rewardAd = rewardAd, stylePass = stylePass, adPrivacy = adPrivacy,
             realBuy = null, realBuyProductId = null, removeAdsBuy = removeAdsBuy(),
