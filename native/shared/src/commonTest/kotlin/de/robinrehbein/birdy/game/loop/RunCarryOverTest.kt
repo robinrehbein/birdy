@@ -106,6 +106,55 @@ class RunCarryOverTest {
         assertEquals(GameMode.Ready, h.state.mode)
     }
 
+    @Test
+    fun doublingTheCoinsRefreshesTheNextUnlockGoal() {
+        val h = LoopHarness(progressJson = """{"coins":0,"best":20,"runs":6,"tutorialDone":true}""", ads = AllAds())
+        h.startRun()
+        h.state.coins = 40
+        h.sim.showGameOver()
+        h.frame()
+        val before = assertNotNull(h.ui.gameOverUi?.nextUnlock)
+        assertFalse(before.ready)
+        h.post(UiCommand.RequestRewardedAd(RewardKind.DoubleCoins))
+        h.post(UiCommand.RewardResult(RewardKind.DoubleCoins, true))
+        val after = assertNotNull(h.ui.gameOverUi?.nextUnlock)
+        assertEquals(h.game.game.texts.nextUnlock(), after)
+        assertTrue(after.percent > before.percent, "${before.percent} -> ${after.percent}")
+    }
+
+    @Test
+    fun secondTapOnTheDoubleCoinsButtonDoesNotStartANewRun() {
+        val h = LoopHarness(ads = AllAds())
+        h.startRun()
+        h.state.coins = 40
+        h.sim.showGameOver()
+        h.frames(1.0)
+        h.post(UiCommand.RequestRewardedAd(RewardKind.DoubleCoins))
+        assertFalse(h.ui.gameOverUi!!.doubleCoins!!.enabled)
+        // The button is disabled now, so a double tap falls through to the "tap anywhere" layer.
+        h.post(UiCommand.GameOverTap)
+        assertEquals(GameMode.Over, h.state.mode)
+        h.post(UiCommand.RewardResult(RewardKind.DoubleCoins, false))
+        h.post(UiCommand.GameOverTap)
+        assertEquals(GameMode.Playing, h.state.mode)
+    }
+
+    @Test
+    fun shopAdResultAfterLeavingTheShopDoesNotBringThePreviewBack() {
+        val world = WorldView(Random(3))
+        val h = LoopHarness(ads = AllAds(), views = GameViews(world = world))
+        h.post(UiCommand.OpenShop(true))
+        h.post(UiCommand.ShopTab(Kind.Pipe))
+        h.post(UiCommand.RequestRewardedAd(RewardKind.Coins))
+        h.post(UiCommand.Back) // before the ad covers the game
+        val shown = pipePreviewVisible(h)
+        assertFalse(shown)
+        val wallet = h.progress.data.value.coins
+        h.post(UiCommand.RewardResult(RewardKind.Coins, true))
+        assertEquals(wallet + 30, h.progress.data.value.coins)
+        assertFalse(pipePreviewVisible(h), "pipe try-on must stay hidden outside the shop")
+    }
+
     private fun pipePreviewVisible(h: LoopHarness): Boolean =
         h.game.scene.children.first { it.position.x == -2.4f && it.position.z == 2.6f }.visible
 

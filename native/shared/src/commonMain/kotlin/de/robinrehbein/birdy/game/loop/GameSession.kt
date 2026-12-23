@@ -318,6 +318,8 @@ class GameSession(
             is UiCommand.SetPaused -> if (!cmd.paused || s.mode == GameMode.Playing) sim.setPaused(cmd.paused)
             is UiCommand.Resume -> if (s.paused) sim.setPaused(false)
             is UiCommand.Restart, is UiCommand.GameOverTap -> {
+                // A second tap on the now disabled "coins x2" button lands on the tap-to-retry layer.
+                if (cmd == UiCommand.GameOverTap && doubleCoinsPending > 0) return
                 settingsOpen = false
                 leagueOpen = false
                 missionsOpen = false
@@ -736,6 +738,7 @@ class GameSession(
         } else if (!doubleCoinsUsed && progress.grantDoubleCoins(coins) > 0) {
             doubleCoinsUsed = true
             toasts.push(t("doubleCoinsGranted"))
+            gameOverUi = summary?.let { texts.gameOver(it) } // the next-unlock goal counts wallet coins
             for (i in 0 until 3) scheduler.after(i * 75) { audio.sfx(Sfx.Coin) }
             burst(MenuBurst.Gift)
             walletBump++

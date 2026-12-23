@@ -87,6 +87,7 @@ class ShopController(
         private set
     private var adBusy = false
     private var passBusy = false
+    private var isOpen = false
 
     var ads = AdsStatus()
     var billing = BillingStatus()
@@ -107,6 +108,7 @@ class ShopController(
 
     /** `openShop(open)` minus the menu state (the game sets `state.menu`). */
     fun open(open: Boolean) {
+        isOpen = open
         category = ShopCategory.of(tab)
         sel = defaultSel()
         if (open) {
@@ -270,7 +272,8 @@ class ShopController(
             RewardKind.DoubleCoins -> return // game-over bonus, handled by GameSession
             RewardKind.StartBoost, RewardKind.DailyBox -> return
         }
-        applyPreview()
+        // The player may have left the shop before the ad covered it.
+        if (isOpen) applyPreview()
     }
 
     // --- real money -----------------------------------------------------------------------------
