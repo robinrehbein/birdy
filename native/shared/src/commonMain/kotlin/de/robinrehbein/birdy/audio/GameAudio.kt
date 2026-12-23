@@ -15,6 +15,8 @@ sealed class Sfx {
     data object Zone : Sfx()
     data object Bounce : Sfx()
     data object Hit : Sfx()
+    /** The shield absorbed a hit (native addition, not in audio.js). */
+    data object ShieldPop : Sfx()
 }
 
 enum class MusicMode { Game, Menu }

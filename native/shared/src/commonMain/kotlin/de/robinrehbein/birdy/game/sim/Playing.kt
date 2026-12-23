@@ -73,6 +73,8 @@ internal fun GameSimulation.updatePlaying(dt: Double) {
         if (s.invincible) {
             s.vy = Tuning.FLAP_VELOCITY * 0.9
             emit(GameEvent.Bounce)
+        } else if (absorbHit(DeathCause.Ground)) {
+            s.vy = Tuning.FLAP_VELOCITY * 0.9 // bounces like the star; the pop is the feedback
         } else {
             die(DeathCause.Ground)
         }
@@ -116,9 +118,18 @@ private fun GameSimulation.updateGates(dt: Double, dz: Double, r: Double) {
                     val clear = min(s.y - r * 0.8 - lane.hitLow, lane.hitHigh - (s.y + r * 0.8))
                     gate.minClear = min(gate.minClear ?: Double.POSITIVE_INFINITY, clear)
                 }
-                if (lane.blocked) die(DeathCause.Blocked)
-                else if (s.y + r * 0.8 >= lane.hitHigh) die(DeathCause.PipeTop)
-                else if (s.y - r * 0.8 <= lane.hitLow) die(if (lane.hitLow > lane.gapLow + 0.01) DeathCause.Plant else DeathCause.PipeBottom)
+                val cause = when {
+                    lane.blocked -> DeathCause.Blocked
+                    s.y + r * 0.8 >= lane.hitHigh -> DeathCause.PipeTop
+                    s.y - r * 0.8 <= lane.hitLow -> if (lane.hitLow > lane.gapLow + 0.01) DeathCause.Plant else DeathCause.PipeBottom
+                    else -> null
+                } ?: continue
+                if (absorbHit(cause)) {
+                    // Between two lanes both pipes touch the bird: the second one must not kill it.
+                    gate.minClear = null
+                    break
+                }
+                die(cause)
             }
         }
     }

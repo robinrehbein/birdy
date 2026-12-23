@@ -219,7 +219,8 @@ class FxGoldenTest {
         }
         assertClose(g["iconScale"].d, 1.7)
         val colors = g["colorHex"]
-        for (type in PowerType.entries) assertEquals(colors[type.id].i, type.color)
+        // The frozen JS fixture only knows the original three; the shield is a native addition.
+        for (type in listOf(PowerType.Star, PowerType.Magnet, PowerType.Mini)) assertEquals(colors[type.id].i, type.color)
     }
 
     @Test

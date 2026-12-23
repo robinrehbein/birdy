@@ -121,6 +121,10 @@ class TableStrings(private val storage: KeyValueStore, deviceLanguage: String) :
             // Record gate banner, blocky 3D letters (only A-Z/0-9 used: R E K O D B S T).
             "recordGate" to LocalizedText("Rekord {n}", "Best {n}"),
             "recordBonus" to LocalizedText("[trophy] Neuer Rekord! +{n} [coin]", "[trophy] New best! +{n} [coin]"),
+            "shieldBonus" to LocalizedText("[shield] Schild schon aktiv! +{n} [coin]", "[shield] Already shielded! +{n} [coin]"),
+            "shieldSaved" to LocalizedText("Gerettet!", "Saved!"),
+            // Extends "legend", whose text is frozen by the golden fixture.
+            "legendShield" to LocalizedText("[shield] fängt einen Crash ab", "[shield] absorbs one crash"),
             "recordIn" to LocalizedText("[trophy] noch {n}", "[trophy] {n} to go"),
             "remindStreak" to LocalizedText("Deine {n}-Tage-Serie läuft heute ab!", "Your {n}-day streak ends today!"),
             "remindGift" to LocalizedText("Dein Tagesgeschenk wartet (+{n} Münzen)", "Your daily gift is waiting (+{n} coins)"),

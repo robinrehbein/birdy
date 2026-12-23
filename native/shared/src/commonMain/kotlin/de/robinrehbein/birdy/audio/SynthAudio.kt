@@ -61,6 +61,7 @@ class SynthAudio(
             Sfx.Zone -> push(SfxId.ZONE)
             Sfx.Bounce -> push(SfxId.BOUNCE)
             Sfx.Hit -> push(SfxId.HIT)
+            Sfx.ShieldPop -> push(SfxId.SHIELD_POP)
         }
     }
 

@@ -5,7 +5,7 @@
 Built with **Kotlin Multiplatform**, **Compose Multiplatform**, and a custom hand-written **OpenGL ES renderer** (plus a procedural Kotlin audio synthesizer — no audio files, no external game engine).
 
 - **Three-Lane Arcade Flight:** Tap or swipe up to flap; swipe left/right to switch between three lanes, each with its own pipe gaps, moving obstacles, and rhythm-synced cacti.
-- **Dynamic Zones & Power-Ups:** Progress through changing worlds with rainbow invincibility, coin magnets, mini-bird power-ups, daily missions, and unlockable bird skins and trails.
+- **Dynamic Zones & Power-Ups:** Progress through changing worlds with rainbow invincibility, coin magnets, mini-bird and one-hit shield power-ups, daily missions, and unlockable bird skins and trails.
 - **Shared KMP Core:** `shared/commonMain` contains the game simulation, renderer logic, procedural music synthesizer, and Compose Multiplatform UI with zero Android imports.
 - **Local-First:** High scores, coins, and unlocks stay on-device with no account required (available in English and German).
 
@@ -76,6 +76,7 @@ Power-ups schweben in Blasen zwischen den Röhren:
 | 🌈 Regenbogen | 6 s unverwundbar und schneller, Regenbogen-Spur, Boden federt ab |
 | 🧲 Magnet | 9 s lang werden Münzen angezogen |
 | 🍄 Mini | 9 s lang ist der Vogel kleiner und passt leichter durch Lücken |
+| 🛡️ Schild | Schutzblase, die genau einen Crash abfängt und dann platzt; bleibt, bis sie gebraucht wird. Ein zweites Schild bringt stattdessen 5 Münzen |
 
 ## Sprache
 
@@ -96,7 +97,7 @@ Das Spiel gibt es auf **Deutsch und Englisch**. Die Sprache richtet sich nach de
   Tonart, eigenen Instrumenten und eigenem Groove. Ein Durchlauf ist ein 16-taktiger Song mit
   A-Teil, B-Teil und Breakdown.
 - Menü und Game-Over spielen eine ruhige Fassung ohne Schlagzeug. Die Stachelkakteen springen im Takt der Musik.
-- Soundeffekte gibt es für Flattern, Ausweichen, Punkte, Münzen, „Knapp!“, Power-ups, Zonenwechsel und Crash. Oben links schaltest du den Ton aus (samt Vibration), die Einstellung bleibt gespeichert.
+- Soundeffekte gibt es für Flattern, Ausweichen, Punkte, Münzen, „Knapp!“, Power-ups, den platzenden Schild, Zonenwechsel und Crash. Oben links schaltest du den Ton aus (samt Vibration), die Einstellung bleibt gespeichert.
 
 ## Game-Over und Rekord
 

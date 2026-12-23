@@ -84,7 +84,7 @@ class GameState {
     var lastGateZ = 0.0
     var gatesSpawned = 0
     var gatesToPower = 6
-    /** Remaining seconds per power-up; 0 = inactive. */
+    /** Remaining seconds per power-up (1 = held for an untimed one, [PowerType.timed]); 0 = inactive. */
     val power = DoubleArray(PowerType.entries.size)
     var grace = 0.0
     var wingPhase = 0.0

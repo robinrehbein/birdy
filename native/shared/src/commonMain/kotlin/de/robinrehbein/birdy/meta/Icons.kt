@@ -233,6 +233,11 @@ object Icons {
             st("M8 3.5v4M16 3.5v4", C.GREY),
         ),
         "play" to listOf(fp("M8.5 5.5v13l10.5-6.5z", C.GREEN)),
+        // Native addition (not in icons.js, so not in the golden fixture): keep it last.
+        "shield" to listOf(
+            fp("M12 2.5l8 2.8v6.2c0 5-3.4 8.4-8 10-4.6-1.6-8-5-8-10V5.3z", C.BLUE),
+            fp("M12 2.5v19c-4.6-1.6-8-5-8-10V5.3z", C.SKY),
+        ),
     )
 
     /** icons.js `BADGE`: one colour per icon for the badge render style. */
@@ -246,6 +251,7 @@ object Icons {
         "coin" to "#fcb800", "close" to "#9aa3ad", "tree" to "#73bf2e", "snowflake" to "#4ab8ff",
         "palm" to "#2fa58f", "lollipop" to "#ff6fa8", "crown" to "#fcb800", "fire" to "#f26b1d",
         "flower" to "#ff6fa8", "cactus" to "#2fa58f", "calendar" to "#e8453c", "play" to "#73bf2e",
+        "shield" to "#4ab8ff",
     )
 
     val NAMES: Set<String> = RAW.keys

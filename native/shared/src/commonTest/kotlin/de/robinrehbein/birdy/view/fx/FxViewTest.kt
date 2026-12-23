@@ -208,7 +208,8 @@ class FxViewTest {
         fx.update(frame())
         val node = scene.children.first { it.name == "pickup-magnet" && it.visible }
         assertEquals(-30f, node.position.z)
-        assertEquals(6, scene.children.count { it.name.startsWith("pickup-") })
+        // Two per type: the original six plus the native shield.
+        assertEquals(8, scene.children.count { it.name.startsWith("pickup-") })
         pu.visible = false
         fx.update(frame())
         assertFalse(node.visible)

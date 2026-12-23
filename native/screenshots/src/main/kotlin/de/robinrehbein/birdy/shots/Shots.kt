@@ -154,6 +154,32 @@ object Shots {
             g.run(1.5)
             shot("15-power-mini")
         },
+        // Shield: the pickup ahead, the bubble with its HUD chip, and the pop on a blocked lane.
+        Session { g ->
+            g.startRun()
+            g.run(5.8)
+            val pickup = g.sim.pickups.first { it.type == PowerType.Shield && !it.active }
+            pickup.active = true
+            pickup.visible = true
+            pickup.x = -3.0
+            pickup.y = 5.5
+            pickup.z = -5.0
+            g.advance(0.1)
+            shot("28-shield-pickup")
+            pickup.active = false
+            pickup.visible = false
+            g.sim.debug.activatePower(PowerType.Shield)
+            g.run(1.5)
+            shot("28b-power-shield")
+            g.sim.debug.setGod(false)
+            val row = g.sim.gates.filter { it.active && !it.passed }.maxByOrNull { it.z }
+            g.sim.debug.scriptedRow(-2.5, listOf(GapSpec(5.0, 5.0), null, GapSpec(5.0, 5.0)), row)
+            g.state.lane = 1
+            g.state.x = 0.0
+            while (g.state.power(PowerType.Shield) > 0) g.advance(1.0 / 30)
+            g.advance(0.17)
+            shot("28c-shield-pop")
+        },
         Session { g ->
             g.startRun()
             g.run(4.0)
@@ -197,6 +223,11 @@ object Shots {
         Session(lang = "en") { g ->
             g.advance(1.5)
             shot("24-menu-en")
+        },
+        // A new player's menu: how-to and power-up legend.
+        Session(save = """{"runs":1,"tutorialDone":true}""") { g ->
+            g.advance(1.5)
+            shot("29-menu-first-runs")
         },
     )
 

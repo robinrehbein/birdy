@@ -18,7 +18,7 @@ import kotlin.random.Random
 
 /**
  * Effects around the bird: particles (bursts + flight trails), speed lines, the crash bonk, the
- * power-up aura, the six power-up pickups, the blob shadow and the height marker
+ * power-up aura, the shield bubble, the pooled power-up pickups, the blob shadow and the height marker
  * (effects.js, powerups.js, main.js `updateBirdVisual`/`updateMarker`/`update`).
  *
  * Wiring per frame, in this order:
@@ -35,6 +35,7 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
     val speedLines = SpeedLines(random)
     val impact = Impact()
     val aura = Aura()
+    val shield = ShieldBubble()
     val blob = BlobShadow()
     val marker = HeightMarker()
     private val pickupVisuals = HashMap<de.robinrehbein.birdy.game.Pickup, PickupVisual>()
@@ -51,7 +52,7 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
 
     override fun attach(scene: Scene) {
         this.scene = scene
-        scene.add(blob.mesh, marker.mesh, particles.mesh, speedLines.mesh, impact.mesh, aura.mesh)
+        scene.add(blob.mesh, marker.mesh, particles.mesh, speedLines.mesh, impact.mesh, aura.mesh, shield.group)
     }
 
     /** Fires a burst at the bird's current position (menu/shop celebrations). */
@@ -68,6 +69,10 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
             is GameEvent.PowerUp -> particles.emit(s.x, s.y, 0.0, Bursts.powerUp(event.type))
             is GameEvent.NearMiss ->
                 particles.emit(s.x, s.y, 0.0, if (event.fever) Bursts.feverNearMiss else Bursts.nearMiss)
+            is GameEvent.ShieldPopped -> {
+                shield.pop()
+                particles.emit(s.x, s.y, 0.0, Bursts.shieldPop)
+            }
             GameEvent.Bounce -> particles.emit(s.x, s.radius, 0.0, Bursts.bounce)
             is GameEvent.Revived -> particles.emit(s.x, s.y, 0.0, Bursts.celebrate)
             is GameEvent.ZoneEntered -> particles.emit(s.x, s.y, 0.0, Bursts.zone)
@@ -80,9 +85,13 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
             is GameEvent.RunStarted -> {
                 particles.clear()
                 impact.clear()
+                shield.clear()
                 trailAcc = 0.0
             }
-            is GameEvent.WentToMenu -> marker.hide()
+            is GameEvent.WentToMenu -> {
+                marker.hide()
+                shield.clear()
+            }
             else -> Unit
         }
     }
@@ -145,6 +154,7 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
         val p = s.power
         val kind = Aura.kindFor(playing, p[PowerType.Star.ordinal], p[PowerType.Magnet.ordinal], p[PowerType.Mini.ordinal])
         aura.update(kind, s.x, s.y, 0.0, s.time, s.pose.baseScale, camQuat)
+        shield.update(playing && s.power(PowerType.Shield) > 0, s.x, s.y, 0.0, s.time, dt, s.pose.baseScale, camQuat)
     }
 
     /** Mirrors the simulation's pickup pool (position, forward shrink, visibility). */
