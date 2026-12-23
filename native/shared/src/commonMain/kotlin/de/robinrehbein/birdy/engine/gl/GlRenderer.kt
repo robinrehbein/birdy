@@ -80,7 +80,7 @@ class GlRenderer(internal val gl: GlApi) : RenderBackend {
     private var sceneBuffer: GlRenderTarget? = null
 
     private var frame = 0
-    /** Every program the scene can need is linked ([linkAhead]). */
+    /** Every program the scene could need when [linkAhead] last looked is linked. */
     private var linkedAhead = false
     private var passStamp = 0
 
@@ -599,7 +599,11 @@ class GlRenderer(internal val gl: GlApi) : RenderBackend {
             return cached
         }
         val key = programKey(mat, flags, gpu.extrasKey)
-        val program = programs.getOrPut(key) { link(mat, flags, gpu.extraNames) }
+        val program = programs.getOrPut(key) {
+            // Something new is in the scene (the game booted, a skin was equipped): look again.
+            linkedAhead = false
+            link(mat, flags, gpu.extraNames)
+        }
         val uniforms = if (mat is CustomShaderMaterial) mat.uniforms else patch?.uniforms.orEmpty()
         return MaterialProgram(flags, patch, gpu.extrasKey, program, generation, uniforms).also {
             it.lastUsed = frame
