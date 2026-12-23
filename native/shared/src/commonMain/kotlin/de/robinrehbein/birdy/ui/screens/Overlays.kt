@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -173,10 +174,16 @@ fun TapFxOverlay(fx: List<TapFxUi>, sizeOf: androidx.compose.ui.unit.DpSize, mod
             Box(
                 Modifier
                     .offset(sizeOf.width * r.x - 16.dp * scale, sizeOf.height * r.y - 16.dp * scale)
-                    .alpha(fadeAlpha),
+                    // Scaled as a layer: a growing font size would lay the text out anew every frame.
+                    .graphicsLayer {
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = fadeAlpha
+                        transformOrigin = TransformOrigin(0f, 0f)
+                    },
             ) {
                 val glyph = when { r.dir < 0 -> "◀"; r.dir > 0 -> "▶"; else -> "▲" }
-                OutlinedText(glyph, size = (20 * scale).sp, thickness = 1.dp)
+                OutlinedText(glyph, size = 20.sp, thickness = 1.dp / scale, down = 2.dp / scale)
             }
         }
     }
