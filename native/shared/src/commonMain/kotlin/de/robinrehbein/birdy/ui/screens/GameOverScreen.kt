@@ -91,6 +91,9 @@ fun GameOverScreen(
                     Modifier.padding(bottom = 8.dp),
                     style = TextStyle(fontFamily = displayFont(), fontSize = 15.sp, color = BirdyColors.Ink.copy(alpha = 0.78f), textAlign = TextAlign.Center),
                 )
+                if (ui.deathCause != null) {
+                    BasicText(ui.deathCause, Modifier.padding(bottom = 8.dp), style = TextStyle(fontFamily = bodyFont(), fontSize = 15.sp, color = BirdyColors.Ink, textAlign = TextAlign.Center))
+                }
                 if (ui.newBest) {
                     BasicText(strings.t("newBest"), Modifier.padding(bottom = 8.dp), style = TextStyle(fontFamily = displayFont(), fontSize = 21.sp, color = BirdyColors.Orange))
                 } else if (ui.toBest != null) {

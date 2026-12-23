@@ -107,6 +107,17 @@ class FeedbackWiringTest {
     }
 
     @Test
+    fun theGameOverTellsWhatEndedTheRun() {
+        h.startRun(god = false)
+        h.sim.clearTrack()
+        h.state.y = 0.6
+        h.state.vy = -10.0
+        h.frames(1.0)
+        assertEquals(GameMode.Over, h.state.mode)
+        assertEquals("deathGround", h.ui.gameOverUi?.deathCause)
+    }
+
+    @Test
     fun mutedGameStaysStill() {
         h.game.audio.setMuted(true)
         h.haptics.calls.clear()

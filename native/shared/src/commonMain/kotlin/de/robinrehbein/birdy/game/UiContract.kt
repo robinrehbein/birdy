@@ -335,6 +335,8 @@ data class GameOverUi(
     /** Optional rewarded Start-Boost CTA for the next run. */
     val startBoostAd: ButtonUi? = null,
     val startBoostArmed: Boolean = false,
+    /** What ended the run, in one short line; null when unknown. */
+    val deathCause: String? = null,
 )
 
 /** The cheapest cosmetic not owned yet; [ready] = affordable (glowing shortcut into the shop). */

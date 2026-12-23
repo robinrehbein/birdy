@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.use
+import de.robinrehbein.birdy.game.DeathCause
 import de.robinrehbein.birdy.game.GameMode
 import de.robinrehbein.birdy.game.Menu
 import de.robinrehbein.birdy.game.RunSummary
@@ -78,7 +79,7 @@ class LocalizedContentShotsTest {
     @Test
     fun gameOver() = shoot("gameover") { _, texts ->
         val longest = Achievements.ALL.filter { it.id == "powers3" || it.id == "rareToadstool" }
-        val summary = RunSummary(99, 15, 60.0, 3, null, RunResult(false, emptyList(), longest))
+        val summary = RunSummary(99, 15, 60.0, 3, DeathCause.PipeTop, RunResult(false, emptyList(), longest))
         UiState(mode = GameMode.Over, gameOverUi = texts.gameOver(summary))
     }
 
