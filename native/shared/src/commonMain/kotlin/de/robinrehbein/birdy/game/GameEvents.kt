@@ -27,6 +27,8 @@ sealed class GameEvent {
     ) : GameEvent()
     /** `activatePower`: `sfx.powerup()`, 24-particle burst; star also `music.setHype(true)`. */
     data class PowerUp(val type: PowerType) : GameEvent()
+    /** A timed power-up entered its last [Tuning.POWER_ENDING_TIME] seconds (native addition): short pulse, blinking aura. */
+    data class PowerEnding(val type: PowerType) : GameEvent()
     /** Timer ran out: `sfx.powerdown()`; star also `music.setHype(false)`, `bird.setGlow(null)`. */
     data class PowerDown(val type: PowerType) : GameEvent()
     /** The shield absorbed an otherwise fatal hit ([cause]) and is gone (native addition). */
@@ -37,6 +39,8 @@ sealed class GameEvent {
         val multiplier: Int = Tuning.comboMultiplier(chain),
         val fever: Boolean = chain >= Tuning.FEVER_CHAIN,
     ) : GameEvent()
+    /** A row passed without a near miss ended Fever (native addition): popup, `sfx.powerdown()`, falling embers. */
+    data object FeverEnded : GameEvent()
     /** `enterZone`: biome blend (3 s), `music.setTheme(zone)`, banner, `sfx.zone()`. */
     data class ZoneEntered(val zone: Int) : GameEvent()
     /** Invincible ground bounce: `sfx.bounce()`. */

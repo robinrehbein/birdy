@@ -74,7 +74,9 @@ internal fun GameSimulation.updatePowers(dt: Double) {
         if (!type.timed) continue
         val left = s.power[type.ordinal]
         if (left <= 0) continue
+        val warned = s.powerEnding(type)
         s.power[type.ordinal] = max(0.0, left - dt)
+        if (!warned && s.powerEnding(type)) emit(GameEvent.PowerEnding(type))
         if (s.power[type.ordinal] == 0.0) {
             emit(GameEvent.PowerDown(type))
             // Time to get clear of any pipe.

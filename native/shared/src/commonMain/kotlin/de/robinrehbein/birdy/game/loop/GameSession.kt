@@ -62,6 +62,7 @@ import de.robinrehbein.birdy.view.world.Biome
 import de.robinrehbein.birdy.view.world.PipePreview
 import de.robinrehbein.birdy.view.world.WorldPicks
 import de.robinrehbein.birdy.view.world.WorldView
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.random.Random
 
@@ -137,6 +138,8 @@ class GameSession(
     private var showFps = settings.fpsOverlay
     private var reducedMotion = settings.reducedMotion(default = services.systemAnimationsOff)
     private val secretTaps = SecretTaps()
+    /** Longest vibration requested since [routeEvents] last played one, 0 = none. */
+    private var pulse = 0
     private var scorePop = 0
     private var coinBump = 0
     private var walletBump = 0
@@ -843,6 +846,11 @@ class GameSession(
             pending.clear()
             for (e in batch) route(e)
         }
+        if (pulse > 0) {
+            val millis = pulse
+            pulse = 0
+            runCatching { services.haptics.vibrate(millis) }
+        }
     }
 
     private fun t(key: String, params: Map<String, Any?> = emptyMap()) = strings.t(key, params)
@@ -854,8 +862,12 @@ class GameSession(
 
     private fun zoneBiome(zone: Int): Biome = WorldPicks.zoneBiome(zone, progress)
 
+    /**
+     * Requests a vibration for the events routed together; the longest one plays. The device drops a
+     * running vibration for a new one, so a weak pulse right after a strong one would cut it off.
+     */
     private fun vibrate(millis: Int) {
-        if (!audio.muted) runCatching { services.haptics.vibrate(millis) }
+        if (!audio.muted) pulse = max(pulse, millis)
     }
 
     /** Analytics and weekly league for a run that was just saved. */
@@ -903,6 +915,7 @@ class GameSession(
                 audio.sfx(Sfx.PowerUp(e.type))
                 vibrate(18)
             }
+            is GameEvent.PowerEnding -> vibrate(12)
             is GameEvent.PowerDown -> {
                 audio.sfx(Sfx.PowerDown)
                 syncHype()
@@ -926,6 +939,13 @@ class GameSession(
                     else -> t("near")
                 }
                 hud.popup(label, p[0], p[1])
+            }
+            GameEvent.FeverEnded -> {
+                syncHype()
+                // Under the star the music stays hyped: the "it ran out" sound would mean the star.
+                if (s.power(PowerType.Star) <= 0) audio.sfx(Sfx.PowerDown)
+                val p = rig.project(s.x, s.y + 1.2, 0.0)
+                hud.popup(t("feverEnd"), p[0], p[1])
             }
             is GameEvent.ZoneEntered -> {
                 val b = zoneBiome(e.zone)
@@ -1110,7 +1130,7 @@ class GameSession(
             zone = s.zone,
             power = base.power.updated { (s.power(it) / sim.powerDuration(it)).toFloat().coerceIn(0f, 1f) },
             powerActive = base.powerActive.updated { s.power(it) > 0 },
-            powerEnding = base.powerEnding.updated { it.timed && s.power(it) > 0 && s.power(it) < 1.5 },
+            powerEnding = base.powerEnding.updated { s.powerEnding(it) },
             toast = toasts.visible,
             // Screen flashes (hit, shield, record glow) are off with reduced motion.
             flashAlpha = if (reducedMotion) 0f else flash.alpha,

@@ -45,7 +45,7 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
     /** Trail shown on the hovering bird in the shop; null = the equipped one. */
     var previewTrail: TrailItem? = null
 
-    /** No speed lines. */
+    /** No speed lines, and the aura of an ending power-up dims instead of blinking. */
     var reducedMotion = false
 
     private var emittedTrail: TrailItem? = null
@@ -74,6 +74,7 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
             is GameEvent.PowerUp -> particles.emit(s.x, s.y, 0.0, Bursts.powerUp(event.type))
             is GameEvent.NearMiss ->
                 particles.emit(s.x, s.y, 0.0, if (event.fever) Bursts.feverNearMiss else Bursts.nearMiss)
+            GameEvent.FeverEnded -> particles.emit(s.x, s.y, 0.0, Bursts.feverEnd)
             is GameEvent.ShieldPopped -> {
                 shield.pop()
                 particles.emit(s.x, s.y, 0.0, Bursts.shieldPop)
@@ -161,7 +162,8 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
         }
         val p = s.power
         val kind = Aura.kindFor(playing, p[PowerType.Star.ordinal], p[PowerType.Magnet.ordinal], p[PowerType.Mini.ordinal])
-        aura.update(kind, s.x, s.y, 0.0, s.time, s.pose.baseScale, camQuat)
+        val strength = if (kind != null && s.powerEnding(kind)) Aura.endingStrength(s.time, reducedMotion) else 1.0
+        aura.update(kind, s.x, s.y, 0.0, s.time, s.pose.baseScale, camQuat, strength)
         shield.update(playing && s.power(PowerType.Shield) > 0, s.x, s.y, 0.0, s.time, dt, s.pose.baseScale, camQuat)
     }
 

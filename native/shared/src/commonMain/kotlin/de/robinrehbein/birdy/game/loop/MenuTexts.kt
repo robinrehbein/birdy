@@ -3,6 +3,7 @@ package de.robinrehbein.birdy.game.loop
 import de.robinrehbein.birdy.game.AchievementUi
 import de.robinrehbein.birdy.game.AchievementsUi
 import de.robinrehbein.birdy.game.ButtonUi
+import de.robinrehbein.birdy.game.DeathCause
 import de.robinrehbein.birdy.game.GameOverUi
 import de.robinrehbein.birdy.game.MissionUi
 import de.robinrehbein.birdy.game.NextUnlockUi
@@ -123,7 +124,16 @@ class MenuTexts(private val progress: ProgressRepository, private val strings: S
             goalMission = if (nextUnlock != null) null else closestMission(missions),
             missionsSummary = if (missions.isEmpty()) null
             else t("missionsSummary", "done" to missions.count { it.done }, "total" to missions.size),
+            deathCause = summary.cause?.let { t(deathKey(it)) },
         )
+    }
+
+    private fun deathKey(cause: DeathCause): String = when (cause) {
+        DeathCause.PipeTop -> "deathPipeTop"
+        DeathCause.PipeBottom -> "deathPipeBottom"
+        DeathCause.Plant -> "deathPlant"
+        DeathCause.Blocked -> "deathBlocked"
+        DeathCause.Ground -> "deathGround"
     }
 
     /** The unfinished mission with the highest progress ratio (first on ties). */

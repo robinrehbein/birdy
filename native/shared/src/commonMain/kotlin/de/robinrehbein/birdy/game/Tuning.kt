@@ -26,6 +26,8 @@ object Tuning {
     const val ZONE_ROWS = 10
     const val NEAR_MISS = 0.45
     const val HIT_STOP = 0.14
+    /** A timed power-up warns that it runs out from this many seconds before its end (looks and haptics only). */
+    const val POWER_ENDING_TIME = 1.5
 
     /** Per-upgrade-level bonus for [PowerType] durations / magnet reach (`UPGRADE_BONUS`). */
     fun upgradeBonus(type: PowerType): Double = when (type) {

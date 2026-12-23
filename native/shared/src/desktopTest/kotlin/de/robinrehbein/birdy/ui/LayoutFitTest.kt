@@ -199,6 +199,7 @@ class LayoutFitTest {
                     nextUnlock = NextUnlockUi(Kind.Skin, "sky", "Muster „Bäckchen“ jetzt freischaltbar! ›", percent = 100, ready = true),
                     doubleCoins = double,
                     startBoostAd = boost,
+                    deathCause = "Zu tief: unten angestoßen",
                 ),
             ),
         ) { listOf(double.label, boost.label, it.t("again"), it.t("shareScore"), it.t("menu")) }

@@ -143,7 +143,14 @@ class TableStrings(private val storage: KeyValueStore, deviceLanguage: String) :
             "language" to LocalizedText("Sprache", "Language"),
             "zoneProgress" to LocalizedText("Zone {n} · {pct}%", "Zone {n} · {pct}%"),
             "comboX" to LocalizedText("Kombo ×{n}", "Combo ×{n}"),
+            // Game over: what ended the run.
+            "deathPipeTop" to LocalizedText("Zu hoch: oben angestoßen", "Too high: you hit the top pipe"),
+            "deathPipeBottom" to LocalizedText("Zu tief: unten angestoßen", "Too low: you hit the bottom pipe"),
+            "deathPlant" to LocalizedText("Ein Kaktus hat dich erwischt", "A cactus got you"),
+            "deathBlocked" to LocalizedText("Diese Bahn war versperrt", "That lane was blocked"),
+            "deathGround" to LocalizedText("Auf den Boden gefallen", "You fell to the ground"),
             "fever" to LocalizedText("FEVER!", "FEVER!"),
+            "feverEnd" to LocalizedText("Fever vorbei", "Fever over"),
             "reviveFreeDaily" to LocalizedText("Gratis-Revive (1× täglich)", "Free revive (1/day)"),
             "shareScore" to LocalizedText("[trophy] Score teilen", "[trophy] Share score"),
             "shareChallenge" to LocalizedText(

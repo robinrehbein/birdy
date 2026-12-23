@@ -1,7 +1,11 @@
 package de.robinrehbein.birdy.game.loop
 
+import de.robinrehbein.birdy.game.DeathCause
 import de.robinrehbein.birdy.game.MissionUi
+import de.robinrehbein.birdy.game.RunSummary
+import de.robinrehbein.birdy.meta.Lang
 import de.robinrehbein.birdy.meta.LocalProgressRepository
+import de.robinrehbein.birdy.meta.RunResult
 import de.robinrehbein.birdy.meta.TableStrings
 import de.robinrehbein.birdy.platform.FakeClock
 import de.robinrehbein.birdy.platform.MemoryKeyValueStore
@@ -26,6 +30,20 @@ class GameOverTextsTest {
         assertEquals("b", t.closestMission(list)?.id)
         assertNull(t.closestMission(listOf(m("c", 20, 20, done = true))))
         assertNull(t.closestMission(emptyList()))
+    }
+
+    @Test
+    fun everyDeathCauseHasItsOwnLineInEveryLanguage() {
+        fun line(t: MenuTexts, cause: DeathCause?) =
+            t.gameOver(RunSummary(3, 0, 10.0, 0, cause, RunResult(false, emptyList(), emptyList()))).deathCause
+        for (lang in Lang.entries) {
+            val strings = TableStrings(store, "de-DE").also { it.setLang(lang) }
+            val t = MenuTexts(LocalProgressRepository(store, FakeClock()), strings)
+            val lines = DeathCause.entries.map { assertNotNull(line(t, it)) }
+            assertEquals(lines.size, lines.toSet().size, "$lang $lines")
+            assertTrue(lines.none { it.startsWith("death") }, "$lang $lines")
+            assertNull(line(t, null))
+        }
     }
 
     @Test

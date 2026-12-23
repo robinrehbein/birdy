@@ -155,6 +155,17 @@ object Shots {
             g.run(1.5)
             shot("15-power-mini")
         },
+        // The last 1.5 s of a power-up: the ring around the bird blinks (here its "off" half).
+        Session { g ->
+            g.startRun()
+            g.run(5.0)
+            g.sim.debug.activatePower(PowerType.Mini)
+            g.run(7.0)
+            shot("34-mini-before-end")
+            g.run(2.0) { g.state.powerEnding(PowerType.Mini) }
+            g.run(1.0) { g.state.time * 4 % 1 >= 0.5 }
+            shot("34b-mini-ending")
+        },
         // Shield: the pickup ahead, the bubble with its HUD chip, and the pop on a blocked lane.
         Session { g ->
             g.startRun()
@@ -180,6 +191,17 @@ object Shots {
             while (g.state.power(PowerType.Shield) > 0) g.advance(1.0 / 30)
             g.advance(0.17)
             shot("28c-shield-pop")
+        },
+        // Fever running, then lost on a row passed with room to spare.
+        Session { g ->
+            g.startRun()
+            g.run(5.8)
+            passRow(g, 1.5, chain = 3)
+            g.advance(0.2)
+            shot("33-fever")
+            passRow(g, 5.0, chain = 4)
+            g.advance(0.2)
+            shot("33b-fever-end")
         },
         // Formations with their coin line, and the toast for a clean one.
         Session { g ->
@@ -297,6 +319,24 @@ object Shots {
         s.y = 5.6
         s.vy = 0.0
         g.advance(1.0 / 30)
+    }
+
+    /** Flies level through a row with gaps of [size], with [chain] near misses before it. */
+    private fun passRow(g: ShotGame, size: Double, chain: Int) {
+        val s = g.state
+        g.sim.debug.setGod(false)
+        s.nearChain = chain
+        val row = g.sim.gates.filter { it.active && !it.passed }.maxByOrNull { it.z }
+        val gap = GapSpec(5.0, size)
+        val scripted = g.sim.debug.scriptedRow(-2.5, listOf(gap, gap, gap), row)
+        scripted.minClear = null
+        while (!scripted.passed) {
+            s.y = 5.0
+            s.vy = 0.0
+            g.advance(1.0 / 30)
+        }
+        g.sim.debug.setGod(true)
+        s.vy = 6.0
     }
 
     /** No god mode, dive into the ground. */
