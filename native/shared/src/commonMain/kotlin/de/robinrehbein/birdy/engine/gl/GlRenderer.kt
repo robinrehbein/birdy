@@ -80,6 +80,8 @@ class GlRenderer(internal val gl: GlApi) : RenderBackend {
     private var sceneBuffer: GlRenderTarget? = null
 
     private var frame = 0
+    /** Every program the scene can need is linked ([linkAhead]). */
+    private var linkedAhead = false
     private var passStamp = 0
 
     // Per-frame scratch.
@@ -129,6 +131,7 @@ class GlRenderer(internal val gl: GlApi) : RenderBackend {
         emptyVao = 0
         dfgTexture = 0
         sceneBuffer = null
+        linkedAhead = false
         generation++
         initContext()
     }
@@ -242,6 +245,7 @@ class GlRenderer(internal val gl: GlApi) : RenderBackend {
         if (t != null) t.dirty = true
         else if (out != null) present(out)
         stats.programs = programs.size
+        if (t == null && !linkedAhead) linkedAhead = !linkAhead(scene, scene)
         if (frame % SWEEP_INTERVAL == 0) sweep()
     }
 
@@ -585,6 +589,25 @@ class GlRenderer(internal val gl: GlApi) : RenderBackend {
     // ---------------------------------------------------------------- caches
 
     private fun programFor(mat: Material, gpu: GpuGeometry, inst: InstanceData?, side: Side, scene: Scene): MaterialProgram {
+        val flags = programFlags(mat, inst, side, scene, shadowActive)
+        val patch = mat.patch
+        val cached = materialPrograms[mat]
+        if (cached != null && cached.flags == flags && cached.patch === patch && cached.extrasKey == gpu.extrasKey &&
+            cached.generation == generation
+        ) {
+            cached.lastUsed = frame
+            return cached
+        }
+        val key = programKey(mat, flags, gpu.extrasKey)
+        val program = programs.getOrPut(key) { link(mat, flags, gpu.extraNames) }
+        val uniforms = if (mat is CustomShaderMaterial) mat.uniforms else patch?.uniforms.orEmpty()
+        return MaterialProgram(flags, patch, gpu.extrasKey, program, generation, uniforms).also {
+            it.lastUsed = frame
+            materialPrograms[mat] = it
+        }
+    }
+
+    private fun programFlags(mat: Material, inst: InstanceData?, side: Side, scene: Scene, shadows: Boolean): Int {
         var flags = 0
         if (inst != null) {
             flags = flags or F_INSTANCED
@@ -596,7 +619,7 @@ class GlRenderer(internal val gl: GlApi) : RenderBackend {
         if (mat is StandardMaterial) {
             flags = flags or F_LIT
             if (mat.flatShading) flags = flags or F_FLAT
-            if (shadowActive) flags = flags or F_SHADOWMAP
+            if (shadows) flags = flags or F_SHADOWMAP
         }
         when (side) {
             Side.Double -> flags = flags or F_DOUBLE
@@ -604,38 +627,61 @@ class GlRenderer(internal val gl: GlApi) : RenderBackend {
             Side.Front -> {}
         }
         if (!mat.transparent && mat.blending == Blending.Normal) flags = flags or F_OPAQUE
+        return flags
+    }
 
-        val patch = mat.patch
-        val cached = materialPrograms[mat]
-        if (cached != null && cached.flags == flags && cached.patch === patch && cached.extrasKey == gpu.extrasKey &&
-            cached.generation == generation
-        ) {
-            cached.lastUsed = frame
-            return cached
-        }
+    private fun programKey(mat: Material, flags: Int, extrasKey: String): String {
         val kind = when (mat) {
             is CustomShaderMaterial -> "custom:${mat.key}"
             is BasicMaterial -> "basic"
             is StandardMaterial -> "standard"
         }
-        val key = "$kind|${if (mat is CustomShaderMaterial) "" else patch?.key.orEmpty()}|$flags|${gpu.extrasKey}"
-        val program = programs.getOrPut(key) {
-            val defines = defineNames(flags)
-            when (mat) {
-                is CustomShaderMaterial -> GlProgram(
-                    gl,
-                    ShaderLib.customVertex(mat.vertexSource, defines),
-                    ShaderLib.customFragment(mat.fragmentSource, defines),
-                    gpu.extraNames,
-                )
-                else -> GlProgram(gl, ShaderLib.vertex(defines, patch), ShaderLib.fragment(defines, patch), gpu.extraNames)
-            }
+        return "$kind|${if (mat is CustomShaderMaterial) "" else mat.patch?.key.orEmpty()}|$flags|$extrasKey"
+    }
+
+    private fun link(mat: Material, flags: Int, extraNames: List<String>): GlProgram {
+        val defines = defineNames(flags)
+        return when (mat) {
+            is CustomShaderMaterial -> GlProgram(
+                gl,
+                ShaderLib.customVertex(mat.vertexSource, defines),
+                ShaderLib.customFragment(mat.fragmentSource, defines),
+                extraNames,
+            )
+            else -> GlProgram(gl, ShaderLib.vertex(defines, mat.patch), ShaderLib.fragment(defines, mat.patch), extraNames)
         }
-        val uniforms = if (mat is CustomShaderMaterial) mat.uniforms else patch?.uniforms.orEmpty()
-        return MaterialProgram(flags, patch, gpu.extrasKey, program, generation, uniforms).also {
-            it.lastUsed = frame
-            materialPrograms[mat] = it
+    }
+
+    /**
+     * Links at most one program that [scene] doesn't draw yet but may later; false when none is
+     * missing. Linking takes many milliseconds on a phone, so a pickup or shield that shows up for
+     * the first time during a run, or the quality step that turns shadows off, would drop frames.
+     * One link per rendered frame spreads the cost over the start of the session.
+     */
+    private fun linkAhead(node: Node, scene: Scene): Boolean {
+        if (node is Mesh) {
+            val mat = node.material
+            if (mat.side == Side.Double && mat.transparent) {
+                // Drawn in two passes, see [render].
+                if (linkAhead(node, Side.Back, scene) || linkAhead(node, Side.Front, scene)) return true
+            } else if (linkAhead(node, mat.side, scene)) return true
         }
+        val kids = node.children
+        for (i in 0 until kids.size) if (linkAhead(kids[i], scene)) return true
+        return false
+    }
+
+    private fun linkAhead(mesh: Mesh, side: Side, scene: Scene): Boolean =
+        linkAhead(mesh, side, scene, shadowActive) || (shadowActive && linkAhead(mesh, side, scene, false))
+
+    private fun linkAhead(mesh: Mesh, side: Side, scene: Scene, shadows: Boolean): Boolean {
+        val mat = mesh.material
+        val flags = programFlags(mat, mesh.instances, side, scene, shadows)
+        val extraNames = mesh.geometry.extraAttributes.keys.toList()
+        val key = programKey(mat, flags, extraNames.joinToString(","))
+        if (key in programs) return false
+        programs[key] = link(mat, flags, extraNames)
+        return true
     }
 
     private fun geometryFor(geo: Geometry): GpuGeometry {
