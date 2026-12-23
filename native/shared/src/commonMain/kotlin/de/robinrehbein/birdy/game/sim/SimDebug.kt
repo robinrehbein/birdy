@@ -48,6 +48,7 @@ class SimDebug internal constructor(private val sim: GameSimulation) {
             ?: sim.gates.filter { !it.passed }.maxBy { it.z }
         gate.active = true
         GateRows.configure(gate, z, spec, sim.rowClouds.next())
+        gate.zone = sim.state.zone
         return gate
     }
 

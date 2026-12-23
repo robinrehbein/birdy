@@ -61,6 +61,8 @@ class GateRow {
     var opacity = 1.0
     /** Row cloud decoration index from the seeded pickRowCloud() LCG (-1 = none). */
     var cloud = -1
+    /** The zone this row was spawned in; its pipes keep that zone's colours. */
+    var zone = 0
     /** The row whose index equals the previous best score: carries the golden record marker. */
     var record = false
     /** Tightest clearance seen inside this row (JS `gate.minClear`, null = undefined). */

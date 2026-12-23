@@ -21,6 +21,7 @@ object GateRows {
     fun configure(row: GateRow, z: Double, spec: List<GapSpec?>, cloud: Int) {
         row.z = z
         row.cloud = cloud
+        row.zone = 0
         row.visible = true
         row.passed = false
         row.record = false
