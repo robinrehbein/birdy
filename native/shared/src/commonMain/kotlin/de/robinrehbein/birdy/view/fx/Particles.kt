@@ -43,9 +43,12 @@ class Particles(private val random: Random, val max: Int = 300) {
     private val spin = DoubleArray(max)
     private val pos = DoubleArray(max * 3)
     private val vel = DoubleArray(max * 3)
+    /** Linear rgb. */
+    private val colors = FloatArray(max * 3)
     private var cursor = 0
 
-    private val instances = InstanceData(max, withColors = true)
+    /** The living particles, packed in slot order. */
+    private val instances = InstanceData(max, withColors = true).also { it.count = 0 }
     val mesh = Mesh(Primitives.icosahedron(1.0, 0), BasicMaterial(), "particles").also {
         it.instances = instances
         it.visible = false
@@ -57,14 +60,7 @@ class Particles(private val random: Random, val max: Int = 300) {
     private val s = Vec3()
     private val color = Color()
 
-    init {
-        s.setScalar(0f)
-        m.compose(p, q, s)
-        for (i in 0 until max) instances.setMatrix(i, m)
-        instances.markDirty()
-    }
-
-    /** Emits [o.count] particles at ([x], [y], [z]). */
+    /** Emits [o.count] particles at ([x], [y], [z]); they show from the next [update] on. */
     fun emit(x: Double, y: Double, z: Double, o: EmitOptions) {
         for (n in 0 until o.count) {
             val i = cursor
@@ -85,11 +81,8 @@ class Particles(private val random: Random, val max: Int = 300) {
             drag[i] = o.drag
             spin[i] = random.nextDouble() * 6
             val hex = o.colors[floor(random.nextDouble() * o.colors.size).toInt()]
-            instances.setColor(i, color.setHex(hex))
-        }
-        if (o.count > 0) {
-            mesh.visible = true
-            instances.markDirty()
+            color.setHex(hex)
+            colors[i * 3] = color.linearR; colors[i * 3 + 1] = color.linearG; colors[i * 3 + 2] = color.linearB
         }
     }
 
@@ -98,11 +91,9 @@ class Particles(private val random: Random, val max: Int = 300) {
 
     /** Advances live particles by [dt]; [dz] is how far the world scrolled this frame. */
     fun update(dt: Double, dz: Double) {
-        var anyUpdated = false
-        var anyAlive = false
+        var n = 0
         for (i in 0 until max) {
             if (life[i] <= 0) continue
-            anyUpdated = true
             life[i] -= dt
             vel[i * 3 + 1] += gravity[i] * dt
             val damp = max(0.0, 1 - drag[i] * dt)
@@ -111,36 +102,36 @@ class Particles(private val random: Random, val max: Int = 300) {
                 pos[i * 3 + c] += vel[i * 3 + c] * dt
             }
             pos[i * 3 + 2] += dz
-            val aliveNow = life[i] > 0
-            if (aliveNow) anyAlive = true
-            val k = max(0.0, life[i] / maxLife[i])
+            if (life[i] <= 0) continue
+            val k = life[i] / maxLife[i]
             p.set(pos[i * 3].toFloat(), pos[i * 3 + 1].toFloat(), pos[i * 3 + 2].toFloat())
             q.setFromEulerXYZ(spin[i] * k, spin[i] * 1.3 * k, 0.0)
-            s.setScalar(if (aliveNow) renderScale(size[i], k).toFloat() else 0f)
+            s.setScalar(renderScale(size[i], k).toFloat())
             m.compose(p, q, s)
-            instances.setMatrix(i, m)
+            instances.setMatrix(n, m)
+            colors.copyInto(instances.colors!!, n * 3, i * 3, i * 3 + 3)
+            n++
         }
-        mesh.visible = anyAlive
-        if (anyUpdated) instances.markDirty()
+        show(n)
     }
 
     /** Kills every particle and hides all instances. */
     fun clear() {
         life.fill(0.0)
-        mesh.visible = false
-        s.setScalar(0f)
-        p.set(0f, 0f, 0f)
-        q.identity()
-        m.compose(p, q, s)
-        for (i in 0 until max) instances.setMatrix(i, m)
-        instances.markDirty()
+        show(0)
+    }
+
+    private fun show(count: Int) {
+        instances.count = count
+        mesh.visible = count > 0
+        if (count > 0) instances.markDirty()
     }
 
     /** Snapshot of one slot for tests and debugging. */
     fun slot(i: Int): Slot = Slot(
         life[i], maxLife[i], size[i], gravity[i], drag[i], spin[i],
         pos.copyOfRange(i * 3, i * 3 + 3), vel.copyOfRange(i * 3, i * 3 + 3),
-        instances.colors!!.copyOfRange(i * 3, i * 3 + 3),
+        colors.copyOfRange(i * 3, i * 3 + 3),
     )
 
     /** Number of particles still alive. */

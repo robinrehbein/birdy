@@ -101,14 +101,16 @@ object TutorialHand {
  * `b1|b2|lane` with 3 decimals), so the one-shot fade is never restarted by per-frame updates.
  */
 class ZonesOverlay {
-    private var key = ""
+    /** Lane edges of [cached] in thousandths. */
+    private var edge1 = 0L
+    private var edge2 = 0L
     private var cached: ZonesHintUi? = null
     private var age = 0f
     private var ageSerial = -1
 
     /** Forces the next [update] to rebuild (language change, tutorial reveal). */
     fun invalidate() {
-        key = ""
+        cached = null
     }
 
     /** Advances the `show` keyframes (2.6 s, real time like the CSS animation). */
@@ -127,14 +129,16 @@ class ZonesOverlay {
         }
         val flashAge = if (hint == ZonesHint.Show) age else 0f
         val b = bounds()
-        val k = memoKey(b[0], b[1], lane)
+        val e1 = thousandths(b[0])
+        val e2 = thousandths(b[1])
         val c = cached
-        if (k == key && c != null && c.hold == (hint == ZonesHint.Hold) && c.serial == serial && c.flapLabel == flapLabel) {
+        if (c != null && e1 == edge1 && e2 == edge2 && c.lane == lane && c.hold == (hint == ZonesHint.Hold) && c.serial == serial && c.flapLabel == flapLabel) {
             return if (c.age == flashAge) c else c.copy(age = flashAge).also { cached = it }
         }
-        key = k
+        edge1 = e1
+        edge2 = e2
         return ZonesHintUi(
-            key = k,
+            key = memoKey(b[0], b[1], lane),
             edges = listOf(b[0].toFloat(), b[1].toFloat()),
             flash = hint == ZonesHint.Show,
             hold = hint == ZonesHint.Hold,
@@ -153,8 +157,10 @@ class ZonesOverlay {
         /** JS `${b1.toFixed(3)}|${b2.toFixed(3)}|${lane}`. */
         fun memoKey(b1: Double, b2: Double, lane: Int): String = "${fixed3(b1)}|${fixed3(b2)}|$lane"
 
+        private fun thousandths(v: Double): Long = kotlin.math.round(v * 1000).toLong()
+
         private fun fixed3(v: Double): String {
-            val scaled = kotlin.math.round(v * 1000).toLong()
+            val scaled = thousandths(v)
             val neg = scaled < 0
             val a = kotlin.math.abs(scaled)
             val s = "${a / 1000}.${(a % 1000).toString().padStart(3, '0')}"

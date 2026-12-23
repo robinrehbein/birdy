@@ -85,6 +85,7 @@ class TableStrings(private val storage: KeyValueStore, deviceLanguage: String) :
     companion object {
         /** `{name}` -> params["name"]?.toString() ?: "" (i18n.js `t()`, meta.md §3.2). */
         fun substitute(s: String, params: Map<String, Any?>): String {
+            if ('{' !in s) return s
             val out = StringBuilder()
             var i = 0
             while (i < s.length) {

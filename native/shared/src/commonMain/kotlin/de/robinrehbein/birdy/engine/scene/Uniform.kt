@@ -25,7 +25,8 @@ sealed class Uniform {
  *  - [fragmentColor]: may modify `vec4 diffuseColor` and `vec3 totalEmissive` before lighting.
  *  - [fragmentOutput]: may modify `vec3 outgoingLight` after lighting, before fog.
  *
- * Programs are cached by [key]; two patches with the same key must have identical code.
+ * Programs are cached by [key]; two patches with the same key must have identical code. The
+ * backend keeps the [uniforms] entries it saw first: change their values, not the map.
  */
 class ShaderPatch(
     val key: String,

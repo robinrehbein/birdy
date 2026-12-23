@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.input.pointer.pointerInput
@@ -130,7 +131,7 @@ private fun BirdyScreens(state: UiState, strings: Strings, onCommand: (UiCommand
                     Menu.Achievements -> AchievementsScreen(state.achievements, strings, onCommand)
                 }
                 GameMode.Playing, GameMode.Dead -> {
-                    HudScreen(state, strings, onCommand)
+                    HudScreen(rememberHudState(state), strings, onCommand)
                     ZoneHintOverlay(state.zonesHint, sizeOf)
                     TutorialHandOverlay(state.tutorialHand, sizeOf)
                     PopupOverlay(state.popup, sizeOf)
@@ -183,6 +184,17 @@ private fun BirdyScreens(state: UiState, strings: Strings, onCommand: (UiCommand
         }
     }
 }
+
+/**
+ * [state] as of the last change of a value [HudScreen] shows, so that the HUD is skipped on the many
+ * frames that only advance a ripple, banner or toast. Every field the HUD reads must be listed here.
+ */
+@Composable
+private fun rememberHudState(state: UiState): UiState = remember(
+    state.mode, state.paused, state.comboMultiplier, state.feverActive, state.score, state.scorePop, state.zone,
+    state.zoneProgress, state.recordHint, state.runCoins, state.coinBump, state.power, state.powerActive,
+    state.powerEnding, state.lane,
+) { state }
 
 /**
  * Top-left utility chips outside active flight: Mute/Sound and Settings modal trigger.

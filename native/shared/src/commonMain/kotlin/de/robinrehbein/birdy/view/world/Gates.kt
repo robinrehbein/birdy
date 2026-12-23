@@ -241,7 +241,11 @@ internal class RowNodes(scene: Scene, pipes: PipeKit, haze: ShaderPatch, bankMat
     val bank = Mesh(RowCloudGeometry.all[0], bankMat, "bank")
     /** Palette index ([ZonePipes]) of this row's own fading pipes. */
     val fadeZone = Uniform.F(0f)
-    val fadeMat: StandardMaterial = pipes.newMaterial().apply { patch = ZonePipes.patch(haze, fadeZone) }
+    val fadeMat: StandardMaterial = pipes.newMaterial().apply {
+        patch = ZonePipes.patch(haze, fadeZone)
+        transparent = true
+        depthWrite = false
+    }
     private val fade = Node("fade").apply { visible = false }
     val lanes = WorldConst.LANES.map { x -> LaneNodes(x, pipes, fadeMat, fade) }
     val plants = WorldConst.LANES.map { x -> PlantNodes(x) }
@@ -264,9 +268,7 @@ internal class RowNodes(scene: Scene, pipes: PipeKit, haze: ShaderPatch, bankMat
 
     fun setFading(fading: Boolean, opacity: Float) {
         fade.visible = fading
-        fadeMat.transparent = fading
-        fadeMat.depthWrite = !fading
-        fadeMat.opacity = if (fading) opacity else 1f
+        fadeMat.opacity = opacity
     }
 }
 
