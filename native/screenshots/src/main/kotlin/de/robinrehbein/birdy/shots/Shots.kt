@@ -155,6 +155,17 @@ object Shots {
             g.run(1.5)
             shot("15-power-mini")
         },
+        // The last 1.5 s of a power-up: the ring around the bird blinks (here its "off" half).
+        Session { g ->
+            g.startRun()
+            g.run(5.0)
+            g.sim.debug.activatePower(PowerType.Mini)
+            g.run(7.0)
+            shot("34-mini-before-end")
+            g.run(2.0) { g.state.powerEnding(PowerType.Mini) }
+            g.run(1.0) { g.state.time * 4 % 1 >= 0.5 }
+            shot("34b-mini-ending")
+        },
         // Shield: the pickup ahead, the bubble with its HUD chip, and the pop on a blocked lane.
         Session { g ->
             g.startRun()

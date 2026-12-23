@@ -915,6 +915,7 @@ class GameSession(
                 audio.sfx(Sfx.PowerUp(e.type))
                 vibrate(18)
             }
+            is GameEvent.PowerEnding -> vibrate(12)
             is GameEvent.PowerDown -> {
                 audio.sfx(Sfx.PowerDown)
                 syncHype()
@@ -1129,7 +1130,7 @@ class GameSession(
             zone = s.zone,
             power = base.power.updated { (s.power(it) / sim.powerDuration(it)).toFloat().coerceIn(0f, 1f) },
             powerActive = base.powerActive.updated { s.power(it) > 0 },
-            powerEnding = base.powerEnding.updated { it.timed && s.power(it) > 0 && s.power(it) < 1.5 },
+            powerEnding = base.powerEnding.updated { s.powerEnding(it) },
             toast = toasts.visible,
             // Screen flashes (hit, shield, record glow) are off with reduced motion.
             flashAlpha = if (reducedMotion) 0f else flash.alpha,

@@ -5,6 +5,7 @@ import de.robinrehbein.birdy.game.GameEvent
 import de.robinrehbein.birdy.game.GapSpec
 import de.robinrehbein.birdy.game.GameMode
 import de.robinrehbein.birdy.game.PowerType
+import de.robinrehbein.birdy.game.Tuning
 import de.robinrehbein.birdy.meta.Achievements
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -74,6 +75,35 @@ class FeedbackWiringTest {
         assertEquals("feverEnd", h.ui.popup?.text)
         assertFalse(Sfx.PowerDown in h.audio.sfxLog)
         assertEquals("hype:true", h.audio.log.last { it.startsWith("hype:") })
+    }
+
+    @Test
+    fun aTimedPowerUpWarnsOnceBeforeItEnds() {
+        h.startRun()
+        for (type in PowerType.entries) {
+            h.sim.debug.activatePower(type)
+            h.frame()
+            h.state.power[type.ordinal] = if (type.timed) Tuning.POWER_ENDING_TIME + 0.1 else 1.0
+            h.haptics.calls.clear()
+            h.sim.clearTrack()
+            h.frame()
+            assertFalse(h.ui.powerEnding[type.ordinal])
+            var warnedAt = 0.0
+            var t = 0.0
+            while (t < 1.7) {
+                h.sim.clearTrack()
+                h.state.y = 5.0
+                h.state.vy = 0.0
+                h.frame()
+                if (12 in h.haptics.calls && warnedAt == 0.0) {
+                    warnedAt = h.state.power(type)
+                    assertTrue(h.ui.powerEnding[type.ordinal], "together with the HUD pill")
+                }
+                t += 1.0 / 60
+            }
+            assertEquals(if (type.timed) 1 else 0, h.haptics.calls.count { it == 12 }, "$type")
+            if (type.timed) assertEquals(Tuning.POWER_ENDING_TIME, warnedAt, 0.02)
+        }
     }
 
     @Test

@@ -175,6 +175,11 @@ Feedback only: scoring, coins, timers and the simulation's random sequence are u
   more. Popup `feverEnd` at the bird, falling embers and `powerdown()`; no sound while the star is
   active, where it would mean the star. A chain of 2 ends silently. A shield pop or a crash ends
   fever with its own feedback instead.
+- **Power-up about to end** (`PowerEnding`): emitted once when a timed power-up drops below
+  `POWER_ENDING_TIME` (1.5 s, the same limit as the blinking HUD pill). A 12 ms pulse, and the aura
+  around the bird blinks 4 times per second; with reduced motion it stays dimmed instead. The aura
+  precedence (star, magnet, mini) is unchanged, so a mini hidden behind a magnet ends with the pulse
+  and the pill only.
 
 ## 2. Renderer / scene / engine object setup (lines 61–154)
 

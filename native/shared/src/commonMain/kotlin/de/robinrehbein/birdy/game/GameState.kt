@@ -138,6 +138,9 @@ class GameState {
 
     fun power(type: PowerType): Double = power[type.ordinal]
 
+    /** A timed power-up in its last [Tuning.POWER_ENDING_TIME] seconds. */
+    fun powerEnding(type: PowerType): Boolean = type.timed && power(type) > 0 && power(type) < Tuning.POWER_ENDING_TIME
+
     /** `invincible()` (main.js:741). */
     val invincible: Boolean get() = power(PowerType.Star) > 0 || grace > 0 || god
 

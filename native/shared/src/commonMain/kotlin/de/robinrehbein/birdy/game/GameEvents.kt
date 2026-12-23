@@ -27,6 +27,8 @@ sealed class GameEvent {
     ) : GameEvent()
     /** `activatePower`: `sfx.powerup()`, 24-particle burst; star also `music.setHype(true)`. */
     data class PowerUp(val type: PowerType) : GameEvent()
+    /** A timed power-up entered its last [Tuning.POWER_ENDING_TIME] seconds (native addition): short pulse, blinking aura. */
+    data class PowerEnding(val type: PowerType) : GameEvent()
     /** Timer ran out: `sfx.powerdown()`; star also `music.setHype(false)`, `bird.setGlow(null)`. */
     data class PowerDown(val type: PowerType) : GameEvent()
     /** The shield absorbed an otherwise fatal hit ([cause]) and is gone (native addition). */
