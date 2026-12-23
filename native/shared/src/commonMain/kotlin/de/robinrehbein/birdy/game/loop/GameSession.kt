@@ -546,6 +546,8 @@ class GameSession(
     private fun visibility(visible: Boolean) {
         val s = sim.state
         if (!visible) {
+            // Android may kill the process from here on without another call.
+            if (sim.hasUnsavedRun) savePendingRun()
             runCatching { reminders.onBackground() }
             if (s.mode == GameMode.Playing) sim.setPaused(true) else audio.setSuspended(true)
         } else {

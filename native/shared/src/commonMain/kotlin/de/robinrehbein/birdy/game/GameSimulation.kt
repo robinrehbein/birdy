@@ -332,10 +332,14 @@ class GameSimulation(
         emit(GameEvent.PauseChanged(paused))
     }
 
-    /** Leaving a run before its game over still counts it; the tutorial and one that never took off are no run. */
+    /** A run that counts and is not saved yet; the tutorial and one that never took off are no run. */
+    internal val hasUnsavedRun: Boolean
+        get() = (state.mode == GameMode.Playing || state.mode == GameMode.Dead) && state.runTime > 0 && !state.tutorialActive
+
+    /** Leaving a run before its game over still counts it. */
     private fun saveAbandonedRun() {
         val s = state
-        if ((s.mode != GameMode.Playing && s.mode != GameMode.Dead) || s.runTime <= 0 || s.tutorialActive) return
+        if (!hasUnsavedRun) return
         s.run = currentRun()
         val result = progress.finishRun(s.run)
         emit(GameEvent.RunAbandoned(RunSummary(s.score, result.creditedCoins ?: s.coins, s.runTime, s.zone, null, result)))

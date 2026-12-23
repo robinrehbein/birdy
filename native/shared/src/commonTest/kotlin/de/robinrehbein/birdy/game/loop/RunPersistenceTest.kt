@@ -188,6 +188,167 @@ class RunPersistenceTest {
         assertEquals("2026-W01", h.ui.league?.pendingReward?.weekKey)
     }
 
+    // --- process killed in the background ---
+
+    /** As MainActivity.onPause does: at once, no further frame runs. */
+    private fun background(h: LoopHarness) = h.game.handleWhileStopped(UiCommand.AppVisible(false))
+
+    private fun flying(day: LocalDay = LocalDay(2026, 1, 1)): LoopHarness {
+        val h = LoopHarness(ads = AllAds(), day = day)
+        h.startRun()
+        h.frame()
+        h.state.score = 25
+        h.state.coins = 12
+        return h
+    }
+
+    private fun crash(h: LoopHarness) {
+        h.sim.debug.setGod(false)
+        h.sim.clearTrack()
+        h.state.lastGateZ = -1000.0
+        h.state.y = 5.0
+        h.sim.debug.scriptedRow(-0.5, listOf(null, null, null))
+    }
+
+    /** The process of [h] dies now: the next launch credits the run, the one after that nothing more. */
+    private fun assertCreditedOnce(h: LoopHarness, score: Int = 25, coins: Int = 12) {
+        assertEquals(6, h.progress.data.value.runs, "not credited while the run can still go on")
+        val again = relaunchOn(h)
+        val d = again.progress.data.value
+        assertEquals(score, d.best)
+        assertEquals(7, d.runs)
+        assertEquals(coins, d.stats.coinsTotal)
+        assertEquals(score, again.ui.league?.playerScore)
+        assertNull(d.pendingRun)
+        val third = relaunchOn(again).progress.data.value
+        assertEquals(7, third.runs)
+        assertEquals(d.coins, third.coins)
+    }
+
+    @Test
+    fun aRunKilledInTheBackgroundIsCreditedAtTheNextLaunch() {
+        val h = flying()
+        background(h)
+        assertTrue(h.state.paused)
+        assertCreditedOnce(h)
+    }
+
+    @Test
+    fun aPausedRunKilledInTheBackgroundIsCreditedAtTheNextLaunch() {
+        val h = flying()
+        h.post(UiCommand.SetPaused(true))
+        background(h)
+        assertCreditedOnce(h)
+    }
+
+    @Test
+    fun progressAfterAReviveSurvivesTheProcess() {
+        val h = inReviveAd()
+        background(h) // the ad covers the game
+        h.post(UiCommand.AppVisible(true))
+        h.post(UiCommand.RewardResult(RewardKind.Revive, true))
+        h.state.score = 40
+        h.state.coins = 21
+        background(h)
+        assertCreditedOnce(h, score = 40, coins = 21)
+    }
+
+    @Test
+    fun theDeathFreezeAndTheReviveOfferSurviveTheProcess() {
+        val h = flying()
+        crash(h)
+        while (h.state.mode == GameMode.Playing) h.frame()
+        assertEquals(GameMode.Dead, h.state.mode)
+        background(h)
+        assertCreditedOnce(h)
+
+        h.post(UiCommand.AppVisible(true))
+        h.frames(0.8)
+        assertNotNull(h.state.revive)
+        background(h)
+        assertCreditedOnce(h)
+
+        h.post(UiCommand.AppVisible(true))
+        h.post(UiCommand.Back) // declines
+        assertEquals(GameMode.Over, h.state.mode)
+        assertEquals(7, h.progress.data.value.runs)
+        assertEquals(h.progress.data.value, relaunchOn(h).progress.data.value)
+    }
+
+    @Test
+    fun aRunThatGoesOnIsCreditedByItsOwnEndOnly() {
+        val h = flying(SUNDAY)
+        background(h)
+        h.clock.day = MONDAY
+        h.post(UiCommand.AppVisible(true))
+        h.post(UiCommand.Resume)
+        h.state.score = 30
+        h.state.coins = 20
+        h.sim.showGameOver()
+        h.frame()
+        val d = h.progress.data.value
+        assertEquals(7, d.runs)
+        assertEquals(30, d.best)
+        assertEquals(20, d.stats.coinsTotal)
+        assertNull(d.pendingRun)
+        assertNull(d.pendingRunWeek)
+        assertEquals(30, h.ui.league?.playerScore)
+        assertNull(h.ui.league?.pendingReward)
+        val again = relaunchOn(h).progress.data.value
+        assertEquals(7, again.runs)
+        assertEquals(d.coins, again.coins)
+    }
+
+    @Test
+    fun leavingAResumedRunLeavesNothingPendingForTheNextOne() {
+        val h = flying()
+        background(h)
+        h.post(UiCommand.AppVisible(true))
+        h.post(UiCommand.GoToMenu)
+        assertNull(h.progress.data.value.pendingRun)
+        h.post(UiCommand.Play)
+        background(h) // the new run still hovers
+        assertNull(h.progress.data.value.pendingRun)
+        assertEquals(7, relaunchOn(h).progress.data.value.runs)
+    }
+
+    @Test
+    fun aFinishedRunIsNotStoredAgain() {
+        val h = flying()
+        h.sim.showGameOver()
+        h.frame()
+        h.post(UiCommand.RequestRewardedAd(RewardKind.DoubleCoins))
+        val before = h.progress.data.value
+        background(h) // the x2 ad covers the game over
+        assertEquals(before, h.progress.data.value)
+        h.post(UiCommand.AppVisible(true))
+        h.post(UiCommand.RewardResult(RewardKind.DoubleCoins, true))
+        background(h)
+        val d = h.progress.data.value
+        assertEquals(before.coins + 12, d.coins)
+        val again = relaunchOn(h).progress.data.value
+        assertEquals(d.runs, again.runs)
+        assertEquals(d.coins, again.coins)
+    }
+
+    @Test
+    fun menuHoverAndTutorialStoreNoRun() {
+        val h = LoopHarness()
+        background(h)
+        assertNull(h.progress.data.value.pendingRun)
+        h.post(UiCommand.AppVisible(true))
+        h.post(UiCommand.Play)
+        background(h)
+        assertNull(h.progress.data.value.pendingRun)
+
+        val first = LoopHarness(progressJson = "{}")
+        first.post(UiCommand.Touch(0.5f, 0.7f))
+        first.frames(0.2)
+        assertTrue(first.state.tutorialActive && first.state.runTime > 0)
+        background(first)
+        assertNull(first.progress.data.value.pendingRun)
+    }
+
     private companion object {
         /** Last day of 2026-W01 and first day of 2026-W02. */
         val SUNDAY = LocalDay(2026, 1, 4)
