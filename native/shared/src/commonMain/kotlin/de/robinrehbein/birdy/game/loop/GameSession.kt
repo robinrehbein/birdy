@@ -48,6 +48,7 @@ import de.robinrehbein.birdy.platform.BillingStatus
 import de.robinrehbein.birdy.platform.PlatformServices
 import de.robinrehbein.birdy.platform.ReviewGate
 import de.robinrehbein.birdy.platform.RewardKind
+import de.robinrehbein.birdy.platform.StorageKeys
 import de.robinrehbein.birdy.platform.ads.InterstitialPacing
 import de.robinrehbein.birdy.platform.purchase.ProductIds
 import de.robinrehbein.birdy.view.FrameInfo
@@ -144,7 +145,12 @@ class GameSession(
     /** Game-over "coins x2": used for this game over / ad in flight with the coins it will double. */
     private var doubleCoinsUsed = false
     private var doubleCoinsPending = 0
-    private var startBoostArmed = false
+    /** Paid for with an ad, so it is stored until a run uses it. */
+    private var startBoostArmed = services.storage.getString(StorageKeys.START_BOOST) == "1"
+        set(value) {
+            field = value
+            services.storage.putString(StorageKeys.START_BOOST, if (value) "1" else "0")
+        }
     private var settingsOpen = false
     private var leagueOpen = false
     private var missionsOpen = false
