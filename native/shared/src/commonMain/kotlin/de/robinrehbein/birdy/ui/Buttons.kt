@@ -1,5 +1,6 @@
 package de.robinrehbein.birdy.ui
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.animateFloatAsState
@@ -17,6 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -53,6 +57,15 @@ enum class ButtonStyle(
     CoinPack(BirdyColors.Green, 12, 6, 4),
 }
 
+/** Smallest height of anything meant to be tapped. */
+internal val MinTouchTarget = 44.dp
+
+/**
+ * Layout probe for UI tests: when provided, every [GameButton] reports its label and coordinates.
+ * `null` (the default) adds nothing to the button.
+ */
+internal val LocalButtonProbe = staticCompositionLocalOf<((String, LayoutCoordinates) -> Unit)?> { null }
+
 /**
  * Tactile 3D lip button with spring scale-bounce on tap and subtle top gloss highlight.
  */
@@ -76,9 +89,12 @@ fun GameButton(
     )
     val bg = if (enabled) style.bg else style.disabledBg ?: style.bg
     val shape = RoundedCornerShape(14.dp)
+    val probe = LocalButtonProbe.current
     Box(
         modifier
+            .then(if (probe != null) Modifier.onGloballyPositioned { probe(label, it) } else Modifier)
             .graphicsLayer { scaleX = pressScale; scaleY = pressScale }
+            .heightIn(min = MinTouchTarget)
             .alpha(if (enabled) 1f else style.disabledAlpha)
             .clickable(interaction, indication = null, enabled = enabled, onClick = onClick),
         propagateMinConstraints = true,

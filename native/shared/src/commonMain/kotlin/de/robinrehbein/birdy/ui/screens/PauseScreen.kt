@@ -1,5 +1,7 @@
 package de.robinrehbein.birdy.ui.screens
 
+import androidx.compose.foundation.layout.heightIn
+import de.robinrehbein.birdy.ui.MinTouchTarget
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -62,6 +64,7 @@ fun PauseScreen(state: UiState, strings: Strings, onCommand: (UiCommand) -> Unit
                 Modifier
                     .fillMaxWidth()
                     .padding(bottom = 12.dp)
+                    .heightIn(min = MinTouchTarget)
                     .background(if (state.muted) BirdyColors.PanelInset else BirdyColors.MissionDone, RoundedCornerShape(12.dp))
                     .border(2.5.dp, BirdyColors.Ink, RoundedCornerShape(12.dp))
                     .clickable { onCommand(UiCommand.SetMuted(!state.muted)) }

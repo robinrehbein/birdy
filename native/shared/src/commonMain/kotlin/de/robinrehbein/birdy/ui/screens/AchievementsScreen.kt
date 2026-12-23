@@ -1,5 +1,6 @@
 package de.robinrehbein.birdy.ui.screens
 
+import de.robinrehbein.birdy.ui.InkText
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -41,6 +42,8 @@ import de.robinrehbein.birdy.ui.RichText
 fun AchievementsScreen(ui: AchievementsUi, strings: Strings, onCommand: (UiCommand) -> Unit, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.fillMaxSize()) {
         val listMax = maxHeight * 0.5f
+        // Leaves the corner chips and the two-line title free on short screens.
+        val panelMax = maxHeight - 170.dp
         MenuLayout(
             menu = Menu.Achievements,
             onCommand = onCommand,
@@ -49,8 +52,8 @@ fun AchievementsScreen(ui: AchievementsUi, strings: Strings, onCommand: (UiComma
                 OutlinedText(ui.countText, size = 20.sp, thickness = 2.dp, down = 2.dp)
             },
         ) { frame ->
-            Panel(frame) {
-                LazyColumn(Modifier.fillMaxWidth().padding(bottom = 8.dp).heightIn(max = listMax)) {
+            Panel(frame.heightIn(max = panelMax)) {
+                LazyColumn(Modifier.weight(1f, fill = false).fillMaxWidth().padding(bottom = 8.dp).heightIn(max = listMax)) {
                     items(ui.list, key = { it.id }) { AchievementRow(it) }
                 }
                 GameButton(strings.t("back"), { onCommand(UiCommand.OpenAchievements(false)) }, Modifier.fillMaxWidth(), ButtonStyle.Secondary)
@@ -73,7 +76,7 @@ private fun AchievementRow(a: AchievementUi) {
     ) {
         if (a.done) GameIcon(a.icon, size = 24.dp) else GameIcon("lock", size = 24.dp)
         Column(Modifier.weight(1f).padding(horizontal = 8.dp)) {
-            OutlinedText(a.name, size = 15.sp, thickness = 1.dp)
+            InkText(a.name, size = 15.sp)
             RichText(a.text, size = 12.sp)
             if (a.skinReward != null) RichText(a.skinReward, size = 12.sp, color = BirdyColors.RareTag)
             ProgressBar(a.percent, Modifier.fillMaxWidth().padding(top = 2.dp))
@@ -82,7 +85,7 @@ private fun AchievementRow(a: AchievementUi) {
             GameIcon("check", size = 20.dp)
         } else {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                OutlinedText("+${a.reward}", size = 14.sp, thickness = 1.dp)
+                InkText("+${a.reward}", size = 14.sp)
                 CoinIcon(14.dp)
             }
         }

@@ -1,5 +1,9 @@
 package de.robinrehbein.birdy.ui.screens
 
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import de.robinrehbein.birdy.ui.ModalPadding
+import de.robinrehbein.birdy.ui.InkText
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -349,7 +353,7 @@ internal fun MissionsModal(
         Scrim(Modifier.fillMaxSize())
         Panel(
             Modifier
-                .padding(16.dp)
+                .padding(ModalPadding)
                 .clickable(remember { MutableInteractionSource() }, indication = null) {},
             padV = 18.dp,
         ) {
@@ -364,7 +368,13 @@ internal fun MissionsModal(
                     center = true,
                 )
             }
-            Column(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                Modifier
+                    .weight(1f, fill = false)
+                    .fillMaxWidth()
+                    .padding(bottom = 12.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 for (m in missions) MissionRow(m)
             }
             GameButton(strings.t("back"), onDismiss, Modifier.fillMaxWidth(), ButtonStyle.Secondary)
@@ -400,7 +410,7 @@ internal fun MissionRow(m: MissionUi, modifier: Modifier = Modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (m.done) GameIcon("check", size = 16.dp, modifier = Modifier.padding(end = 4.dp))
             RichText(m.text, Modifier.weight(1f).padding(end = 8.dp), size = 14.sp)
-            OutlinedText("+${m.reward}", size = 15.sp, thickness = 0.dp, down = 2.dp)
+            InkText("+${m.reward}", size = 15.sp)
         }
         ProgressBar(m.percent, Modifier.fillMaxWidth())
     }

@@ -61,6 +61,12 @@ fun OutlinedText(
     }
 }
 
+/** Solid ink display text for light surfaces; the outline style is for the 3D scene and saturated buttons. */
+@Composable
+fun InkText(text: String, modifier: Modifier = Modifier, size: TextUnit = 16.sp, color: Color = BirdyColors.Ink) {
+    BasicText(text, modifier, style = TextStyle(fontFamily = displayFont(), fontSize = size, color = color))
+}
+
 /** `text-shadow: 0 N 0 ink` only: the drop shadow buttons and chips use (no side strokes). */
 @Composable
 fun ShadowText(
