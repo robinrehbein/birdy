@@ -29,6 +29,8 @@ sealed class GameEvent {
     data class PowerUp(val type: PowerType) : GameEvent()
     /** Timer ran out: `sfx.powerdown()`; star also `music.setHype(false)`, `bird.setGlow(null)`. */
     data class PowerDown(val type: PowerType) : GameEvent()
+    /** The shield absorbed an otherwise fatal hit ([cause]) and is gone (native addition). */
+    data class ShieldPopped(val cause: DeathCause) : GameEvent()
     /** `nearMiss()`: coin bump, `sfx.near(chain - 1)`, "Knapp!" popup (×multiplier if > 1), particles. */
     data class NearMiss(
         val chain: Int,

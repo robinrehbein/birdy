@@ -66,6 +66,12 @@ class Aura {
                 color.setHex(0xc58bff)
                 Look(0.85, size * (1.5 + 0.15 * sin(time * 8)))
             }
+            // Not picked by [kindFor]: the shield has its own [ShieldBubble], which can be up
+            // together with any ring. A calm ring in its colour keeps this exhaustive.
+            PowerType.Shield -> {
+                color.setHex(kind.color)
+                Look(0.6, size * 1.25)
+            }
         }
     }
 }

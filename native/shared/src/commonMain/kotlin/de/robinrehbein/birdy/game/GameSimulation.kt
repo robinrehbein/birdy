@@ -261,6 +261,8 @@ class GameSimulation(
         s.vy = 0.0
         s.hold = true
         s.grace = Tuning.REVIVE_GRACE
+        // A shield touched in the very frame of the crash doesn't carry over.
+        s.power[PowerType.Shield.ordinal] = 0.0
         s.pose.rotX = 0.0
         s.pose.rotZ = 0.0
         s.pose.visible = true
@@ -573,6 +575,12 @@ class GameSimulation(
     /** `activatePower(type)`. */
     fun activatePower(type: PowerType) {
         val s = state
+        if (type == PowerType.Shield && s.power(type) > 0) {
+            // Only one shield at a time: a second one pays coins instead.
+            s.coins += Tuning.SHIELD_BONUS
+            emit(GameEvent.CoinCollected(s.coins, s.x, s.y, 0.0, Tuning.SHIELD_BONUS))
+            emit(GameEvent.Toast("shieldBonus", mapOf("n" to Tuning.SHIELD_BONUS)))
+        }
         s.power[type.ordinal] = powerDuration(type)
         addToRun { it.copy(powerups = it.powerups + 1) }
         checkMissions()

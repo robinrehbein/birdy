@@ -55,6 +55,7 @@ import de.robinrehbein.birdy.meta.Strings
 import de.robinrehbein.birdy.ui.BirdyColors
 import de.robinrehbein.birdy.ui.CoinIcon
 import de.robinrehbein.birdy.ui.GameIcon
+import de.robinrehbein.birdy.ui.IconStyle
 import de.robinrehbein.birdy.ui.OutlinedText
 import de.robinrehbein.birdy.ui.RichText
 import de.robinrehbein.birdy.ui.displayFont
@@ -256,6 +257,20 @@ private fun PowerPill(power: PowerType, remaining: Float, ending: Boolean) {
         PowerType.Star -> BirdyColors.Gold
         PowerType.Magnet -> BirdyColors.Danger
         PowerType.Mini -> BirdyColors.Purple
+        PowerType.Shield -> BirdyColors.RealMoney
+    }
+    if (!power.timed) {
+        // Stays until used: an icon chip in the power-up's colour, no timer bar.
+        Box(
+            Modifier
+                .padding(vertical = 2.dp)
+                .background(BirdyColors.Ink.copy(alpha = 0.65f), RoundedCornerShape(50))
+                .border(2.5.dp, barColor, RoundedCornerShape(50))
+                .padding(6.dp),
+        ) {
+            GameIcon(power.icon, size = 26.dp, style = IconStyle.Sticker)
+        }
+        return
     }
     Row(
         Modifier

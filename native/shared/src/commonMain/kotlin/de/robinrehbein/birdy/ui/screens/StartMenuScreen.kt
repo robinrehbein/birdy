@@ -159,7 +159,7 @@ fun StartMenuScreen(
             if (ui.firstRuns) {
                 Panel(Modifier.fillMaxWidth(), padH = 16.dp, padV = 14.dp) {
                     RichText(strings.t("howto"), size = 14.sp, font = bodyFont(), center = true)
-                    RichText(strings.t("legend"), Modifier.padding(top = 6.dp), size = 12.sp, center = true)
+                    RichText("${strings.t("legend")} · ${strings.t("legendShield")}", Modifier.padding(top = 6.dp), size = 12.sp, center = true)
                 }
             } else {
                 // Contextual Gift / Daily Box / Start-Boost pills

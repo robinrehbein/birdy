@@ -144,6 +144,26 @@ function buzz(ms) {
   (flap/impact feedback). Documented here because it's defined here.
 - Porting: Android `Vibrator`/`VibratorManager` `.vibrate(VibrationEffect.createOneShot(ms, DEFAULT_AMPLITUDE))`, gated the same way on a mute/haptics flag, behind the `Haptics` platform interface.
 
+### 1.3 Native addition: shield power-up (not in main.js)
+
+`PowerType.Shield` (`id = "shield"`, colour `0x29b6f6`, icon `shield`) is the fourth entry. The
+golden fixtures stay frozen at the original three; tests compare only those.
+
+- **Untimed** (`timed = false`): `power[Shield]` is a charge (1 = held), never counted down by
+  `updatePowers`, no `PowerDown`. The HUD shows an icon chip without a timer bar. It resets with
+  the other powers (new run, menu); a revive also starts without one.
+- **Absorb** (`absorbHit`, `game/sim/RunProgress.kt`): asked only where the bird would die and is
+  not `invincible()`, so star, star grace and `god` never use it up. Consumes the charge, sets
+  `grace = SHIELD_GRACE` (0.8 s), ends the near-miss chain, 0.06 s hit-stop, 0.25 shake, emits
+  `ShieldPopped(cause)`. `die()` never runs, so there is no revive offer and no `lastRun`.
+  A ground hit also bounces (`FLAP_VELOCITY * 0.9`). The row still scores, as with the star.
+- **Why 0.8 s**: a row is at most about 3.7 units deep (0.2 s at speed 18) and rows are at least
+  1.1 s apart (`spacing / baseSpeed`), so the grace always clears the hit row and always ends before
+  the next one.
+- **Second shield while held**: +`SHIELD_BONUS` (5) coins and a toast; it does not stack.
+- **Spawning**: `placePickup` draws uniformly from all four types, so each now has a 1/4 share.
+- No shop upgrade: there is no duration to extend.
+
 ## 2. Renderer / scene / engine object setup (lines 61–154)
 
 Executed once at module load (before any menu is shown).

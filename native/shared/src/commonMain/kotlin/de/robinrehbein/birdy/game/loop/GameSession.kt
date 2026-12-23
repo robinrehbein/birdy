@@ -838,6 +838,13 @@ class GameSession(
                 audio.sfx(Sfx.PowerDown)
                 syncHype()
             }
+            is GameEvent.ShieldPopped -> {
+                audio.sfx(Sfx.ShieldPop)
+                syncHype()
+                flash.hit(0.25)
+                val p = rig.project(s.x, s.y + 1.2, 0.0)
+                hud.popup(t("shieldSaved"), p[0], p[1])
+            }
             is GameEvent.NearMiss -> {
                 coinBump++
                 audio.sfx(Sfx.Near(e.chain - 1))
@@ -1036,7 +1043,7 @@ class GameSession(
             zone = s.zone,
             power = if (power == base.power) base.power else power,
             powerActive = PowerType.entries.map { s.power(it) > 0 },
-            powerEnding = PowerType.entries.map { s.power(it) > 0 && s.power(it) < 1.5 },
+            powerEnding = PowerType.entries.map { it.timed && s.power(it) > 0 && s.power(it) < 1.5 },
             toast = toasts.visible,
             flashAlpha = flash.alpha,
             recordFx = recordGlow.progress,

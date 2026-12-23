@@ -42,6 +42,9 @@ object Bursts {
     /** main.js:1584 power-up picked up. */
     fun powerUp(type: PowerType) = EmitOptions(count = 24, colors = listOf(type.color, 0xffffff), speed = 7.0, size = 0.13, life = 0.6, gravity = 0.0)
 
+    /** Shards of the shield bubble when it absorbs a hit (native addition). */
+    val shieldPop = EmitOptions(count = 32, colors = listOf(PowerType.Shield.color, 0xb3e5fc, 0xffffff), speed = 9.0, size = 0.15, life = 0.6, gravity = -5.0)
+
     /** main.js:1756 coin collected. */
     val coin = EmitOptions(count = 8, colors = listOf(0xfff176, 0xffd400, 0xffffff), speed = 5.0, size = 0.1, life = 0.45, gravity = 0.0)
 

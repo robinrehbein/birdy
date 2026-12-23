@@ -28,6 +28,7 @@ class PickupVisual(val type: PowerType, rimGeometry: Geometry = sharedRim()) {
         PowerType.Star -> buildStar()
         PowerType.Magnet -> buildMagnet()
         PowerType.Mini -> buildMushroom()
+        PowerType.Shield -> buildShield()
     }.apply { scale.setScalar(1.7f) }
     val bubble = Mesh(
         Primitives.sphere(1.15, 16, 12),
@@ -105,6 +106,22 @@ class PickupVisual(val type: PowerType, rimGeometry: Geometry = sharedRim()) {
         return g
     }
 
+    /** Native addition: a blue heater shield with a white border and a raised gold emblem on both faces. */
+    private fun buildShield(): Node {
+        val g = Node("shield")
+        val plate = { scale: Double, depth: Double, color: Int, glow: Int ->
+            Mesh(
+                Primitives.extrude(
+                    shieldShape(scale),
+                    ExtrudeOptions(depth = depth, bevelEnabled = true, bevelThickness = 0.04, bevelSize = 0.04, bevelSegments = 1),
+                ).center(),
+                mat(color).apply { emissive.setHex(glow) },
+            )
+        }
+        g.add(plate(1.0, 0.12, 0xffffff, 0x444444), plate(0.8, 0.2, 0x1e88e5, 0x0a2a55), plate(0.42, 0.27, 0xffd400, 0x664400))
+        return g
+    }
+
     companion object {
         /** `[theta, phi]` of the five cap dots. */
         private val MUSHROOM_DOTS = listOf(0.0 to 0.3, 1.3 to 1.0, 2.8 to 0.9, 4.4 to 1.0, 5.6 to 0.95)
@@ -123,6 +140,17 @@ class PickupVisual(val type: PowerType, rimGeometry: Geometry = sharedRim()) {
                 val a = i / 10.0 * PI * 2 + PI / 2
                 if (i == 0) shape.moveTo(cos(a) * r, sin(a) * r) else shape.lineTo(cos(a) * r, sin(a) * r)
             }
+            shape.closePath()
+            return shape
+        }
+
+        /** Heater-shield outline, about 0.9 high at [k] = 1, pointed at the bottom. */
+        fun shieldShape(k: Double): Shape {
+            val shape = Shape()
+            val half = listOf(0.0 to 0.46, 0.38 to 0.34, 0.38 to 0.0, 0.26 to -0.26, 0.0 to -0.48)
+            shape.moveTo(half[0].first * k, half[0].second * k)
+            for ((x, y) in half.drop(1)) shape.lineTo(x * k, y * k)
+            for ((x, y) in half.subList(1, half.size - 1).asReversed()) shape.lineTo(-x * k, y * k)
             shape.closePath()
             return shape
         }

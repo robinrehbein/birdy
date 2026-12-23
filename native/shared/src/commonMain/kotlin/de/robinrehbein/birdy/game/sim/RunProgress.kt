@@ -1,5 +1,6 @@
 package de.robinrehbein.birdy.game.sim
 
+import de.robinrehbein.birdy.game.DeathCause
 import de.robinrehbein.birdy.game.GameEvent
 import de.robinrehbein.birdy.game.GameMode
 import de.robinrehbein.birdy.game.GameSimulation
@@ -70,6 +71,7 @@ internal fun GameSimulation.nearMiss() {
 internal fun GameSimulation.updatePowers(dt: Double) {
     val s = state
     for (type in PowerType.entries) {
+        if (!type.timed) continue
         val left = s.power[type.ordinal]
         if (left <= 0) continue
         s.power[type.ordinal] = max(0.0, left - dt)
@@ -80,6 +82,24 @@ internal fun GameSimulation.updatePowers(dt: Double) {
         }
     }
     s.grace = max(0.0, s.grace - dt)
+}
+
+/**
+ * An otherwise fatal hit: an active shield takes it and pops, leaving [Tuning.SHIELD_GRACE] seconds
+ * of the star's grace. False without a shield (the caller lets the bird die). Callers only ask
+ * while the bird is not [de.robinrehbein.birdy.game.GameState.invincible], so star and grace never use up the shield.
+ */
+internal fun GameSimulation.absorbHit(cause: DeathCause): Boolean {
+    val s = state
+    if (s.mode != GameMode.Playing || s.power(PowerType.Shield) <= 0) return false
+    s.power[PowerType.Shield.ordinal] = 0.0
+    s.grace = Tuning.SHIELD_GRACE
+    s.nearChain = 0
+    s.hitStop = Tuning.SHIELD_HIT_STOP
+    s.shake = Tuning.SHIELD_SHAKE
+    emit(GameEvent.Buzz(45))
+    emit(GameEvent.ShieldPopped(cause))
+    return true
 }
 
 internal val GameSimulation.isPlaying: Boolean get() = state.mode == GameMode.Playing

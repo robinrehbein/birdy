@@ -28,6 +28,12 @@ internal fun assertRounded(expected: Double, actual: Double, msg: String) =
     assertTrue(abs(expected - actual) <= 5.1e-7, "$msg: expected $expected, got $actual")
 
 class FormulaGoldenTest {
+    /**
+     * The fixtures are frozen dumps of the former JS game, which only had these three power-ups.
+     * Native additions (the shield) are not in them and are covered by ShieldTest.
+     */
+    private val jsPowerTypes = listOf(PowerType.Star, PowerType.Magnet, PowerType.Mini)
+
     private fun powerType(id: String) = PowerType.entries.first { it.id == id }
 
     @Test
@@ -57,7 +63,7 @@ class FormulaGoldenTest {
             assertEquals(row.d("duration"), Tuning.powerDuration(powerType(row.o("type").jsonPrimitive.content), row.i("level")))
         }
         for (row in a.arr("magnetRangeRows")) assertEquals(row.d("magnetRange"), Tuning.magnetRange(row.i("level")))
-        for (t in PowerType.entries) {
+        for (t in jsPowerTypes) {
             assertEquals(a.o("baseDurations").d(t.id), t.baseDuration)
             assertEquals(a.o("upgradeBonus").d(t.id), Tuning.upgradeBonus(t))
         }
@@ -81,7 +87,7 @@ class FormulaGoldenTest {
     @Test
     fun constantsMainB() {
         val c = Golden.json("main-b-constants.json")
-        for (t in PowerType.entries) assertEquals(c.o("UPGRADE_BONUS").d(t.id), Tuning.upgradeBonus(t))
+        for (t in jsPowerTypes) assertEquals(c.o("UPGRADE_BONUS").d(t.id), Tuning.upgradeBonus(t))
         assertEquals(c.d("MAGNET_RANGE"), Tuning.MAGNET_RANGE)
         assertEquals(c.d("STAR_SPEED_BOOST"), Tuning.STAR_SPEED_BOOST)
         assertEquals(c.d("GRACE_TIME"), Tuning.GRACE_TIME)
@@ -194,7 +200,7 @@ class FormulaGoldenTest {
             assertEquals(s.d("k"), k, "k(${s.d("z")})")
             assertEquals(s.b("visible"), k > 0)
         }
-        for (t in PowerType.entries) {
+        for (t in jsPowerTypes) {
             assertEquals(g.o("perTypeDurationSeconds").d(t.id), t.baseDuration)
             assertEquals(g.o("colorHex").i(t.id), t.color)
         }
