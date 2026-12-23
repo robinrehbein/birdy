@@ -547,8 +547,9 @@ class GameSession(
         if (!visible) {
             runCatching { reminders.onBackground() }
             if (s.mode == GameMode.Playing) sim.setPaused(true) else audio.setSuspended(true)
-        } else if (!s.paused) {
-            audio.setSuspended(false)
+        } else {
+            runCatching { reminders.onForeground() }
+            if (!s.paused) audio.setSuspended(false)
         }
     }
 
