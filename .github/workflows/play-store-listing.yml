@@ -1,0 +1,64 @@
+name: Upload Birdy Play Store listing
+
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Validate listing texts and PNG assets without uploading to Google Play'
+        required: false
+        default: false
+        type: boolean
+      upload_texts:
+        description: 'Upload localized title, short & full descriptions'
+        required: false
+        default: true
+        type: boolean
+      upload_images:
+        description: 'Upload icon, feature graphics, and 7 screenshots per locale'
+        required: false
+        default: true
+        type: boolean
+      changes_not_sent_for_review:
+        description: 'Commit edit without sending immediately for review (use if Play Console requires it)'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: play-store-listing
+  cancel-in-progress: false
+
+jobs:
+  upload-listing:
+    if: vars.PLAY_PUBLISH_ENABLED == 'true' || inputs.dry_run == true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Google Play API dependencies
+        if: ${{ !inputs.dry_run }}
+        run: python3 -m pip install 'google-auth>=2,<3' 'requests>=2,<3'
+      - name: Validate and upload Play Store listing
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          args=()
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            args+=(--dry-run)
+          fi
+          if [ "${{ inputs.upload_texts }}" != "true" ]; then
+            args+=(--skip-texts)
+          fi
+          if [ "${{ inputs.upload_images }}" != "true" ]; then
+            args+=(--skip-images)
+          fi
+          if [ "${{ inputs.changes_not_sent_for_review }}" = "true" ]; then
+            args+=(--changes-not-sent-for-review)
+          fi
+          python3 scripts/upload_play_listing.py "${args[@]}"

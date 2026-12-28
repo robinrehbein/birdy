@@ -1,0 +1,37 @@
+{
+  "packageName": "de.robinrehbein.birdy",
+  "locales": {
+    "de-DE": {
+      "title": "Birdy – Wischen & Fliegen",
+      "shortDescription": "Wischen, ausweichen, durchfliegen – ein Ein-Finger-Flieger in Low-Poly-3D.",
+      "fullDescription": "Flieg so weit du kannst! Birdy ist ein bunter Ein-Finger-Arcade-Flieger in Low-Poly-3D.\n\n👆 Wischen genügt: Wische nach links oder rechts, um die Spur zu wechseln – tippe irgendwo oder wische nach oben, um zu flattern. Ein Zielring zeigt dir, ob du durch die nächste Lücke passt.\n\n🌳 Vier Zonen: Fliege vom Stadtpark in den Herbstwald, durch den Canyon bis in den Blütenhain – jede Zone mit eigener Tageszeit, eigener Musik und eigenen Hindernissen: wandernde und atmende Lücken und grimmige Stachelkakteen, die im Takt aus den Röhren springen.\n\n🌈 Power-ups: Regenbogen-Unverwundbarkeit, Münz-Magnet und Mini-Vogel.\n\n✨ Knapp! Fliege haarscharf an den Röhren vorbei und hole dir Bonus-Münzen.\n\n🎩 Bau deinen Vogel: In der Vogel-Werkstatt kombinierst du Farben, Muster, Hüte, Brillen und Schnäbel – von der Krone bis zur Propellermütze. Dazu 12 Flugspuren und sieben seltene, animierte Skins wie Lava, Galaxie oder Fußball.\n\n🌍 Neue Welten: Schalte Winterland, Südsee, Zuckerland und Pilzwald frei, gib den Röhren ein neues Design und verbessere deine Power-ups.\n\n📅 Jeden Tag etwas Neues: Tagesmissionen, Erfolge, wöchentliche Ligen und ein Tagesgeschenk mit Serien-Bonus.\n\nKostenlos spielbar, ohne Konto. Ab 16 Jahren können zwischen Runden automatische Anzeigen erscheinen, sobald mindestens 90 Sekunden Flugzeit oder 3 Runden abgeschlossen sind (mindestens 90 Sekunden Pause dazwischen, höchstens 8× täglich, nie direkt nach freiwilligen Videos). Ein Einmalkauf entfernt diese dauerhaft (auch im optionalen Starter-Paket enthalten). Freiwillige Videoanzeigen geben Münzen, einen Style-Pass (1 Stunde Zugang zu Skins und Welten), Weiterfliegen (Revive), 2× Münzen, Start-Boost oder die tägliche Bonus-Kiste. Einzelne Skins, Welten und das Starter-Paket sind dauerhaft kaufbar.\nEine Internetverbindung wird für Anzeigen und Käufe benötigt.",
+      "icon": "docs/store/icon-512.png",
+      "featureGraphic": "docs/store/feature-birdy-1024x500.png",
+      "phoneScreenshots": [
+        "docs/store/generated/de/screenshot-1-menu.png",
+        "docs/store/generated/de/screenshot-2-park.png",
+        "docs/store/generated/de/screenshot-3-herbstwald.png",
+        "docs/store/generated/de/screenshot-4-kaktus.png",
+        "docs/store/generated/de/screenshot-5-regenbogen.png",
+        "docs/store/generated/de/screenshot-6-shop.png",
+        "docs/store/generated/de/screenshot-7-welten.png"
+      ]
+    },
+    "en-US": {
+      "title": "Birdy – Swipe & Fly",
+      "shortDescription": "Swipe, dodge, fly through – a one-finger low-poly 3D flyer.",
+      "fullDescription": "Fly as far as you can! Birdy is a colourful one-finger arcade flyer in low-poly 3D.\n\n👆 Just swipe: swipe left or right to change lane – tap anywhere or swipe up to flap. A target ring shows whether you'll make the next gap.\n\n🌳 Four zones: from the city park through the autumn forest and the canyon to the blossom grove – each with its own time of day, music and obstacles: moving and breathing gaps and grumpy spiky cacti that pop up on the beat.\n\n🌈 Power-ups: rainbow invincibility, coin magnet and mini bird.\n\n✨ Close call! Skim past the pipes for bonus coins.\n\n🎩 Build your bird: mix colours, patterns, hats, glasses and beaks in the bird workshop – from a crown to a propeller cap. Plus 12 flight trails and seven rare animated skins such as lava, galaxy or football.\n\n🌍 New worlds: unlock Winterland, South Seas, Candyland and Mushroom Woods, restyle the pipes and upgrade your power-ups.\n\n📅 Something new every day: daily missions, awards, weekly leagues, and a daily gift with a streak bonus.\n\nFree to play, with no account required. For players aged 16+, automatic ads may appear between rounds after at least 90 seconds of flight time or 3 completed runs (with at least 90 seconds between ads, at most 8 times per day, and never immediately after an optional reward video). A one-time purchase removes them forever (also included in the optional Starter Pack). Optional video ads grant coins, a Style Pass (one hour of access to skins and worlds), a continue/revive, 2× coins, a start boost, or the daily bonus chest. Individual skins, worlds, and the Starter Pack can be bought permanently.\nAds and purchases require an internet connection.",
+      "icon": "docs/store/icon-512.png",
+      "featureGraphic": "docs/store/feature-birdy-1024x500-en.png",
+      "phoneScreenshots": [
+        "docs/store/generated/en/screenshot-1-menu.png",
+        "docs/store/generated/en/screenshot-2-park.png",
+        "docs/store/generated/en/screenshot-3-herbstwald.png",
+        "docs/store/generated/en/screenshot-4-kaktus.png",
+        "docs/store/generated/en/screenshot-5-regenbogen.png",
+        "docs/store/generated/en/screenshot-6-shop.png",
+        "docs/store/generated/en/screenshot-7-welten.png"
+      ]
+    }
+  }
+}

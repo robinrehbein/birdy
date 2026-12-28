@@ -1,4 +1,4 @@
-"""Upload one AAB and publish it to the existing internal and closed test tracks."""
+"""Upload one AAB and publish it to internal, closed, and optional manual open beta tracks."""
 
 import json
 import os
@@ -22,6 +22,21 @@ def request(session, method, url, **kwargs):
     return response.json() if response.content else {}
 
 
+def resolve_targets(available: set[str], closed_track: str, publish_open_beta: bool) -> tuple[str, ...]:
+    if closed_track in {"internal", "beta", "production"} or ":" in closed_track:
+        raise SystemExit("PLAY_CLOSED_TRACK must name a closed phone/tablet test track")
+    targets = ("internal", closed_track, "beta") if publish_open_beta else ("internal", closed_track)
+    for track in targets:
+        if track not in available:
+            if track == "beta":
+                raise SystemExit(
+                    f"Open Testing track 'beta' is not yet available in Play Console. "
+                    f"Available tracks: {sorted(available)}"
+                )
+            raise SystemExit(f"Track {track!r} not found. Available tracks: {sorted(available)}")
+    return targets
+
+
 def main():
     if len(sys.argv) != 2:
         raise SystemExit("Usage: publish_play.py path/to/app-release.aab")
@@ -42,12 +57,8 @@ def main():
     tracks_url = f"{BASE}/{edit_id}/tracks"
     available = {item["track"] for item in request(session, "GET", tracks_url).get("tracks", [])}
     closed_track = os.environ.get("PLAY_CLOSED_TRACK", "alpha")
-    if closed_track in {"internal", "beta", "production"} or ":" in closed_track:
-        raise SystemExit("PLAY_CLOSED_TRACK must name a closed phone/tablet test track")
-    targets = ("internal", closed_track)
-    for track in targets:
-        if track not in available:
-            raise SystemExit(f"Track {track!r} not found. Available tracks: {sorted(available)}")
+    publish_open_beta = os.environ.get("PLAY_PUBLISH_OPEN_BETA", "false").strip().lower() == "true"
+    targets = resolve_targets(available, closed_track, publish_open_beta)
 
     release = {
         "name": f"Birdy {version_code}",

@@ -111,6 +111,15 @@ auf `internal` und `alpha`; der nächste erfolgreiche Merge-Lauf lieferte `20725
 Jeder weitere Merge nach `main` startet den Upload automatisch.
 Offener Test und Produktion sind im Workflow ausgeschlossen.
 
+- **Optionaler Offener Test (`beta`, nur manuell):** `.github/workflows/play-release.yml` bietet
+  beim manuellen Start (`workflow_dispatch`) den Schalter `publish_open_beta` (Standard: `false`).
+  Automatische Pushes auf `main` veröffentlichen weiterhin ausschließlich auf `internal` und
+  `alpha` – niemals auf `beta` oder `production`.
+- **Store-Listing-Upload (nur manuell):** `.github/workflows/play-store-listing.yml` nutzt
+  `scripts/upload_play_listing.py` und `docs/store/listing.json`, um die aktualisierten
+  DE/EN-Texte, das 512×512-Icon, beide Feature-Grafiken (1024×500) und je sieben
+  1080×1920-Screenshots über die Google Play Developer API hochzuladen (inklusive `dry_run`-Prüfung).
+
 Für die Einrichtung unter **GitHub → Settings → Secrets and variables → Actions** werden diese
 Repository-Secrets benötigt:
 

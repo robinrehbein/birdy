@@ -4,6 +4,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish_open_beta:
+        description: 'Also publish to Open Testing (beta) track in addition to internal + closed alpha'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -54,9 +60,10 @@ jobs:
           export BIRDY_VERSION_CODE=$(( $(date -u +%s) / 86400 * 10000 + suffix ))
           cd native
           ./gradlew :shared:testDebugUnitTest :androidApp:bundleRelease --console=plain
-      - name: Publish internal and closed Alpha tests
+      - name: Publish to Google Play test tracks
         env:
           PLAY_CLOSED_TRACK: ${{ vars.PLAY_CLOSED_TRACK || 'alpha' }}
+          PLAY_PUBLISH_OPEN_BETA: ${{ github.event_name == 'workflow_dispatch' && inputs.publish_open_beta && 'true' || 'false' }}
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
           python3 -m pip install 'google-auth>=2,<3' 'requests>=2,<3'
