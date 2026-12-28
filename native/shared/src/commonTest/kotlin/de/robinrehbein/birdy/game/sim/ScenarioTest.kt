@@ -513,12 +513,13 @@ class ScenarioTest {
             assertEquals(Tuning.FLAP_VELOCITY, s.vy)
         }
         assertEquals(3, h.eventsOf<GameEvent.Flap>().size)
-        // Swipe into the edge flushes the deferred flap cleanly.
+        // Swipe into the edge cancels the pending flap (never triggers an accidental jump).
         s.vy = -2.0
         h.sim.pointerDown()
         assertFalse(h.sim.swipe(+1))
         assertEquals(2, s.lane)
-        assertEquals(Tuning.FLAP_VELOCITY, s.vy)
+        assertEquals(-2.0, s.vy)
+        assertEquals(3, h.eventsOf<GameEvent.Flap>().size)
         h.sim.pointerUp()
         // A swipe after the touch ended does nothing.
         assertFalse(h.sim.swipe(-1))
@@ -598,11 +599,12 @@ class ScenarioTest {
         assertTrue(h.eventsOf<GameEvent.Flap>().isEmpty())
         assertFalse(h.sim.swipe(+1), "one swipe per touch")
         h.sim.pointerUp()
-        // Swipe into the edge keeps the flap.
+        // Swipe into the edge cancels the pending flap (zero accidental jump).
         s.vy = -2.0
         h.sim.pointerDown()
         assertFalse(h.sim.swipe(+1))
-        assertEquals(Tuning.FLAP_VELOCITY, s.vy)
+        assertEquals(-2.0, s.vy)
+        assertTrue(h.eventsOf<GameEvent.Flap>().isEmpty())
         // Keyboard.
         h.sim.setLane(s.lane - 1)
         assertEquals(1, s.lane)

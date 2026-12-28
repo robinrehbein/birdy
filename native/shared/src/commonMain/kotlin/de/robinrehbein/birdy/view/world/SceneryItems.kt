@@ -2,7 +2,10 @@ package de.robinrehbein.birdy.view.world
 
 import de.robinrehbein.birdy.engine.math.Quat
 import de.robinrehbein.birdy.engine.math.Vec3
+import de.robinrehbein.birdy.engine.mesh.ExtrudeOptions
 import de.robinrehbein.birdy.engine.mesh.Primitives
+import de.robinrehbein.birdy.engine.mesh.Shape
+import de.robinrehbein.birdy.engine.mesh.center
 import de.robinrehbein.birdy.engine.scene.BasicMaterial
 import de.robinrehbein.birdy.engine.scene.Geometry
 import de.robinrehbein.birdy.engine.scene.Mesh
@@ -28,6 +31,18 @@ internal object SceneryGeo {
     val lollipopDisc: Geometry by lazy { Primitives.cylinder(1.0, 1.0, 1.0, 12) }
     val gumdrop: Geometry by lazy { Primitives.sphere(0.72, 8, 5, 0.0, PI * 2, 0.0, PI * 0.58) }
     val mushroomSpot: Geometry by lazy { Primitives.sphere(0.36, 8, 5, 0.0, PI * 2, 0.0, PI / 2) }
+    val trunkBase: Geometry by lazy { Primitives.cylinder(0.32, 0.56, 0.6, 6) }
+    val roofPrism: Geometry by lazy {
+        Primitives.extrude(
+            Shape().apply {
+                moveTo(-0.5, 0.0)
+                lineTo(0.5, 0.0)
+                lineTo(0.0, 1.0)
+                closePath()
+            },
+            ExtrudeOptions(depth = 1.0, bevelEnabled = false),
+        ).center()
+    }
 }
 
 /**
@@ -55,55 +70,181 @@ internal class SceneryItems(private val rng: Random) {
 
     private fun group(vararg nodes: Node): Node = Node().apply { add(*nodes) }
 
-    fun tree(leafColors: IntArray, trunk: Int = 0x8b5a2b): Node = group(
-        mesh(SceneryGeo.trunk, trunk, 0.0, 1.0),
-        mesh(SceneryGeo.leaf, pick(leafColors), 0.0, 3.2, 0.0, rand(0.8, 1.4)),
-    )
+    fun tree(leafColors: IntArray, trunk: Int = 0x8b5a2b): Node {
+        val g = Node()
+        g.add(
+            mesh(SceneryGeo.trunkBase, trunk, 0.0, 0.3),
+            mesh(SceneryGeo.trunk, trunk, 0.0, 1.25, 0.0, 0.85, 1.25, 0.85),
+        )
+        val s = rand(0.92, 1.28)
+        g.add(
+            mesh(SceneryGeo.leaf, pick(leafColors), 0.0, 3.15, 0.0, s),
+            mesh(SceneryGeo.leaf, pick(leafColors), rand(0.62, 1.0), 3.55, rand(-0.4, 0.4), s * rand(0.66, 0.80)),
+            mesh(SceneryGeo.leaf, pick(leafColors), -rand(0.58, 0.92), 2.75, rand(-0.45, 0.45), s * rand(0.60, 0.74)),
+        )
+        return g
+    }
 
     fun bush(colors: IntArray, flowers: IntArray? = null): Node {
         val b = Node()
         val n = 2 + floor(random() * 3).toInt()
         for (i in 0 until n) {
-            val x = (i - n / 2.0) * 0.8
-            val y = rand(0.3, 0.6)
-            val z = random() * 0.6
-            val s = rand(0.7, 1.2)
-            b.add(mesh(SceneryGeo.bush, pick(colors), x, y, z, s))
+            val x = (i - (n - 1) / 2.0) * 0.55
+            val y = rand(0.26, 0.46)
+            val z = rand(-0.1, 0.38)
+            val s = rand(0.75, 1.22) * (if (i == n / 2) 1.08 else 0.94)
+            b.add(mesh(SceneryGeo.bush, pick(colors), x, y, z, s, s * 0.78, s))
             if (flowers != null) {
-                b.add(mesh(SceneryGeo.flower, pick(flowers), x + rand(-0.3, 0.3), y + 0.6 * s, z + rand(-0.2, 0.3)))
+                b.add(mesh(SceneryGeo.flower, pick(flowers), x + rand(-0.26, 0.26), y + 0.48 * s, z + rand(-0.18, 0.24)))
             }
         }
         return b
     }
 
+    private fun addWindowGrid(
+        b: Node,
+        w: Double,
+        d: Double,
+        yStart: Double,
+        yEnd: Double,
+        yStep: Double,
+        paneW: Double,
+        paneH: Double,
+        windowColor: Int,
+        altColors: IntArray,
+        warmColor: Int,
+        warmChance: Double,
+        withSills: Boolean,
+        sides: Boolean = true,
+    ) {
+        fun paneColor(): Int = when {
+            random() < warmChance -> warmColor
+            altColors.isNotEmpty() && random() < 0.35 -> pick(altColors)
+            else -> windowColor
+        }
+        val colsX = if (w >= 6.0) 3 else 2
+        val spanX = w * 0.64
+        val colsZ = if (d >= 6.0) 3 else 2
+        val spanZ = d * 0.64
+        var y = yStart
+        while (y < yEnd) {
+            for (c in 0 until colsX) {
+                val wx = if (colsX == 1) 0.0 else -spanX / 2 + spanX * c / (colsX - 1)
+                b.add(mesh(SceneryGeo.box, paneColor(), wx, y, d / 2 + 0.03, paneW, paneH, 0.14))
+                if (withSills) {
+                    b.add(mesh(SceneryGeo.box, 0xffffff, wx, y - paneH / 2 - 0.06, d / 2 + 0.08, paneW + 0.20, 0.16, 0.24))
+                }
+            }
+            if (sides) {
+                for (side in intArrayOf(-1, 1)) {
+                    for (c in 0 until colsZ) {
+                        val wz = if (colsZ == 1) 0.0 else -spanZ / 2 + spanZ * c / (colsZ - 1)
+                        b.add(mesh(SceneryGeo.box, paneColor(), side * (w / 2 + 0.03), y, wz, 0.14, paneH, paneW))
+                        if (withSills) {
+                            b.add(mesh(SceneryGeo.box, 0xffffff, side * (w / 2 + 0.08), y - paneH / 2 - 0.06, wz, 0.24, 0.16, paneW + 0.20))
+                        }
+                    }
+                }
+            }
+            y += yStep
+        }
+    }
+
     fun building(colors: IntArray, windowColor: Int, roof: Int? = null): Node {
         val b = Node()
-        val w = rand(4.0, 8.0)
-        val h = if (roof != null) rand(4.0, 8.0) else rand(6.0, 20.0)
-        val d = rand(4.0, 8.0)
-        b.add(mesh(SceneryGeo.box, pick(colors), 0.0, h / 2, 0.0, w, h, d))
-        var y = 2.0
-        while (y < h - 1) {
-            b.add(mesh(SceneryGeo.box, windowColor, 0.0, y, 0.0, w * 0.8, 0.8, d + 0.1))
-            y += 2.5
-        }
         if (roof != null) {
-            val r = mesh(SceneryGeo.cone, roof, 0.0, h + 1.4, 0.0, w * 0.78, 2.8, d * 0.78)
-            r.rotation.y = (PI / 4).toFloat()
-            b.add(r)
-        } else {
-            // Subtle parapet rim and optional rooftop penthouse/antenna for layered skyscraper silhouettes.
-            b.add(mesh(SceneryGeo.box, 0xe9f5f2, 0.0, h + 0.22, 0.0, w + 0.36, 0.44, d + 0.36))
+            // Charming low-poly villa/townhouse with plinth, individual framed windows, awning, pitched roof & chimney.
+            val w = rand(4.4, 7.6)
+            val h = rand(4.6, 8.6)
+            val d = rand(4.6, 7.8)
+            val wall = pick(colors)
+            b.add(
+                mesh(SceneryGeo.box, wall, 0.0, h / 2, 0.0, w, h, d),
+                mesh(SceneryGeo.box, 0xd8cfc2, 0.0, 0.375, 0.0, w + 0.30, 0.75, d + 0.30),
+                mesh(SceneryGeo.box, 0xffffff, 0.0, h - 0.15, 0.0, w + 0.45, 0.30, d + 0.45),
+            )
+            addWindowGrid(
+                b, w, d,
+                yStart = 2.05, yEnd = h - 1.0, yStep = 2.15,
+                paneW = 0.92, paneH = 1.12,
+                windowColor = windowColor, altColors = intArrayOf(),
+                warmColor = 0xffe6a3, warmChance = 0.22,
+                withSills = true,
+            )
+            // Ground-floor wooden door + colored awning on +Z front.
+            b.add(
+                mesh(SceneryGeo.box, 0x8c5a3c, 0.0, 0.95, d / 2 + 0.04, 1.15, 1.75, 0.16),
+                mesh(SceneryGeo.box, roof, 0.0, 1.95, d / 2 + 0.28, 1.55, 0.24, 0.65),
+            )
+            val roofH = rand(2.2, 3.1)
             if (random() < 0.65) {
-                val pw = w * rand(0.32, 0.5)
-                val pd = d * rand(0.32, 0.5)
+                val r = mesh(SceneryGeo.roofPrism, roof, 0.0, h + roofH / 2 - 0.04, 0.0, w + 1.0, roofH, d + 0.9)
+                if (random() < 0.35) r.rotation.y = (PI / 2).toFloat()
+                b.add(r)
+            } else {
+                val r = mesh(SceneryGeo.cone, roof, 0.0, h + 1.38, 0.0, w * 0.88, 2.8, d * 0.88)
+                r.rotation.y = (PI / 4).toFloat()
+                b.add(r)
+            }
+            if (random() < 0.70) {
+                val cx = (if (random() < 0.5) -1 else 1) * w * 0.24
+                val cz = rand(-d * 0.22, d * 0.12)
+                b.add(
+                    mesh(SceneryGeo.box, 0xd8cfc2, cx, h + roofH * 0.55 + 0.45, cz, 0.70, 1.65, 0.70),
+                    mesh(SceneryGeo.box, 0x8c5a3c, cx, h + roofH * 0.55 + 1.32, cz, 0.84, 0.22, 0.84),
+                )
+            }
+        } else {
+            // Modern City Park skyline tower with lobby plinth, individual window bays, setback tier & spire.
+            val w = rand(4.5, 8.2)
+            val h = rand(7.5, 22.0)
+            val d = rand(4.5, 8.0)
+            val wall = pick(colors)
+            b.add(
+                mesh(SceneryGeo.box, wall, 0.0, h / 2, 0.0, w, h, d),
+                mesh(SceneryGeo.box, 0xb4d5da, 0.0, 0.75, 0.0, w + 0.4, 1.5, d + 0.4),
+            )
+            val hasSetback = h > 13.5
+            val lowerTop = if (hasSetback) h * 0.72 else h
+            addWindowGrid(
+                b, w, d,
+                yStart = 2.6, yEnd = lowerTop - 1.1, yStep = 2.35,
+                paneW = 0.95, paneH = 1.15,
+                windowColor = windowColor, altColors = intArrayOf(0xdaf4f8),
+                warmColor = 0xffebb3, warmChance = 0.18,
+                withSills = false,
+            )
+            if (hasSetback) {
+                val sw = w * 0.76
+                val sd = d * 0.76
+                val sh = h * 0.28
+                b.add(
+                    mesh(SceneryGeo.box, 0xf2fbfa, 0.0, lowerTop + 0.18, 0.0, w + 0.36, 0.36, d + 0.36),
+                    mesh(SceneryGeo.box, wall, 0.0, lowerTop + sh / 2, 0.0, sw, sh, sd),
+                )
+                // Clean upper window row on setback tier.
+                val topY = lowerTop + sh * 0.55
+                if (sh > 2.2) {
+                    b.add(mesh(SceneryGeo.box, 0xdaf4f8, 0.0, topY, sd / 2 + 0.03, sw * 0.56, 1.1, 0.14))
+                    b.add(mesh(SceneryGeo.box, windowColor, sw / 2 + 0.03, topY, 0.0, 0.14, 1.1, sd * 0.56))
+                    b.add(mesh(SceneryGeo.box, windowColor, -sw / 2 - 0.03, topY, 0.0, 0.14, 1.1, sd * 0.56))
+                }
+                b.add(mesh(SceneryGeo.box, 0xe9f5f2, 0.0, h + 0.20, 0.0, sw + 0.32, 0.40, sd + 0.32))
+            } else {
+                b.add(mesh(SceneryGeo.box, 0xe9f5f2, 0.0, h + 0.22, 0.0, w + 0.36, 0.44, d + 0.36))
+            }
+            if (random() < 0.65) {
+                val topSpanW = if (hasSetback) w * 0.76 else w
+                val topSpanD = if (hasSetback) d * 0.76 else d
+                val pw = topSpanW * rand(0.32, 0.5)
+                val pd = topSpanD * rand(0.32, 0.5)
                 val ph = rand(1.1, 2.4)
-                val px = rand(-w * 0.14, w * 0.14)
-                val pz = rand(-d * 0.14, d * 0.14)
-                b.add(mesh(SceneryGeo.box, 0xc4e3e6, px, h + 0.44 + ph / 2, pz, pw, ph, pd))
+                val px = rand(-topSpanW * 0.14, topSpanW * 0.14)
+                val pz = rand(-topSpanD * 0.14, topSpanD * 0.14)
+                b.add(mesh(SceneryGeo.box, 0xc4e3e6, px, h + 0.42 + ph / 2, pz, pw, ph, pd))
                 if (random() < 0.55) {
                     val ah = rand(1.6, 3.2)
-                    b.add(mesh(SceneryGeo.box, 0x9ad4dc, px, h + 0.44 + ph + ah / 2, pz, 0.22, ah, 0.22))
+                    b.add(mesh(SceneryGeo.box, 0x9ad4dc, px, h + 0.42 + ph + ah / 2, pz, 0.22, ah, 0.22))
                 }
             }
         }
@@ -137,12 +278,21 @@ internal class SceneryItems(private val rng: Random) {
             m.add(mesh(SceneryGeo.box, pick(intArrayOf(0xd9774a, 0xe8915a, 0xc9653f, 0xf0b27a)), 0.0, y + h / 2, 0.0, w * k, h, d * k))
             y += h
         }
+        // Asymmetric flanking rock buttress ledge for sculptural canyon silhouettes.
+        val side = if (random() < 0.5) -1.0 else 1.0
+        val bh = y * rand(0.35, 0.58)
+        m.add(mesh(SceneryGeo.box, pick(intArrayOf(0xd9774a, 0xc9653f, 0xe8915a)), side * w * 0.42, bh / 2, rand(-d * 0.15, d * 0.15), w * 0.45, bh, d * 0.62))
         return m
     }
 
     fun hill(colors: IntArray): Node {
         val s = rand(4.0, 7.0)
-        return mesh(SceneryGeo.hill, pick(colors), 0.0, s * 0.25, 0.0, s * 1.4, s * 0.8, s)
+        val g = Node()
+        g.add(mesh(SceneryGeo.hill, pick(colors), 0.0, s * 0.25, 0.0, s * 1.4, s * 0.8, s))
+        val side = if (random() < 0.5) -1.0 else 1.0
+        val ks = s * 0.82
+        g.add(mesh(SceneryGeo.hill, pick(colors), side * s * 0.85, ks * 0.18, rand(-s * 0.25, s * 0.25), ks * 1.15, ks * 0.65, ks * 0.9))
+        return g
     }
 
     fun snowman(): Node {
@@ -180,6 +330,13 @@ internal class SceneryItems(private val rng: Random) {
         val h = rand(9.0, 16.0)
         g.add(mesh(SceneryGeo.cone, pick(intArrayOf(0x9fb4c8, 0xa9bfd6, 0x8fa6bd)), 0.0, h / 2, 0.0, w, h, w))
         g.add(mesh(SceneryGeo.cone, 0xffffff, 0.0, h * 0.8, 0.0, w * 0.42, h * 0.4, w * 0.42))
+        val side = if (random() < 0.5) -1.0 else 1.0
+        val sw = w * 0.56
+        val sh = h * 0.60
+        g.add(
+            mesh(SceneryGeo.cone, pick(intArrayOf(0x9fb4c8, 0x8fa6bd)), side * w * 0.55, sh / 2, rand(-w * 0.2, w * 0.2), sw, sh, sw),
+            mesh(SceneryGeo.cone, 0xffffff, side * w * 0.55, sh * 0.8, 0.0, sw * 0.42, sh * 0.4, sw * 0.42),
+        )
         return g
     }
 
@@ -210,7 +367,14 @@ internal class SceneryItems(private val rng: Random) {
             val r = 3.2 - i * 0.2
             g.add(mesh(SceneryGeo.cactus, if (i % 2 != 0) 0xffffff else 0xe8453c, 0.0, 1.0 + i * 2, 0.0, r, 2.0, r))
         }
-        g.add(mesh(SceneryGeo.box, 0xfff3a0, 0.0, 12.8, 0.0, 1.4, 1.4, 1.4), mesh(SceneryGeo.cone, 0xe8453c, 0.0, 14.3, 0.0, 1.4, 1.6, 1.4))
+        g.add(
+            mesh(SceneryGeo.cactus, 0x44505c, 0.0, 12.0, 0.0, 2.4 / 0.4, 0.25, 2.4 / 0.4),
+            mesh(SceneryGeo.box, 0xfff3a0, 0.0, 12.8, 0.0, 1.4, 1.4, 1.4),
+            mesh(SceneryGeo.cone, 0xe8453c, 0.0, 14.3, 0.0, 1.4, 1.6, 1.4),
+            // Keeper's cottage at the base.
+            mesh(SceneryGeo.box, 0xffffff, 2.6, 1.1, 0.6, 3.0, 2.2, 2.6),
+            mesh(SceneryGeo.cone, 0xe8453c, 2.6, 2.95, 0.6, 2.45, 1.5, 2.2).apply { rotation.y = (PI / 4).toFloat() },
+        )
         return g
     }
 

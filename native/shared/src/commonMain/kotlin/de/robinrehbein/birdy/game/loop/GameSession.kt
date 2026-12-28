@@ -323,7 +323,12 @@ class GameSession(
                         shopDragX = cmd.x.toDouble()
                     }
                 } else {
-                    val dir = input.move(cmd.x.toDouble(), cmd.y.toDouble(), surfaceWidth.toDouble(), surfaceHeight.toDouble(), density)
+                    val w = surfaceWidth.toDouble()
+                    val h = surfaceHeight.toDouble()
+                    if (input.isHorizontalDrag(cmd.x.toDouble(), cmd.y.toDouble(), w, h, density)) {
+                        sim.cancelPendingFlap()
+                    }
+                    val dir = input.move(cmd.x.toDouble(), cmd.y.toDouble(), w, h, density)
                     if (dir != 0) swipe(dir)
                 }
             }

@@ -34,16 +34,16 @@ class InputTest {
 
     @Test
     fun swipeThresholds() {
-        // 1080 px wide at density 2.625: max(18 * 2.625 = 47.25, 54) = 54 px.
-        assertEquals(0, InputMapper.swipeDirection(53.0, 0.0, 1080.0, 2.625))
-        assertEquals(1, InputMapper.swipeDirection(54.0, 0.0, 1080.0, 2.625))
-        assertEquals(-1, InputMapper.swipeDirection(-60.0, 10.0, 1080.0, 2.625))
-        // Must be mostly sideways: |dx| >= 1.2 |dy|.
-        assertEquals(0, InputMapper.swipeDirection(60.0, 51.0, 1080.0, 2.625))
-        assertEquals(1, InputMapper.swipeDirection(60.0, 50.0, 1080.0, 2.625))
-        // Narrow screen: the 18 CSS px floor wins.
-        assertEquals(0, InputMapper.swipeDirection(40.0, 0.0, 300.0, 2.625))
-        assertEquals(1, InputMapper.swipeDirection(48.0, 0.0, 300.0, 2.625))
+        // 1080 px wide at density 2.625: max(14 * 2.625 = 36.75, 43.2) = 43.2 px.
+        assertEquals(0, InputMapper.swipeDirection(43.0, 0.0, 1080.0, 2.625))
+        assertEquals(1, InputMapper.swipeDirection(44.0, 0.0, 1080.0, 2.625))
+        assertEquals(-1, InputMapper.swipeDirection(-50.0, 10.0, 1080.0, 2.625))
+        // Must be at least as horizontal as vertical: |dx| >= 1.0 |dy|.
+        assertEquals(0, InputMapper.swipeDirection(50.0, 51.0, 1080.0, 2.625))
+        assertEquals(1, InputMapper.swipeDirection(50.0, 50.0, 1080.0, 2.625))
+        // Narrow screen: the 14 CSS px floor (36.75 px) wins.
+        assertEquals(0, InputMapper.swipeDirection(36.0, 0.0, 300.0, 2.625))
+        assertEquals(1, InputMapper.swipeDirection(37.0, 0.0, 300.0, 2.625))
     }
 
     @Test
@@ -113,15 +113,14 @@ class InputTest {
             assertEquals(flaps + 1, h.flaps())
         }
 
-        // Swipe right into the edge: no lane change, keeps the flap.
+        // Swipe right into the edge: no lane change and NO accidental flap.
         h.frames(0.4)
         val flapsBeforeEdge = h.flaps()
         h.state.vy = -3.0
         h.post(UiCommand.Touch(0.5f, 0.6f))
         h.post(UiCommand.TouchMove(0.7f, 0.6f))
         assertEquals(2, h.state.lane)
-        assertTrue(h.state.vy > Tuning.SWITCH_HOP, "edge swipe keeps the flap")
-        assertEquals(flapsBeforeEdge + 1, h.flaps())
+        assertEquals(flapsBeforeEdge, h.flaps(), "edge swipe never triggers an accidental flap")
         assertEquals(1, h.swooshes())
         h.post(UiCommand.TouchUp)
 
@@ -148,10 +147,29 @@ class InputTest {
         val flaps = h.flaps()
         h.state.vy = -4.0
         h.post(UiCommand.Touch(0.5f, 0.7f))
-        assertEquals(flaps, h.flaps(), "deferred during initial 55ms window")
+        assertEquals(flaps, h.flaps(), "deferred during initial 85ms window")
         h.frames(Tuning.FLAP_DEFER_TIME + 0.02)
         assertEquals(flaps + 1, h.flaps(), "commits flap once defer window expires")
         assertTrue(h.state.vy > Tuning.SWITCH_HOP)
+        h.post(UiCommand.TouchUp)
+    }
+
+    @Test
+    fun slowHorizontalDragCancelsPendingFlap() {
+        val h = running()
+        val flaps = h.flaps()
+        h.state.vy = -4.0
+        h.post(UiCommand.Touch(0.5f, 0.7f))
+        // Move ~25 px right on 1080 px surface (>= 8 dp cancel threshold, < 43 px swipe threshold).
+        h.post(UiCommand.TouchMove(0.525f, 0.7f))
+        h.frames(Tuning.FLAP_DEFER_TIME + 0.05)
+        assertEquals(flaps, h.flaps(), "early horizontal drag cancels pending flap")
+        assertEquals(1, h.state.lane, "not yet past full swipe threshold")
+        // Finish the swipe: switches lane with soft glide cushion and zero flap SFX.
+        h.post(UiCommand.TouchMove(0.57f, 0.7f))
+        assertEquals(2, h.state.lane)
+        assertEquals(flaps, h.flaps())
+        assertTrue(h.state.vy > 1.5 && h.state.vy <= Tuning.SWITCH_HOP, "soft glide cushion after 1 frame: vy=${h.state.vy}")
         h.post(UiCommand.TouchUp)
     }
 

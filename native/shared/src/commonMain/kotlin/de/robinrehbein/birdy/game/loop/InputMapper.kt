@@ -40,6 +40,17 @@ class InputMapper(private val rig: CameraRig) {
     }
 
     /**
+     * Returns true once the current tracked touch has moved horizontally enough to cancel a
+     * deferred touch-down flap before the full swipe threshold is reached.
+     */
+    fun isHorizontalDrag(x: Double, y: Double, widthPx: Double, heightPx: Double, density: Double): Boolean {
+        if (!tracking) return false
+        val dxPx = (x - downX) * widthPx
+        val dyPx = (y - downY) * heightPx
+        return abs(dxPx) >= Tuning.SWIPE_CANCEL_FLAP_PX * density && abs(dxPx) >= abs(dyPx)
+    }
+
+    /**
      * Returns the swipe direction (sign of dx) once the move qualifies, else 0. [widthPx] and
      * [heightPx] are the surface size, [density] converts the JS CSS-pixel threshold.
      */
@@ -52,7 +63,7 @@ class InputMapper(private val rig: CameraRig) {
 
     companion object {
         /**
-         * `|dx| >= max(18 px, 5 % width)` and `|dx| >= 1.2 |dy|` (pixels; 18 CSS px scaled by
+         * `|dx| >= max(14 px, 4 % width)` and `|dx| >= 1.0 |dy|` (pixels; 14 CSS px scaled by
          * [density]). Returns sign(dx) or 0.
          */
         fun swipeDirection(dxPx: Double, dyPx: Double, widthPx: Double, density: Double): Int {

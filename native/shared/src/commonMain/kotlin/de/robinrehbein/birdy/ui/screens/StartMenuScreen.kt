@@ -42,6 +42,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -323,13 +324,15 @@ private fun DockBadge(
             verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
         ) {
             GameIcon(icon, size = 24.dp, style = IconStyle.Badge)
+            val singleWord = !label.contains(' ') && !label.contains('\n')
             BasicText(
                 label,
-                maxLines = 2,
+                maxLines = if (singleWord) 1 else 2,
+                softWrap = !singleWord,
+                autoSize = TextAutoSize.StepBased(minFontSize = 7.sp, maxFontSize = 10.sp, stepSize = 0.5.sp),
                 overflow = TextOverflow.Ellipsis,
                 style = TextStyle(
                     fontFamily = displayFont(),
-                    fontSize = 10.sp,
                     lineHeight = 11.sp,
                     color = BirdyColors.Ink,
                     textAlign = TextAlign.Center,

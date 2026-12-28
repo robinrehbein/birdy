@@ -494,11 +494,10 @@ class GameSimulation(
         if (s.tutorialActive && !lesson) return false
         val target = min(max(sw.lane + dir, 0), WorldConst.LANES.size - 1)
         if (target == sw.lane) {
-            flushPendingFlap()
-            return false // swipe into the edge: keep the flap
+            cancelPendingFlap()
+            return false // swipe into the edge: never trigger an accidental flap
         }
-        sw.flapPending = false
-        sw.flapDeferTimer = 0.0
+        cancelPendingFlap()
         if (lesson) {
             s.tutorialStep = TutorialStep.Go
             s.hand = HandMode.None
@@ -520,6 +519,12 @@ class GameSimulation(
     fun pointerUp() {
         swipeState.done = true
         flushPendingFlap()
+    }
+
+    /** Cancels any deferred touch-down flap once a touch begins moving sideways. */
+    fun cancelPendingFlap() {
+        swipeState.flapPending = false
+        swipeState.flapDeferTimer = 0.0
     }
 
     internal fun flushPendingFlap() {

@@ -7,7 +7,7 @@ package de.robinrehbein.birdy.game
 object Tuning {
     const val GRAVITY = 36.0
     const val FLAP_VELOCITY = 11.5
-    const val SWITCH_HOP = 6.0
+    const val SWITCH_HOP = 2.5
     const val WARMUP_GATES = 6
     const val MAX_FALL = -22.0
     const val CEILING = 14.0
@@ -64,10 +64,12 @@ object Tuning {
     const val WING_FLAP = 38.0
     const val WING_SWITCH = 26.0
     const val WING_IDLE = 12.0
-    /** Swipe detection (pointermove): |dx| >= max(18 px, 5 % width) and |dx| >= 1.2 |dy|. */
-    const val SWIPE_MIN_PX = 18.0
-    const val SWIPE_MIN_WIDTH = 0.05
-    const val SWIPE_DOMINANCE = 1.2
+    /** Swipe detection (pointermove): |dx| >= max(14 px, 4 % width) and |dx| >= 1.0 |dy|. */
+    const val SWIPE_MIN_PX = 14.0
+    const val SWIPE_MIN_WIDTH = 0.04
+    const val SWIPE_DOMINANCE = 1.0
+    /** Early sideways drag threshold (CSS px) that cancels any deferred tap-flap immediately. */
+    const val SWIPE_CANCEL_FLAP_PX = 8.0
 
     /** Revive ("Weiterfliegen?"): only once the record before the run is at least this. */
     const val REVIVE_MIN_BEST = 3
@@ -114,7 +116,7 @@ object Tuning {
     }
 
     /** Tap-vs-swipe disambiguation window (seconds) before a touch-down commits a flap. */
-    const val FLAP_DEFER_TIME = 0.055
+    const val FLAP_DEFER_TIME = 0.085
     /** Short buffer window (seconds) for horizontal swipes during hold/rapid transitions. */
     const val SWIPE_BUFFER_TIME = 0.14
 }

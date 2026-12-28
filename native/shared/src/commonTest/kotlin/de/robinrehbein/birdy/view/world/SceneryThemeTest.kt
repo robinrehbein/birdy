@@ -30,7 +30,12 @@ class SceneryThemeTest {
 
     @Test
     fun themeTablesMatchGolden() {
-        val extraPolish = mapOf(("candy" to "far") to setOf(0xffffff, 0x4fa83f))
+        val extraPolish = mapOf(
+            ("candy" to "far") to setOf(0xffffff, 0x4fa83f),
+            ("blossom" to "far") to setOf(0xd8cfc2, 0xffffff, 0xffe6a3, 0x8c5a3c),
+            ("park" to "far") to setOf(0xb4d5da, 0xf2fbfa, 0xdaf4f8, 0xffebb3, 0xe9f5f2, 0xc4e3e6, 0x9ad4dc),
+            ("beach" to "far") to setOf(0x44505c, 0xffffff, 0xe8453c),
+        )
         val items = SceneryItems(Random(7))
         assertEquals(setOf("winter", "beach", "candy", "mushroom", "park", "autumn", "canyon", "blossom"), SCENERY_THEMES.keys)
         for ((name, theme) in SCENERY_THEMES) {
