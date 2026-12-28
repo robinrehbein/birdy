@@ -158,7 +158,7 @@ class BirdGoldenTest {
         s.time = 0.2
         s.power[PowerType.Star.ordinal] = 3.0
         h.view.update(h.frame(0.0))
-        val expected = Color().setHSL(0.3, 1.0, 0.5).multiplyScalar(0.7f)
+        val expected = Color().setHSL(0.3, 1.0, 0.5).multiplyScalar(0.48f)
         val rig = h.view.rig
         assertEquals(expected.getHex(), rig.material("body").emissive.getHex())
         assertTrue(rig.glowMaterials.isNotEmpty())
@@ -169,14 +169,21 @@ class BirdGoldenTest {
         h.view.update(h.frame(0.0))
         assertEquals(0, rig.material("body").emissive.getHex())
         assertEquals(0xffc629, rig.haloMaterial.emissive.getHex())
-        // Every other bird mesh material is in the glow set.
+        // Every bird mesh material without OWN_GLOW is in the glow set; OWN_GLOW materials are excluded.
         var meshes = 0
+        var ownGlowExcluded = 0
         rig.root.traverse { n ->
             val m = (n as? Mesh)?.material as? StandardMaterial ?: return@traverse
             meshes++
-            if (m !== rig.haloMaterial) assertTrue(m in rig.glowMaterials)
+            if (m.userData[BirdParts.OWN_GLOW] == true) {
+                assertFalse(m in rig.glowMaterials)
+                ownGlowExcluded++
+            } else {
+                assertTrue(m in rig.glowMaterials)
+            }
         }
         assertTrue(meshes > 40)
+        assertTrue(ownGlowExcluded >= 6, "eyes, pupils, highlights, halo, and dark eyewear excluded ($ownGlowExcluded)")
     }
 
     @Test
@@ -237,6 +244,31 @@ class BirdGoldenTest {
         assertEquals(skin.belly, spot.material.color.getHex())
         rig.setSkin(skin.copy(belly = skin.body))
         assertEquals(0xffffff, spot.material.color.getHex())
+
+        // High-contrast adaptive overrides on tricky skins.
+        val cheek = rig.part { it.pattern }.getValue("cheeks").children[0] as Mesh
+        val maskBand = rig.part { it.pattern }.getValue("mask").children[0] as Mesh
+        rig.setSkin(Catalog.skins.first { it.id == "snowy" })
+        assertEquals(0x8da4bd, spot.material.color.getHex())
+        rig.setSkin(Catalog.skins.first { it.id == "lava" })
+        assertEquals(0xffb03a, spot.material.color.getHex())
+        assertEquals(0xff7a1a, stripe.material.color.getHex())
+        assertEquals(0x6e5f8a, maskBand.material.color.getHex())
+        rig.setSkin(Catalog.skins.first { it.id == "sunny" })
+        assertEquals(0xd98a18, stripe.material.color.getHex())
+        rig.setSkin(Catalog.skins.first { it.id == "penguin" })
+        assertEquals(0x7ea6c8, stripe.material.color.getHex())
+        assertEquals(0x6e5f8a, maskBand.material.color.getHex())
+        rig.setSkin(Catalog.skins.first { it.id == "galaxy" })
+        assertEquals(0x6e5f8a, maskBand.material.color.getHex())
+        rig.setSkin(Catalog.skins.first { it.id == "flamingo" })
+        assertEquals(0xff3b7a, cheek.material.color.getHex())
+        rig.setSkin(Catalog.skins.first { it.id == "coral" })
+        assertEquals(0xffd2a6, cheek.material.color.getHex())
+        rig.setSkin(Catalog.skins.first { it.id == "cardinal" })
+        assertEquals(0xffb38a, cheek.material.color.getHex())
+        rig.setSkin(Catalog.skins.first { it.id == "toadstool" })
+        assertEquals(0xffd2a6, cheek.material.color.getHex())
     }
 
     @Test
@@ -267,25 +299,48 @@ class BirdGoldenTest {
                 }
             }
         }
-        assertTrue(minY > 0.33f && maxY > 0.50f, "brows must sit above the eye sphere (minY=$minY, maxY=$maxY)")
+        assertTrue(minY > 0.34f && maxY <= 0.51f, "brows must hug upper eye clear of Viking rim (minY=$minY, maxY=$maxY)")
     }
 
     @Test
     fun eyewearClearsThePupils() {
         val rig = BirdRig()
-        val eyeCenters = listOf(Vec3(-0.38f, 0.25f, -0.38f), Vec3(0.38f, 0.25f, -0.38f))
-        val eyeDirs = listOf(Vec3(-0.7f, 0.1f, -0.7f).normalize(), Vec3(0.7f, 0.1f, -0.7f).normalize())
+        val pupilCenters = listOf(Vec3(-0.50f, 0.27f, -0.50f), Vec3(0.50f, 0.27f, -0.50f))
+        val pupilRadius = 0.09f
         for (id in listOf("shades", "hearts", "goggles")) {
             rig.setLook(BirdLook(eyes = id))
             rig.root.updateWorldMatrix(null)
             val node = rig.part { it.eyes }.getValue(id)
-            // First 2 children placed by overEyes() are the left and right eye mounts.
+            // First 2 children placed by overEyesWrapped() are the left and right eye mounts.
             for (sideIdx in 0..1) {
                 val mount = node.children[sideIdx]
-                val p = Vec3(mount.worldMatrix.e[12], mount.worldMatrix.e[13], mount.worldMatrix.e[14])
-                val distAlongDir = p.clone().sub(eyeCenters[sideIdx]).dot(eyeDirs[sideIdx])
-                assertTrue(distAlongDir >= 0.27f, "$id mount $sideIdx must clear pupil (dist=$distAlongDir)")
+                val e = mount.worldMatrix.e
+                val forward = Vec3(e[8], e[9], e[10]).normalize()
+                val p = Vec3(e[12], e[13], e[14])
+                val distAlongNormal = p.clone().sub(pupilCenters[sideIdx]).dot(forward)
+                assertTrue(
+                    distAlongNormal >= pupilRadius + 0.015f,
+                    "$id mount $sideIdx must clear pupil along lens normal (dist=$distAlongNormal)",
+                )
             }
+            // Verify arched bridge clears BeakShapes.toucan() upper ridge (y = 0.31 at z = -0.69).
+            var bridgeMinY = Float.POSITIVE_INFINITY
+            var bridgeVerts = 0
+            for (child in node.children.drop(2)) {
+                child.traverse { n ->
+                    if (n is Mesh) {
+                        val pos = n.geometry.positions
+                        for (i in pos.indices step 3) {
+                            val v = Vec3(pos[i], pos[i + 1], pos[i + 2]).applyMat4(n.worldMatrix)
+                            if (kotlin.math.abs(v.x) < 0.20f && v.z < -0.65f) {
+                                if (v.y < bridgeMinY) bridgeMinY = v.y
+                                bridgeVerts++
+                            }
+                        }
+                    }
+                }
+            }
+            assertTrue(bridgeVerts > 0 && bridgeMinY > 0.31f, "$id bridge must clear toucan beak (minY=$bridgeMinY, verts=$bridgeVerts)")
         }
     }
 
@@ -307,6 +362,20 @@ class BirdGoldenTest {
         val tipY = worldVerts.filter { kotlin.math.abs(it.x) < 0.02f }.minOf { it.y }
         val lobeY = worldVerts.filter { kotlin.math.abs(it.x) > 0.10f }.maxOf { it.y }
         assertTrue(lobeY > tipY + 0.15f, "heart lobes ($lobeY) must be higher than bottom tip ($tipY)")
+        assertTrue(tipY > 0.34f, "heart tip ($tipY) must sit clear above the 3 tail feathers")
+    }
+
+    @Test
+    fun spotsStayClearOfTail() {
+        val rig = BirdRig()
+        rig.setLook(BirdLook(pattern = "spots"))
+        rig.root.updateWorldMatrix(null)
+        val spots = rig.part { it.pattern }.getValue("spots")
+        for ((idx, child) in spots.children.withIndex()) {
+            val e = child.worldMatrix.e
+            val dirZ = e[14] / BirdShapes.BODY.z
+            assertTrue(dirZ <= 0.72f, "spot $idx normalized Z ($dirZ) must stay clear of tail feathers")
+        }
     }
 
     @Test

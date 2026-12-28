@@ -1,5 +1,7 @@
 package de.robinrehbein.birdy.view.world
 
+import de.robinrehbein.birdy.engine.math.Quat
+import de.robinrehbein.birdy.engine.math.Vec3
 import de.robinrehbein.birdy.engine.mesh.Primitives
 import de.robinrehbein.birdy.engine.scene.BasicMaterial
 import de.robinrehbein.birdy.engine.scene.Geometry
@@ -25,6 +27,7 @@ internal object SceneryGeo {
     val flower: Geometry by lazy { Primitives.icosahedron(0.22, 0) }
     val lollipopDisc: Geometry by lazy { Primitives.cylinder(1.0, 1.0, 1.0, 12) }
     val gumdrop: Geometry by lazy { Primitives.sphere(0.72, 8, 5, 0.0, PI * 2, 0.0, PI * 0.58) }
+    val mushroomSpot: Geometry by lazy { Primitives.sphere(0.36, 8, 5, 0.0, PI * 2, 0.0, PI / 2) }
 }
 
 /**
@@ -88,6 +91,21 @@ internal class SceneryItems(private val rng: Random) {
             val r = mesh(SceneryGeo.cone, roof, 0.0, h + 1.4, 0.0, w * 0.78, 2.8, d * 0.78)
             r.rotation.y = (PI / 4).toFloat()
             b.add(r)
+        } else {
+            // Subtle parapet rim and optional rooftop penthouse/antenna for layered skyscraper silhouettes.
+            b.add(mesh(SceneryGeo.box, 0xe9f5f2, 0.0, h + 0.22, 0.0, w + 0.36, 0.44, d + 0.36))
+            if (random() < 0.65) {
+                val pw = w * rand(0.32, 0.5)
+                val pd = d * rand(0.32, 0.5)
+                val ph = rand(1.1, 2.4)
+                val px = rand(-w * 0.14, w * 0.14)
+                val pz = rand(-d * 0.14, d * 0.14)
+                b.add(mesh(SceneryGeo.box, 0xc4e3e6, px, h + 0.44 + ph / 2, pz, pw, ph, pd))
+                if (random() < 0.55) {
+                    val ah = rand(1.6, 3.2)
+                    b.add(mesh(SceneryGeo.box, 0x9ad4dc, px, h + 0.44 + ph + ah / 2, pz, 0.22, ah, 0.22))
+                }
+            }
         }
         return b
     }
@@ -214,15 +232,16 @@ internal class SceneryItems(private val rng: Random) {
     fun candyCane(): Node {
         val g = Node()
         for (i in 0 until 6) g.add(mesh(SceneryGeo.cactus, if (i % 2 != 0) 0xffffff else 0xe8453c, 0.0, 0.25 + i * 0.5, 0.0, 0.45, 0.5, 0.45))
-        val hookPts = listOf(
-            Triple(0.08, 3.22, -0.35),
-            Triple(0.28, 3.42, -1.05),
-            Triple(0.56, 3.40, -1.85),
-            Triple(0.74, 3.16, -2.65),
-        )
-        hookPts.forEachIndexed { idx, (hx, hy, rz) ->
-            val seg = mesh(SceneryGeo.cactus, if (idx % 2 == 0) 0xffffff else 0xe8453c, hx, hy, 0.0, 0.42, 0.42, 0.42)
-            seg.rotation.z = rz.toFloat()
+        // Smooth 6-step tightly overlapping curved hook arc.
+        val arcR = 0.52
+        val steps = 6
+        for (idx in 0 until steps) {
+            val t = (idx + 0.5) / steps
+            val angle = PI - t * PI * 1.12
+            val hx = arcR + cos(angle) * arcR
+            val hy = 3.0 + sin(angle) * arcR
+            val seg = mesh(SceneryGeo.cactus, if (idx % 2 == 0) 0xffffff else 0xe8453c, hx, hy, 0.0, 0.44, 0.38, 0.44)
+            seg.rotation.z = (angle - PI).toFloat()
             g.add(seg)
         }
         return g
@@ -246,7 +265,21 @@ internal class SceneryItems(private val rng: Random) {
         val s = rand(4.0, 7.0)
         val g = Node()
         g.add(mesh(SceneryGeo.hill, pick(intArrayOf(0xffc2dc, 0xc8f5dc, 0xfff1c8, 0xd9c8ff)), 0.0, s * 0.25, 0.0, s * 1.4, s * 0.8, s))
-        g.add(mesh(SceneryGeo.hill, 0xe8453c, 0.0, s * 0.95, 0.0, 0.8))
+        // White scalloped frosting/drip cap seated across the upper crown.
+        g.add(mesh(SceneryGeo.hill, 0xffffff, 0.0, s * 0.72, 0.0, s * 1.06, s * 0.36, s * 0.78))
+        val drips = 7
+        for (i in 0 until drips) {
+            val a = (i.toDouble() / drips) * PI * 2 + 0.25
+            val dropSy = if (i % 2 == 0) s * 0.28 else s * 0.20
+            g.add(mesh(SceneryGeo.hill, 0xffffff, cos(a) * s * 0.92, s * 0.60, sin(a) * s * 0.66, s * 0.26, dropSy, s * 0.26))
+        }
+        // Brighter cherry with glossy highlight dot and tiny green stem.
+        val cherryY = s * 1.08
+        g.add(mesh(SceneryGeo.hill, 0xe8453c, 0.0, cherryY, 0.0, 0.86))
+        g.add(mesh(SceneryGeo.hill, 0xffffff, 0.28, cherryY + 0.34, 0.56, 0.20))
+        val stem = mesh(SceneryGeo.cactus, 0x4fa83f, 0.24, cherryY + 1.02, 0.0, 0.16, 0.85, 0.16)
+        stem.rotation.z = -0.35f
+        g.add(stem)
         return g
     }
 
@@ -257,11 +290,24 @@ internal class SceneryItems(private val rng: Random) {
         g.add(mesh(SceneryGeo.cactus, 0xfff3de, 0.0, 1.2 * s, 0.0, 0.9 * s, 2.4 * s, 0.9 * s))
         g.add(mesh(SceneryGeo.hill, cap, 0.0, 2.5 * s, 0.0, 1.5 * s, 0.75 * s, 1.5 * s))
         if (big) {
+            val capY = 2.5 * s
+            val rx = 1.5 * s
+            val ry = 0.75 * s
+            val up = Vec3(0f, 1f, 0f)
+            val phi = 0.88
             for (i in 0 until 5) {
-                val a = (i / 5.0) * PI * 2 + 0.4
-                g.add(mesh(SceneryGeo.flower, 0xfff6e8, cos(a) * 1.08 * s, 2.92 * s, sin(a) * 1.08 * s, 1.35 * s))
+                val theta = (i / 5.0) * PI * 2 + 0.4
+                val dir = Vec3().setFromSphericalCoords(1.0, phi, theta)
+                val normal = Vec3((dir.x / rx).toFloat(), (dir.y / ry).toFloat(), (dir.z / rx).toFloat()).normalize()
+                val spot = mesh(
+                    SceneryGeo.mushroomSpot, 0xfff6e8,
+                    dir.x * rx * 0.98, capY + dir.y * ry * 0.98, dir.z * rx * 0.98,
+                    1.0 * s, 0.36 * s, 1.0 * s,
+                )
+                spot.quaternionOverride = Quat().setFromUnitVectors(up, normal)
+                g.add(spot)
             }
-            g.add(mesh(SceneryGeo.flower, 0xfff6e8, 0.0, 3.22 * s, 0.0, 1.35 * s))
+            g.add(mesh(SceneryGeo.mushroomSpot, 0xfff6e8, 0.0, capY + ry * 0.98, 0.0, 1.05 * s, 0.36 * s, 1.05 * s))
         }
         return g
     }

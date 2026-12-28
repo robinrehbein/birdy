@@ -13,7 +13,11 @@ import de.robinrehbein.birdy.engine.scene.Mesh
 import de.robinrehbein.birdy.engine.scene.Node
 import de.robinrehbein.birdy.engine.scene.StandardMaterial
 import kotlin.math.PI
+import kotlin.math.asin
+import kotlin.math.atan2
+import kotlin.math.cos
 import kotlin.math.max
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** bird.js `mat(color)`: faceted standard material, roughness 0.55. */
@@ -47,6 +51,7 @@ internal object BirdShapes {
     /** Body ellipsoid radii (sphere 0.6 scaled 1, 0.9, 1.15). */
     val BODY = Vec3(0.6f, 0.54f, 0.69f)
     private val UP = Vec3(0f, 1f, 0f)
+    private val RIGHT = Vec3(1f, 0f, 0f)
     private val FORWARD = Vec3(0f, 0f, 1f)
 
     /** Feather wing outline extruded with a bevel, laid flat (bird.js `createWingGeometry`). */
@@ -102,15 +107,45 @@ internal object BirdShapes {
         }
     }
 
+    /** A slightly domed, flush-embedded ellipsoid-conforming patch whose rim sinks cleanly inside the body. */
+    fun domedDecal(r: Double, material: Material, dir: Vec3, sy: Double = 0.22, sink: Float = 0.004f): Mesh {
+        val d = dir.clone().normalize()
+        val p = d.clone().multiply(BODY)
+        val n = d.clone().divide(BODY).normalize()
+        return Mesh(Primitives.sphere(r, 10, 6), material).apply {
+            scale.set(1f, sy.toFloat(), 1f)
+            position.set(p).addScaledVector(n, -sink)
+            quaternionOverride = Quat().setFromUnitVectors(UP, n)
+        }
+    }
+
+    /** A domed patch oriented with local +X strictly horizontal and local +Z along the surface normal. */
+    fun horizonDecal(
+        r: Double, material: Material, dir: Vec3,
+        sx: Double = 1.0, sy: Double = 1.0, sz: Double = 0.24, sink: Float = 0.004f,
+    ): Mesh {
+        val d = dir.clone().normalize()
+        val p = d.clone().multiply(BODY)
+        val n = d.clone().divide(BODY).normalize()
+        val yaw = atan2(n.x.toDouble(), n.z.toDouble())
+        val pitch = -asin(n.y.toDouble().coerceIn(-1.0, 1.0))
+        return Mesh(Primitives.sphere(r, 10, 6), material).apply {
+            scale.set(sx.toFloat(), sy.toFloat(), sz.toFloat())
+            position.set(p).addScaledVector(n, -sink)
+            quaternionOverride = Quat().setFromAxisAngle(UP, yaw)
+                .multiply(Quat().setFromAxisAngle(RIGHT, pitch))
+        }
+    }
+
     /** A ring around the body at depth [z] (a slice of the ellipsoid). */
     fun bodyRing(
         material: Material, z: Double, tube: Double, arc: Double = PI * 2, y: Double = 0.0,
-        radialSegments: Int = 6,
+        radialSegments: Int = 6, inset: Double = 0.01, zScale: Double = 1.0,
     ): Mesh {
         val bz = BODY.z.toDouble(); val by = BODY.y.toDouble()
         val f = sqrt(max(0.0, 1 - (z / bz) * (z / bz) - (y / by) * (y / by)))
         return Mesh(Primitives.torus(1.0, tube, radialSegments, 18, arc), material).apply {
-            scale.set((BODY.x * f + 0.01).toFloat(), (by * f + 0.01).toFloat(), 1f)
+            scale.set((BODY.x * f + inset).toFloat(), (by * f + inset).toFloat(), zScale.toFloat())
             position.set(0f, y.toFloat(), z.toFloat())
         }
     }
@@ -129,6 +164,38 @@ internal object BirdShapes {
             val m = make(e.side)
             m.position.set(e.pos).addScaledVector(e.dir, dist)
             m.quaternionOverride = Quat().setFromUnitVectors(FORWARD, e.dir)
+            g.add(m)
+        }
+        return g
+    }
+
+    /** Wrap-around eyewear mount facing mostly forward (-Z) with a gentle ~22° outward wrap. */
+    fun overEyesWrapped(
+        offsetX: Float = 0.48f,
+        offsetY: Float = 0.275f,
+        offsetZ: Float = -0.638f,
+        wrapRad: Double = 0.38,
+        make: (side: Int) -> Node,
+    ): Node {
+        val g = Node()
+        for (side in listOf(-1, 1)) {
+            val dir = Vec3((side * sin(wrapRad)).toFloat(), 0.05f, (-cos(wrapRad)).toFloat()).normalize()
+            val m = make(side)
+            m.position.set(side * offsetX, offsetY, offsetZ)
+            m.quaternionOverride = Quat().setFromUnitVectors(FORWARD, dir)
+            g.add(m)
+        }
+        return g
+    }
+
+    /** Upright eye mount (zero roll twist; local +Y stays world +Y) for brows, lashes, and mask tufts. */
+    fun overEyesUpright(dist: Float = 0.145f, yawOffset: Double = 0.65, make: (side: Int) -> Node): Node {
+        val g = Node()
+        for (e in EYES) {
+            val dir = Vec3((e.side * sin(yawOffset)).toFloat(), 0f, (-cos(yawOffset)).toFloat())
+            val m = make(e.side)
+            m.position.set(e.pos).addScaledVector(dir, dist)
+            m.rotation.set(0f, (PI - e.side * yawOffset).toFloat(), 0f)
             g.add(m)
         }
         return g

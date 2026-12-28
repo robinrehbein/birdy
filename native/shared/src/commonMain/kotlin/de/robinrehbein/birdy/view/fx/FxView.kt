@@ -32,6 +32,7 @@ import kotlin.random.Random
  */
 class FxView(private val bird: BirdView, random: Random = Random.Default) : SceneView {
     val particles = Particles(random)
+    val trailParticles = TrailParticles(random)
     val speedLines = SpeedLines(random)
     val impact = Impact()
     val aura = Aura()
@@ -57,7 +58,7 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
 
     override fun attach(scene: Scene) {
         this.scene = scene
-        scene.add(blob.mesh, marker.mesh, particles.mesh, speedLines.mesh, impact.mesh, aura.mesh, shield.group)
+        scene.add(blob.mesh, marker.mesh, particles.mesh, trailParticles.mesh, speedLines.mesh, impact.mesh, aura.mesh, shield.group)
     }
 
     /** Fires a burst at the bird's current position (menu/shop celebrations). */
@@ -90,6 +91,7 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
             }
             is GameEvent.RunStarted -> {
                 particles.clear()
+                trailParticles.clear()
                 impact.clear()
                 shield.clear()
                 trailAcc = 0.0
@@ -135,6 +137,7 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
 
         val dz = if (playing) s.speed * dt else 0.0
         particles.update(dt, dz)
+        trailParticles.update(dt, dz)
         val rush = SpeedLines.rush(playing, s.hold, s.speed, star)
         val feverRush = if (playing && !s.hold && s.feverActive) 0.55 else 0.0
         speedLines.setTint(if (playing && !s.hold && s.feverActive && !star) 0xffe599 else 0xffffff)
@@ -157,7 +160,7 @@ class FxView(private val bird: BirdView, random: Random = Random.Default) : Scen
             }
             while (trailAcc >= 1) {
                 trailAcc -= 1
-                particles.emit(s.x, s.y - 0.1, 0.45, trailOptions)
+                trailParticles.emitTrail(s.x, s.y - 0.1, 0.45, trail, trailOptions)
             }
         }
         val p = s.power

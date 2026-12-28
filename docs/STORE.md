@@ -1,10 +1,12 @@
 # Play-Store-Vorbereitung
 
-Stand: 29. September 2026. Die native Kotlin-Version 2.0.0 wird automatisch nach jedem Merge
+Stand: 28. Dezember 2026. Die native Kotlin-Version 2.0.0 wird automatisch nach jedem Merge
 auf `main` im internen und geschlossenen Alpha-Test veröffentlicht. Die
 aktualisierten deutschen und englischen Store-Texte sowie Werbe- und Datensicherheitsangaben
 sind in der Play Console in der Vorabprüfung für die Einreichung. Je sieben neue Screenshots der
 nativen Kotlin-App wurden am 29.09. für Deutsch und Englisch per Play-API eingereicht.
+App-Icon, Adaptive-/Splash-Layer, Feature-Grafiken (DE/EN), Datenschutzerklärung und der
+10-sprachige AdMob-Altersdialog wurden am 28.12.2026 für den Release aktualisiert.
 
 ## Play Console
 
@@ -40,12 +42,13 @@ nativen Kotlin-App wurden am 29.09. für Deutsch und Englisch per Play-API einge
 | Android-Zurück-Taste | ✅ Spiel → Pause → Menü; Shop und Game-Over → Menü; Menü → App schließen |
 | Hochformat, Vollbild, Bildschirm bleibt an | ✅ |
 | Rewarded Ads und optionale In-App-Käufe | ✅ Kotlin-Release auf beiden Test-Tracks; 16 dauerhafte Produkte aktiv. ⚠️ Geräte-Test und AdMob-Freigabe offen. Interstitial-Update und Werbefrei-Produkt noch nicht veröffentlicht. |
-| App-Icon 512×512 | ✅ `docs/store/icon-512.png` (eigenständig: Vogel frontal vor Regenbogen und Sonnenuntergangshimmel) |
-| Feature-Grafik 1024×500 | ✅ `docs/store/feature-birdy-1024x500.png` (DE), `docs/store/feature-birdy-1024x500-en.png` (EN). Für neue Store-Screenshots mit Action-Headlines existiert `scripts/generate_store_assets.py` (Ausgabe in `docs/store/generated/{de,en}/`). |
+| App-Icon 512×512 & Adaptive/Splash | ✅ Aktualisiert (28.12.2026): neues Studio-Icon `docs/store/icon-512.png`, getrennte Adaptive-Layer `birdy_launcher_bg.png` / `birdy_launcher_fg.png` (66-%-Safe-Zone, transparent für unbeschnittenen Android-12+-Splash), aktualisiertes `ic_launcher_monochrome.xml` und harmonisierte `birdy_splash`-Farbe |
+| Feature-Grafik 1024×500 | ✅ Aktualisiert (28.12.2026): `docs/store/feature-birdy-1024x500.png` (DE), `docs/store/feature-birdy-1024x500-en.png` (EN) mit neuem Birdy-Artwork sowie `lilita_one.ttf` / `fredoka_semibold.ttf`. Für neue Store-Screenshots mit Action-Headlines existiert `scripts/generate_store_assets.py` (Ausgabe in `docs/store/generated/{de,en}/`). |
 | Screenshots 1080×1920 | ✅ Je sieben native Kotlin-Screenshots für `de-DE` und `en-US` am 29.09. in Play eingereicht. Der [Screenshot-Workflow](https://github.com/robinrehbein/birdy/actions/workflows/store-screenshots.yml) erzeugt 24 echte Spielszenen pro Sprache; lokal liegen noch ältere Web-Bilder unter `docs/store/`. |
-| Store-Texte DE/EN | ✅ am 29.09. per Play-API eingereicht; Play führt Vorabprüfungen aus |
-| Lokale Erinnerungen | ✅ `POST_NOTIFICATIONS` (ab Android 13, einmalig nach dem 3. Spiel) und `RECEIVE_BOOT_COMPLETED`; Alarm über `AlarmManager` (inexakt), kein Server. In der Datensicherheit **keine** zusätzliche Datenerhebung angeben; Datenschutzerklärung enthält den Abschnitt „Erinnerungen“. Auf einem Android-13-Gerät prüfen: Abfrage, Ablehnung, Ausschalter oben links. |
-| Datenschutzerklärung | ✅ <https://robinrehbein.github.io/birdy/privacy/> über GitHub Pages veröffentlicht |
+| Store-Texte DE/EN | ✅ Lokal auf aktuelles Pacing (90 s / 3 Runden, max. 8×/Tag, nie direkt nach freiwilligen Videos), Starter-Paket und wöchentliche Ligen synchronisiert (28.12.2026); erneuter Upload in Play Console erforderlich |
+| Lokale Erinnerungen | ✅ `POST_NOTIFICATIONS` (ab Android 13, einmalig nach dem 3. Spiel) und `RECEIVE_BOOT_COMPLETED`; Alarm über `AlarmManager` (inexakt), kein Server. In der Datensicherheit **keine** zusätzliche Datenerhebung angeben; Datenschutzerklärung enthält den Abschnitt „Erinnerungen“. Auf einem Android-13-Gerät prüfen: Abfrage, Ablehnung, Ausschalter in den Einstellungen. |
+| Datenschutzerklärung | ✅ Aktualisiert (28.12.2026) in `docs/privacy/index.html` (90 s / 3 Runden, max. 8×/Tag, Starter-Paket, alle Rewarded-Platzierungen, Einstellungen-Ort); live unter <https://robinrehbein.github.io/birdy/privacy/> |
+| Altersdialog (AdMob) | ✅ Aktualisiert (28.12.2026): nativer Dialog in `AdMobAds.kt` für alle 10 Sprachen (`de, en, es, pt, fr, it, tr, id, ja, ko`, inkl. `in`→`id`-Mapping) lokalisiert; Verweis auf „Einstellungen“ synchronisiert |
 | Angaben zur Datensicherheit für Monetarisierung | ✅ Fragebogen gespeichert und am 29.09. in der Play-Vorabprüfung sichtbar; Freigabe offen |
 | **App-ID** | ✅ `de.robinrehbein.birdy` in `native/androidApp/build.gradle.kts` konfiguriert |
 | **Signatur-Schlüssel** | ✅ Upload-Schlüssel lokal erstellt; Backup außerhalb des Projekts erforderlich |
@@ -163,12 +166,16 @@ manuellen Workflow starten und den Status in GitHub Actions und in beiden Play-T
 > 🌍 **Neue Welten:** Schalte Winterland, Südsee, Zuckerland und Pilzwald frei, gib den Röhren ein
 > neues Design und verbessere deine Power-ups.
 >
-> 📅 **Jeden Tag etwas Neues:** Tagesmissionen, Erfolge und ein Tagesgeschenk mit Serien-Bonus.
+> 📅 **Jeden Tag etwas Neues:** Tagesmissionen, Erfolge, wöchentliche Ligen und ein Tagesgeschenk
+> mit Serien-Bonus.
 >
-> Kostenlos spielbar, ohne Konto. Ab 16 Jahren können nach längerer Spielzeit zwischen Runden
-> automatische Anzeigen erscheinen, höchstens dreimal täglich. Ein Einmalkauf entfernt diese
-> dauerhaft. Freiwillige Videoanzeigen geben Münzen oder eine Stunde Zugang zu Skins und Welten.
-> Einzelne Skins und Welten sind dauerhaft kaufbar.
+> Kostenlos spielbar, ohne Konto. Ab 16 Jahren können zwischen Runden automatische Anzeigen
+> erscheinen, sobald mindestens 90 Sekunden Flugzeit oder 3 Runden abgeschlossen sind (mindestens
+> 90 Sekunden Pause dazwischen, höchstens 8× täglich, nie direkt nach freiwilligen Videos). Ein
+> Einmalkauf entfernt diese dauerhaft (auch im optionalen Starter-Paket enthalten). Freiwillige
+> Videoanzeigen geben Münzen, einen Style-Pass (1 Stunde Zugang zu Skins und Welten),
+> Weiterfliegen (Revive), 2× Münzen, Start-Boost oder die tägliche Bonus-Kiste. Einzelne Skins,
+> Welten und das Starter-Paket sind dauerhaft kaufbar.
 > Eine Internetverbindung wird für Anzeigen und Käufe benötigt.
 
 ## Store listing – English
@@ -199,12 +206,16 @@ manuellen Workflow starten und den Status in GitHub Actions und in beiden Play-T
 > 🌍 **New worlds:** unlock Winterland, South Seas, Candyland and Mushroom Woods, restyle the pipes
 > and upgrade your power-ups.
 >
-> 📅 **Something new every day:** daily missions, awards and a daily gift with a streak bonus.
+> 📅 **Something new every day:** daily missions, awards, weekly leagues, and a daily gift with
+> a streak bonus.
 >
 > Free to play, with no account required. For players aged 16+, automatic ads may appear
-> between rounds after extended play, at most three times per day. A one-time purchase removes
-> them forever. Optional video ads grant coins or one hour of access to skins and worlds.
-> Individual skins and worlds can be bought permanently.
+> between rounds after at least 90 seconds of flight time or 3 completed runs (with at least
+> 90 seconds between ads, at most 8 times per day, and never immediately after an optional reward
+> video). A one-time purchase removes them forever (also included in the optional Starter Pack).
+> Optional video ads grant coins, a Style Pass (one hour of access to skins and worlds), a
+> continue/revive, 2× coins, a start boost, or the daily bonus chest. Individual skins, worlds,
+> and the Starter Pack can be bought permanently.
 > Ads and purchases require an internet connection.
 
 **Kategorie:** Spiele → Arcade.
@@ -224,9 +235,9 @@ Ja. Es gibt kein Birdy-Konto und keinen eigenen Server. Die Angabe wartet auf Ei
 ### Quellen und geprüfte technische Fakten (28. September 2026)
 
 - [Google Mobile Ads SDK 25.5.0: Play Data Disclosure](https://developers.google.com/admob/android/privacy/play-data-disclosure): Das SDK überträgt IP-Adresse, Nutzungsinteraktionen, Diagnosedaten und Gerätekennungen an Google für Werbung, Analyse und Betrugsprävention; Google nennt TLS für die Übertragung. Die IP kann zur ungefähren Standortbestimmung dienen.
-- [Google Mobile Ads SDK: Interstitial-Anzeigen](https://developers.google.com/admob/android/interstitial) und [AdMob-Platzierungsregeln](https://support.google.com/admob/answer/6201350): Birdy lädt Interstitials vorab und zeigt sie ausschließlich am Rundenende nach der lokalen 5-Minuten-Regel.
+- [Google Mobile Ads SDK: Interstitial-Anzeigen](https://developers.google.com/admob/android/interstitial) und [AdMob-Platzierungsregeln](https://support.google.com/admob/answer/6201350): Birdy lädt Interstitials vorab und zeigt sie ausschließlich am Rundenende nach der lokalen 90-Sekunden-/3-Runden-Regel (mindestens 90 s Cooldown, max. 8× pro Tag, nie direkt nach freiwilligen Belohnungsanzeigen).
 - [Google UMP: Android-Integration](https://developers.google.com/admob/android/privacy): Der Consent-Status wird beim App-Start nach der lokalen Alterswahl aktualisiert; eine notwendige Nachricht wird aus der in AdMob veröffentlichten Konfiguration geladen. Die Nachricht „Birdy – EU-Einwilligung“ ist in AdMob seit 28.09. als „Veröffentlicht“ bestätigt (Englisch und Deutsch, mit Ablehnen-Option).
-- [Google UMP: Nutzer unter dem Einwilligungsalter](https://developers.google.com/admob/android/privacy/gdpr) und [AdMob-Anzeigen-Targeting](https://developers.google.com/admob/android/targeting): TFUA unterdrückt den Consent-Dialog. Birdy setzt TFUA für 13–15 bei UMP und die entsprechende AdMob-Altersbehandlung `CHILD`; für 16+ nutzt es UMP ohne TFUA und die AdMob-Altersbehandlung `UNSPECIFIED`. Ohne Alterswahl lädt es keine Werbung. Die maximale Anzeigen-Einstufung bleibt G. Die Altersgruppe wird nur lokal gespeichert und ist im Startmenü änderbar.
+- [Google UMP: Nutzer unter dem Einwilligungsalter](https://developers.google.com/admob/android/privacy/gdpr) und [AdMob-Anzeigen-Targeting](https://developers.google.com/admob/android/targeting): TFUA unterdrückt den Consent-Dialog. Birdy setzt TFUA für 13–15 bei UMP und die entsprechende AdMob-Altersbehandlung `CHILD`; für 16+ nutzt es UMP ohne TFUA und die AdMob-Altersbehandlung `UNSPECIFIED`. Ohne Alterswahl lädt es keine Werbung. Die maximale Anzeigen-Einstufung bleibt G. Die Altersgruppe wird nur lokal gespeichert und ist in den Einstellungen änderbar.
 - [Google Play Billing: Integration und Kaufzustände](https://developer.android.com/google/play/billing/integrate): Käufe werden über Google Play abgewickelt. Birdy fragt bestehende Käufe ab und verarbeitet lokal Produkt-ID, Token und Kaufzustand; es gibt kein Birdy-Konto und keinen eigenen Kaufserver. Käufe werden erst im Zustand `PURCHASED` freigeschaltet und anschließend bestätigt.
 - Das native Manifest entfernt `com.google.android.gms.permission.AD_ID` ausdrücklich. Der Release-Merge enthält `BILLING` und `android.permission.ACCESS_ADSERVICES_AD_ID`, aber keine klassische `AD_ID`-Berechtigung. Die Play-Frage zur **klassischen Android-Werbe-ID** ist deshalb mit „Nein“ beantwortet; Gerätekennungen aus dem Ads-SDK sind im Datensicherheitsformular dennoch angegeben.
 
@@ -244,7 +255,7 @@ und angezeigt. Sie erheben und übertragen keine Daten und ändern die Angaben i
 |---|---|---|
 | Hindernis | Die Piranha-Pflanze (rot mit weißen Punkten) ist durch einen eigenen grimmigen Stachelkaktus mit Blüte ersetzt. | erledigt |
 | Grüne Röhren | Generisches Motiv, in vielen Spielen verbreitet. In Kombination mit der Pflanze aber näher an Mario. | niedrig |
-| Vogel-Design | Gelber Vogel mit großen Augen und orangem Schnabel, ähnlich wie Flappy Bird. Im Spiel bleibt er (Vorgabe). Das Store-Icon zeigt ihn jetzt in 3D-Frontansicht vor Regenbogen und Sonnenuntergangshimmel statt im Profil vor türkisem Himmel. | reduziert |
+| Vogel-Design | Gelber Vogel mit großen Augen und orangem Schnabel, ähnlich wie Flappy Bird. Im Spiel bleibt er (Vorgabe). Das aktualisierte Store-Icon zeigt ihn in dynamischer 3/4-Aufwärtsflug-Pose mit diagonalem Regenbogen-Schweif vor blauem Sunburst-Himmel. | reduziert |
 | Wortlaut | „Flappy“ kommt in Store-Texten, README und Code nicht mehr vor. | erledigt |
 | Schrift „Lilita One“ | SIL Open Font License, kommerziell nutzbar. | ok |
 | Musik und Sounds | im Code erzeugt, keine fremden Samples | ok |
@@ -273,7 +284,7 @@ In der Play Console werden mindestens diese 10 Store-Lokalisierungen gepflegt (p
 
 - **Keine geschützten Marken in Metadaten:** Niemals „Flappy Bird“, „Mario“ oder „Crossy Road“ im Titel, in der Kurzbeschreibung oder in der Langbeschreibung verwenden (Play-Spam-/Impersonation-Richtlinie).
 - **Erste 2 Zeilen der Langbeschreibung:** Die ersten ~160 Zeichen direkt vor „Mehr ansehen“ sollten den Core-Loop („Ein-Finger-Steuerung: wischen zum Spurwechsel, tippen zum Flattern“) plus Haupt-Differenziator („4 Zonen, Fever-Combo, wöchentliche Ligen & Vogel-Werkstatt“) enthalten.
-- **Lokale Preis- & Feature-Synchronisation:** Sobald das Starter-Paket (`birdy_starter_pack`) und die wöchentlichen Ligen live gehen, den Monetarisierungs-Absatz in der Beschreibung (bisher „höchstens dreimal täglich“) auf die aktuelle Pacing-Regelung sowie das Starter-Paket aktualisieren.
+- **Lokale Preis- & Feature-Synchronisation:** Store-Texte (DE/EN) sind auf die aktuelle Pacing-Regelung (90 s / 3 Runden, max. 8×/Tag, nie direkt nach freiwilligen Videos), das Starter-Paket (`birdy_starter_pack`) und wöchentliche Ligen synchronisiert; bei den übrigen 8 Store-Lokalisierungen in der Play Console nachziehen.
 - **Asset-Pipeline:** Store-Screenshots mit lokalisierten Action-Headlines über `python3 scripts/generate_store_assets.py` erzeugen (siehe auch [`docs/ASO_GROWTH.md`](ASO_GROWTH.md)).
 
 ---

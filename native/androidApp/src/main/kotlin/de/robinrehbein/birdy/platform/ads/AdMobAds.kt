@@ -75,7 +75,7 @@ class AdMobAds(
     private fun showAgeDialog(firstRun: Boolean) {
         if (ageDialogShowing) return
         val act = activity()?.takeUnless { it.isFinishing || it.isDestroyed } ?: return
-        val german = context.resources.configuration.locales[0].language == "de"
+        val copy = ageDialogCopy(context.resources.configuration.locales[0].language)
         ageDialogShowing = true
         val choose: (String) -> Unit = { chosen ->
             val previous = agePreferences.getString("group", null)
@@ -95,32 +95,100 @@ class AdMobAds(
         val deferOnFirstRun: () -> Unit = {
             if (firstRun) {
                 deferredThisSession = true
-                val msg = if (german) {
-                    "Keine Altersgruppe gewählt – Anzeigen bleiben vorerst aus. Jederzeit unter „Altersgruppe“ änderbar."
-                } else {
-                    "No age group chosen — ads stay off for now. Change anytime under “Age group”."
-                }
-                Toast.makeText(act, msg, Toast.LENGTH_LONG).show()
+                Toast.makeText(act, copy.deferredToast, Toast.LENGTH_LONG).show()
                 publishStatus()
             }
         }
-        val message = if (german) {
-            "Ab 16 zeigt Birdy nach längerer Spielzeit gelegentlich eine Anzeige zwischen Runden. Freiwillige Belohnungsanzeigen bleiben verfügbar.\n\nOhne Auswahl bleiben alle Anzeigen (auch freiwillige Belohnungen) deaktiviert. Du kannst dies jederzeit im Menü/Shop unter „Altersgruppe“ ändern."
-        } else {
-            "At 16+, Birdy occasionally shows an ad between rounds after extended play. Optional reward ads remain available.\n\nWithout a choice, all ads (including optional rewards) remain off. You can change this anytime in the menu/shop under “Age group”."
-        }
         AlertDialog.Builder(act)
-            .setTitle(if (german) "Altersgruppe für Werbung" else "Age group for ads")
-            .setMessage(message)
+            .setTitle(copy.title)
+            .setMessage(copy.message)
             .setNegativeButton("13–15") { _, _ -> choose("13-15") }
             .setPositiveButton("16+") { _, _ -> choose("16+") }
-            .setNeutralButton(
-                if (firstRun) (if (german) "Später (Ads aus)" else "Later (ads off)")
-                else (if (german) "Abbrechen" else "Cancel"),
-            ) { _, _ -> deferOnFirstRun() }
+            .setNeutralButton(if (firstRun) copy.later else copy.cancel) { _, _ -> deferOnFirstRun() }
             .setOnCancelListener { deferOnFirstRun() }
             .setOnDismissListener { ageDialogShowing = false }
             .show()
+    }
+
+    private data class AgeDialogCopy(
+        val title: String,
+        val message: String,
+        val later: String,
+        val cancel: String,
+        val deferredToast: String,
+    )
+
+    private fun ageDialogCopy(language: String): AgeDialogCopy = when (language) {
+        "de" -> AgeDialogCopy(
+            title = "Altersgruppe für Werbung",
+            message = "Ab 16 zeigt Birdy nach längerer Spielzeit gelegentlich eine Anzeige zwischen Runden. Freiwillige Belohnungsanzeigen bleiben verfügbar.\n\nOhne Auswahl bleiben alle Anzeigen (auch freiwillige Belohnungen) deaktiviert. Du kannst dies jederzeit in den Einstellungen unter „Altersgruppe“ ändern.",
+            later = "Später (Ads aus)",
+            cancel = "Abbrechen",
+            deferredToast = "Keine Altersgruppe gewählt – Anzeigen bleiben vorerst aus. Jederzeit in den Einstellungen unter „Altersgruppe“ änderbar.",
+        )
+        "es" -> AgeDialogCopy(
+            title = "Grupo de edad para anuncios",
+            message = "A partir de 16 años, Birdy muestra ocasionalmente un anuncio entre rondas tras jugar un rato. Los anuncios de recompensa opcionales siguen disponibles.\n\nSin elección, todos los anuncios (incluidas las recompensas opcionales) permanecen desactivados. Puedes cambiarlo en cualquier momento en Ajustes en «Grupo de edad».",
+            later = "Más tarde (sin anuncios)",
+            cancel = "Cancelar",
+            deferredToast = "No se eligió grupo de edad: los anuncios siguen desactivados. Cámbialo en Ajustes en «Grupo de edad».",
+        )
+        "pt" -> AgeDialogCopy(
+            title = "Faixa etária para anúncios",
+            message = "A partir de 16 anos, Birdy exibe ocasionalmente um anúncio entre rodadas após algum tempo de jogo. Os anúncios de recompensa opcionais continuam disponíveis.\n\nSem escolha, todos os anúncios (incluindo recompensas opcionais) ficam desativados. Você pode alterar isso quando quiser em Configurações em “Faixa etária”.",
+            later = "Depois (sem anúncios)",
+            cancel = "Cancelar",
+            deferredToast = "Nenhuma faixa etária escolhida — anúncios desativados por enquanto. Altere em Configurações em “Faixa etária”.",
+        )
+        "fr" -> AgeDialogCopy(
+            title = "Tranche d'âge pour les publicités",
+            message = "À partir de 16 ans, Birdy affiche parfois une publicité entre deux parties après un moment de jeu. Les publicités à récompense facultatives restent disponibles.\n\nSans choix, toutes les publicités (y compris les récompenses facultatives) restent désactivées. Vous pouvez modifier cela à tout moment dans Paramètres sous « Tranche d'âge ».",
+            later = "Plus tard (pubs désactivées)",
+            cancel = "Annuler",
+            deferredToast = "Aucune tranche d'âge choisie — publicités désactivées pour l'instant. Modifiable dans Paramètres sous « Tranche d'âge ».",
+        )
+        "it" -> AgeDialogCopy(
+            title = "Fascia d'età per gli annunci",
+            message = "Dai 16 anni, Birdy mostra occasionalmente un annuncio tra una partita e l'altra dopo un po' di gioco. Gli annunci premio facoltativi restano disponibili.\n\nSenza una scelta, tutti gli annunci (inclusi i premi facoltativi) restano disattivati. Puoi cambiare questa opzione in qualsiasi momento in Impostazioni sotto «Fascia d'età».",
+            later = "Più tardi (annunci off)",
+            cancel = "Annulla",
+            deferredToast = "Nessuna fascia d'età scelta: annunci disattivati per ora. Modificabile in Impostazioni sotto «Fascia d'età».",
+        )
+        "tr" -> AgeDialogCopy(
+            title = "Reklamlar için yaş grubu",
+            message = "16 yaş ve üzeri için Birdy, belirli bir oyun süresinden sonra turlar arasında zaman zaman reklam gösterir. İsteğe bağlı ödüllü reklamlar kullanılabilir kalır.\n\nSeçim yapılmazsa tüm reklamlar (isteğe bağlı ödüller dahil) kapalı kalır. Bunu istediğin zaman Ayarlar içindeki “Yaş grubu” bölümünden değiştirebilirsin.",
+            later = "Sonra (reklam kapalı)",
+            cancel = "İptal",
+            deferredToast = "Yaş grubu seçilmedi — reklamlar şimdilik kapalı. Ayarlar içindeki “Yaş grubu” bölümünden değiştirebilirsin.",
+        )
+        "id", "in" -> AgeDialogCopy(
+            title = "Kelompok usia untuk iklan",
+            message = "Untuk usia 16+, Birdy sesekali menampilkan iklan di antara ronde setelah bermain beberapa saat. Iklan hadiah opsional tetap tersedia.\n\nTanpa pilihan, semua iklan (termasuk hadiah opsional) tetap nonaktif. Kamu bisa mengubahnya kapan saja di Pengaturan pada bagian “Kelompok usia”.",
+            later = "Nanti (iklan nonaktif)",
+            cancel = "Batal",
+            deferredToast = "Belum ada kelompok usia dipilih — iklan nonaktif sementara. Ubah kapan saja di Pengaturan pada bagian “Kelompok usia”.",
+        )
+        "ja" -> AgeDialogCopy(
+            title = "広告の年齢層",
+            message = "16歳以上では、しばらくプレイするとラウンド間に広告が表示されることがあります。任意のリワード広告は引き続き利用できます。\n\n未選択の場合、すべての広告（任意のリワードを含む）はオフになります。この設定はいつでも設定の「年齢層」から変更できます。",
+            later = "あとで（広告オフ）",
+            cancel = "キャンセル",
+            deferredToast = "年齢層が未選択のため、広告はオフのままです。設定の「年齢層」からいつでも変更できます。",
+        )
+        "ko" -> AgeDialogCopy(
+            title = "광고 연령대 설정",
+            message = "16세 이상인 경우 일정 시간 플레이 후 라운드 사이에 광고가 가끔 표시됩니다. 선택형 보상 광고는 계속 이용할 수 있습니다.\n\n선택하지 않으면 모든 광고(선택형 보상 포함)가 꺼진 상태로 유지됩니다. 설정의 ‘연령대’에서 언제든지 변경할 수 있습니다.",
+            later = "나중에 (광고 끄기)",
+            cancel = "취소",
+            deferredToast = "연령대를 선택하지 않아 광고가 꺼진 상태로 유지됩니다. 설정의 ‘연령대’에서 언제든지 변경할 수 있습니다.",
+        )
+        else -> AgeDialogCopy(
+            title = "Age group for ads",
+            message = "At 16+, Birdy occasionally shows an ad between rounds after extended play. Optional reward ads remain available.\n\nWithout a choice, all ads (including optional rewards) remain off. You can change this anytime in Settings under “Age group”.",
+            later = "Later (ads off)",
+            cancel = "Cancel",
+            deferredToast = "No age group chosen — ads stay off for now. Change anytime in Settings under “Age group”.",
+        )
     }
 
     private fun startForAge(age: String) {

@@ -2,6 +2,7 @@ package de.robinrehbein.birdy.view.fx
 
 import de.robinrehbein.birdy.engine.math.MathUtil
 import de.robinrehbein.birdy.engine.math.Quat
+import de.robinrehbein.birdy.engine.math.Vec3
 import de.robinrehbein.birdy.engine.mesh.ExtrudeOptions
 import de.robinrehbein.birdy.engine.mesh.Primitives
 import de.robinrehbein.birdy.engine.mesh.Shape
@@ -92,10 +93,14 @@ class PickupVisual(val type: PowerType, rimGeometry: Geometry = sharedRim()) {
             scale.y = 0.85f
         })
         val dotMat = mat(0xffffff)
+        val dotGeo = Primitives.sphere(0.085, 8, 6)
         for ((theta, phi) in MUSHROOM_DOTS) {
-            val dot = Mesh(Primitives.sphere(0.09, 5, 4), dotMat)
-            dot.position.setFromSphericalCoords(0.4, phi, theta)
-            dot.position.y = dot.position.y * 0.85f + 0.02f
+            val dot = Mesh(dotGeo, dotMat)
+            val dir = Vec3().setFromSphericalCoords(1.0, phi, theta)
+            val normal = Vec3(dir.x / 0.42f, dir.y / (0.42f * 0.85f), dir.z / 0.42f).normalize()
+            dot.position.set(dir.x * 0.415f, dir.y * 0.415f * 0.85f + 0.02f, dir.z * 0.415f)
+            dot.quaternionOverride = Quat().setFromUnitVectors(UP, normal)
+            dot.scale.set(1f, 0.35f, 1f)
             g.add(dot)
         }
         g.add(Mesh(Primitives.cylinder(0.18, 0.22, 0.34, 8), mat(0xfff3d6)).apply { position.y = -0.15f })
@@ -125,6 +130,7 @@ class PickupVisual(val type: PowerType, rimGeometry: Geometry = sharedRim()) {
     companion object {
         /** `[theta, phi]` of the five cap dots. */
         private val MUSHROOM_DOTS = listOf(0.0 to 0.3, 1.3 to 1.0, 2.8 to 0.9, 4.4 to 1.0, 5.6 to 0.95)
+        private val UP = Vec3(0f, 1f, 0f)
 
         fun iconRotationY(time: Double): Double = time * 2.5
         fun iconBobY(time: Double): Double = sin(time * 3) * 0.12

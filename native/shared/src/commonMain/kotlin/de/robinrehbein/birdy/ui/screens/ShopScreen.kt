@@ -14,10 +14,13 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -143,21 +146,34 @@ fun ShopScreen(
                         RichText(ui.desc, Modifier.fillMaxWidth().padding(bottom = 10.dp), size = 13.sp, center = true)
                     }
 
-                    GameButton(
-                        ui.action.label,
-                        { onCommand(UiCommand.ShopAction) },
-                        Modifier.fillMaxWidth(),
-                        if (ui.actionIsBuy) ButtonStyle.Gold else ButtonStyle.Primary,
-                        enabled = ui.action.enabled,
-                    )
-
                     if (ui.realBuy != null) {
+                        Row(
+                            Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            GameButton(
+                                ui.action.label,
+                                { onCommand(UiCommand.ShopAction) },
+                                Modifier.weight(1.1f).fillMaxHeight(),
+                                if (ui.actionIsBuy) ButtonStyle.Gold else ButtonStyle.Primary,
+                                enabled = ui.action.enabled,
+                            )
+                            GameButton(
+                                ui.realBuy.label,
+                                { ui.realBuyProductId?.let { onCommand(UiCommand.BuyReal(it)) } },
+                                Modifier.weight(1f).fillMaxHeight(),
+                                ButtonStyle.RealMoney,
+                                enabled = ui.realBuy.enabled && !ui.billingBusy,
+                            )
+                        }
+                    } else {
                         GameButton(
-                            ui.realBuy.label,
-                            { ui.realBuyProductId?.let { onCommand(UiCommand.BuyReal(it)) } },
-                            Modifier.fillMaxWidth().padding(top = 8.dp),
-                            ButtonStyle.RealMoney,
-                            enabled = ui.realBuy.enabled && !ui.billingBusy,
+                            ui.action.label,
+                            { onCommand(UiCommand.ShopAction) },
+                            Modifier.fillMaxWidth(),
+                            if (ui.actionIsBuy) ButtonStyle.Gold else ButtonStyle.Primary,
+                            enabled = ui.action.enabled,
                         )
                     }
 

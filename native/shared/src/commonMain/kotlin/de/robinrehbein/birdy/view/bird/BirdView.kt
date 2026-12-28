@@ -74,7 +74,7 @@ class BirdView : SceneView {
         }
         // Rainbow glow while the star is active, warm pulsing golden glow during Fever mode.
         if (s.mode == GameMode.Playing && s.power(PowerType.Star) > 0) {
-            setGlow(glowColor.setHSL(starHue(s.time), 1.0, 0.5), 0.7f)
+            setGlow(glowColor.setHSL(starHue(s.time), 1.0, 0.5), 0.48f)
         } else if (s.mode == GameMode.Playing && !s.hold && s.feverActive) {
             val pulse = 0.28f + 0.14f * sin(s.time * 9.0).toFloat()
             setGlow(glowColor.setHex(0xff9e1b), pulse)

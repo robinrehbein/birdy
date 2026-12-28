@@ -16,18 +16,21 @@ data class ThumbView(val cam: FloatArray, val look: FloatArray, val fov: Float) 
     companion object {
         /** The long bill needs its tip centred and a little more camera distance. */
         val TOUCAN = ThumbView(floatArrayOf(3.2f, 0.5f, -2.2f), floatArrayOf(0f, -0.02f, -1.05f), 26f)
-        private val PATTERN_FRONT = ThumbView(floatArrayOf(1.55f, 0.65f, -2.45f), floatArrayOf(0.05f, 0.14f, -0.35f), 25f)
+        private val PATTERN_FRONT = ThumbView(floatArrayOf(1.45f, 0.62f, -2.55f), floatArrayOf(0.02f, 0.16f, -0.38f), 25f)
+        private val PATTERN_HEART = ThumbView(floatArrayOf(1.30f, 1.55f, 2.05f), floatArrayOf(0f, 0.34f, 0.28f), 25f)
+        private val PATTERN_BACK = ThumbView(floatArrayOf(1.65f, 1.65f, 2.05f), floatArrayOf(0f, 0.24f, 0.10f), 27f)
         private val HAT_HALO = ThumbView(floatArrayOf(1.75f, 1.65f, -2.65f), floatArrayOf(0f, 0.74f, -0.10f), 24f)
         private val HAT_FLOWER = ThumbView(floatArrayOf(1.85f, 1.25f, -1.85f), floatArrayOf(0.15f, 0.54f, -0.10f), 23f)
         val BY_KIND: Map<Kind, ThumbView> = mapOf(
-            Kind.Pattern to ThumbView(floatArrayOf(1.65f, 1.35f, 2.2f), floatArrayOf(0f, 0.12f, 0.14f), 28f),
+            Kind.Pattern to PATTERN_BACK,
             Kind.Hat to ThumbView(floatArrayOf(1.75f, 1.55f, -2.65f), floatArrayOf(0f, 0.66f, -0.10f), 24f),
-            Kind.Eyes to ThumbView(floatArrayOf(1.45f, 0.62f, -3.55f), floatArrayOf(0f, 0.24f, -0.25f), 29f),
+            Kind.Eyes to ThumbView(floatArrayOf(1.40f, 0.62f, -3.35f), floatArrayOf(0f, 0.27f, -0.34f), 29f),
             Kind.Beak to ThumbView(floatArrayOf(2.3f, 0.4f, -1.7f), floatArrayOf(0f, -0.02f, -0.78f), 26f),
         )
 
         fun viewFor(kind: Kind, id: String): ThumbView? = when {
             kind == Kind.Beak && id == "toucan" -> TOUCAN
+            kind == Kind.Pattern && id == "heart" -> PATTERN_HEART
             kind == Kind.Pattern && (id == "cheeks" || id == "mask") -> PATTERN_FRONT
             kind == Kind.Hat && id == "halo" -> HAT_HALO
             kind == Kind.Hat && id == "flower" -> HAT_FLOWER

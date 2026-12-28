@@ -71,16 +71,17 @@ class FxViewTest {
         s.speed = 10.0
         bird.setTrail(Catalog.trails.first { it.id == "sparkle" })
         repeat(60) { fx.update(frame()) }
-        assertTrue(fx.particles.alive in 20..50, "alive ${fx.particles.alive}")
+        assertTrue(fx.trailParticles.alive in 20..50, "alive ${fx.trailParticles.alive}")
+        assertEquals(TrailShape.Star, fx.trailParticles.activeShape)
         // No trail while holding or with the "none" trail.
         fx.onEvent(GameEvent.RunStarted(false), sim)
         s.hold = true
         repeat(10) { fx.update(frame()) }
-        assertEquals(0, fx.particles.alive)
+        assertEquals(0, fx.trailParticles.alive)
         s.hold = false
         bird.setTrail(Catalog.trails[0])
         repeat(10) { fx.update(frame()) }
-        assertEquals(0, fx.particles.alive)
+        assertEquals(0, fx.trailParticles.alive)
     }
 
     @Test
@@ -90,15 +91,42 @@ class FxViewTest {
         s.menu = Menu.Shop
         fx.previewTrail = Catalog.trails.first { it.id == "neon" }
         fx.update(frame(0.1))
-        assertEquals(5, fx.particles.alive)
+        assertEquals(5, fx.trailParticles.alive)
+        assertEquals(TrailShape.Streak, fx.trailParticles.activeShape)
         // Drift 6 on z: with neon speed 1.4 the z velocity stays positive-biased.
         var sumVz = 0.0
-        repeat(5) { sumVz += fx.particles.slot(it).vel[2] }
+        repeat(5) { sumVz += fx.trailParticles.slot(it).vel[2] }
         assertTrue(sumVz / 5 > 3.0)
         s.menu = Menu.Start
         fx.onEvent(GameEvent.RunStarted(false), sim)
         fx.update(frame(0.1))
-        assertEquals(0, fx.particles.alive)
+        assertEquals(0, fx.trailParticles.alive)
+    }
+
+    @Test
+    fun rainbowTrailCyclesColorsAndBubblesAreTranslucent() {
+        val s = sim.state
+        s.mode = GameMode.Ready
+        s.menu = Menu.Shop
+        val rainbow = Catalog.trails.first { it.id == "rainbow" }
+        fx.previewTrail = rainbow
+        fx.update(frame(0.1201)) // emits 6 particles (one full cycle)
+        assertEquals(6, fx.trailParticles.alive)
+        assertEquals(TrailShape.Streak, fx.trailParticles.activeShape)
+        assertFalse(fx.trailParticles.material.transparent)
+        for (i in 0 until 6) {
+            val expected = de.robinrehbein.birdy.engine.math.Color.hex(rainbow.colors[i]).linearR
+            assertClose(expected.toDouble(), fx.trailParticles.slot(i).color[0].toDouble(), 1e-5)
+        }
+        assertTrue(fx.trailParticles.slot(0).pos[0] < fx.trailParticles.slot(5).pos[0], "rainbow fans out laterally")
+
+        fx.onEvent(GameEvent.RunStarted(false), sim)
+        fx.previewTrail = Catalog.trails.first { it.id == "bubbles" }
+        fx.update(frame(0.0401))
+        assertEquals(TrailShape.Bubble, fx.trailParticles.activeShape)
+        assertTrue(fx.trailParticles.material.transparent)
+        assertClose(0.72, fx.trailParticles.material.opacity.toDouble(), 1e-5)
+        assertFalse(fx.trailParticles.material.depthWrite)
     }
 
     @Test

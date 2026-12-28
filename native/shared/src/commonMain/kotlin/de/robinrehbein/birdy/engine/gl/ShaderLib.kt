@@ -184,7 +184,8 @@ void main() {
     #ifdef LIT
     float faceDirection = gl_FrontFacing ? 1.0 : - 1.0;
     #ifdef FLAT_SHADED
-    vec3 normal = normalize( cross( dFdx( vViewPosition ), dFdy( vViewPosition ) ) );
+    vec3 nCross = cross( dFdx( vViewPosition ), dFdy( vViewPosition ) );
+    vec3 normal = dot( nCross, nCross ) > 1e-10 ? normalize( nCross ) : normalize( vNormal );
     #else
     vec3 normal = normalize( vNormal );
     #ifdef DOUBLE_SIDED

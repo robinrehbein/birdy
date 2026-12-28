@@ -145,28 +145,69 @@ vec3 fxGlow = vec3(0.0);
     col = mix(col, vec3(1.0), max(star, streak));
     glow = col * 0.35 + vec3(1.0) * (star * 1.2 + streak * 1.5);
   } else if (fx == 5) { // basketball: orange with dark seams, slowly spinning
-    vec3 q = p;
-    q.xz *= fxRot(t * 0.8);
-    float seam = min(abs(q.x), abs(q.y));
-    seam = min(seam, abs(length(vec2(abs(q.x) - 0.75, q.y)) - 0.55));
     col = mix(vec3(1.0, 0.42, 0.06), vec3(1.0, 0.66, 0.36), light);
-    col *= 0.93 + 0.07 * fxHash(floor(p * 40.0));
-    col = mix(col, vec3(0.2, 0.1, 0.07), smoothstep(0.04, 0.02, seam));
+    if (uFxPart >= 2.0) {
+      // Planar pebble texture + subtle curved feather seam accents (no stretched stripes).
+      float sc = uFxPart == 4.0 ? 90.0 : 48.0;
+      col *= 0.90 + 0.12 * fxHash(floor(vec3(p.xz * sc, uFxPart)));
+      vec2 wp = uFxPart == 4.0 ? p.xz * 2.5 : p.xz;
+      float seam1 = abs(wp.y - sin(wp.x * 3.4) * 0.08);
+      float seam2 = abs(length(wp - vec2(0.45, -0.35)) - 0.52);
+      float seam = min(seam1, seam2);
+      col = mix(col, vec3(0.18, 0.09, 0.06), smoothstep(0.028, 0.012, seam));
+    } else {
+      vec3 q = p;
+      q.xz *= fxRot(t * 0.8);
+      float seam = min(abs(q.x), abs(q.y));
+      seam = min(seam, abs(length(vec2(abs(q.x) - 0.75, q.y)) - 0.55));
+      col *= 0.93 + 0.07 * fxHash(floor(p * 40.0));
+      col = mix(col, vec3(0.2, 0.1, 0.07), smoothstep(0.04, 0.02, seam));
+    }
   } else if (fx == 6) { // football: 12 black pentagons, white hexagons, dark seams, rolling
-    vec3 q = normalize(p + vec3(0.0001));
-    q.yz *= fxRot(t * 0.9);
-    float d1, d2;
-    bool pent;
-    fxBall(q, d1, d2, pent);
-    col = pent ? vec3(0.13) : vec3(0.97);
-    col = mix(col, vec3(0.18), smoothstep(0.038, 0.014, d2 - d1));
+    if (uFxPart >= 2.0) {
+      // Crisp geometric black-and-white hex/pentagon patches in planar p.xz space.
+      vec2 wp = uFxPart == 4.0 ? p.xz * 12.0 : p.xz * 4.4;
+      wp += vec2(t * 0.15, 0.0);
+      vec2 r = vec2(1.0, 1.7320508);
+      vec2 h = r * 0.5;
+      vec2 a = mod(wp, r) - h;
+      vec2 b = mod(wp - h, r) - h;
+      bool useA = dot(a, a) < dot(b, b);
+      vec2 gv = useA ? a : b;
+      vec2 ia = floor(wp / r);
+      vec2 ag = abs(gv);
+      float edgeDist = 0.5 - max(dot(ag, normalize(r)), ag.x);
+      bool blackPatch = useA && mod(ia.x + ia.y, 2.0) < 0.5;
+      col = blackPatch ? vec3(0.13) : vec3(0.97);
+      col = mix(col, vec3(0.18), smoothstep(0.06, 0.02, edgeDist));
+    } else {
+      vec3 q = normalize(p + vec3(0.0001));
+      q.yz *= fxRot(t * 0.9);
+      float d1, d2;
+      bool pent;
+      fxBall(q, d1, d2, pent);
+      col = pent ? vec3(0.13) : vec3(0.97);
+      col = mix(col, vec3(0.18), smoothstep(0.038, 0.014, d2 - d1));
+    }
   } else if (fx == 7) { // toadstool: red cap with white dots that breathe
     col = mix(vec3(0.88, 0.16, 0.12), vec3(1.0, 0.93, 0.85), light * 2.5);
-    float d1, d2;
-    bool pent;
-    fxBall(normalize(p + vec3(0.0001)), d1, d2, pent);
-    float r = (pent ? 0.2 : 0.13) + 0.025 * sin(t * 2.0 + d2 * 20.0);
-    col = mix(col, vec3(1.0, 0.97, 0.92), smoothstep(r, r - 0.03, d1) * (1.0 - step(0.1, light)));
+    if (uFxPart >= 2.0) {
+      // Clean circular white dots in planar p.xz space (no stretched radial stripes).
+      vec2 wp = uFxPart == 4.0 ? p.xz * 12.0 : p.xz * 4.8;
+      vec2 dc = floor(wp);
+      vec2 df = fract(wp) - 0.5;
+      float dh = fxHash(vec3(dc, 7.0));
+      vec2 jitter = (vec2(fxHash(vec3(dc, 13.0)), fxHash(vec3(dc, 29.0))) - 0.5) * 0.34;
+      float r = (0.18 + 0.08 * dh) + 0.025 * sin(t * 2.0 + dh * 18.0);
+      float dotMask = step(0.28, dh) * smoothstep(r, r - 0.04, length(df - jitter));
+      col = mix(col, vec3(1.0, 0.97, 0.92), dotMask);
+    } else {
+      float d1, d2;
+      bool pent;
+      fxBall(normalize(p + vec3(0.0001)), d1, d2, pent);
+      float r = (pent ? 0.2 : 0.13) + 0.025 * sin(t * 2.0 + d2 * 20.0);
+      col = mix(col, vec3(1.0, 0.97, 0.92), smoothstep(r, r - 0.03, d1) * (1.0 - step(0.1, light)));
+    }
   }
   if (fx > 0) diffuseColor.rgb = col;
   fxGlow = glow;

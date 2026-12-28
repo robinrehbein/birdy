@@ -20,8 +20,8 @@ class BirdRig {
 
     private val yellow = flatMat(0xf7d23e)
     private val cream = flatMat(0xfff3c4)
-    private val white = flatMat(0xffffff)
-    private val black = flatMat(0x222222)
+    private val white = flatMat(0xffffff).apply { userData[BirdParts.OWN_GLOW] = true }
+    private val black = flatMat(0x222222).apply { userData[BirdParts.OWN_GLOW] = true }
     private val beakMat = flatMat(0xf57c21)
     private val beakLowMat = flatMat(0xe0521b)
     private val wingMat = flatMat(0xfff6d5)
@@ -29,6 +29,8 @@ class BirdRig {
     private val tailMat = flatMat(0xf2c230, roughness = 0.45f)
     private val patDark = flatMat(0xf2c230)
     private val patLight = flatMat(0xfff3c4)
+    private val cheekMat = flatMat(0xff8fb0)
+    private val maskMat = flatMat(0x2e2530)
 
     private val wings = ArrayList<Node>()
     private val parts: BirdParts
@@ -87,7 +89,7 @@ class BirdRig {
             root.add(Mesh(tailGeo, tailMat, "tail").scaled(0.7, 0.3, zLen).at(x * 1.2, 0.2, 0.8, 0.45, rotY))
         }
 
-        parts = BirdParts.build(beakMat, beakLowMat, patDark, patLight, roundBeak)
+        parts = BirdParts.build(beakMat, beakLowMat, patDark, patLight, cheekMat, maskMat, roundBeak)
         for (kind in BirdLook.WORKSHOP_KINDS) {
             for (obj in parts.of(kind).values) {
                 if (obj === roundBeak) continue
@@ -135,8 +137,36 @@ class BirdRig {
     /** Recolours the shared materials for [skin] (colours, metal/roughness, wing rule, fx). */
     fun setSkin(skin: SkinItem) {
         this.skin = skin
-        patDark.color.setHex(skin.tail)
-        patLight.color.setHex(if (skin.belly == skin.body) 0xffffff else skin.belly)
+        patDark.color.setHex(
+            when (skin.id) {
+                "sunny" -> 0xd98a18
+                "penguin" -> 0x7ea6c8
+                "lava" -> 0xff7a1a
+                else -> skin.tail
+            },
+        )
+        patLight.color.setHex(
+            when (skin.id) {
+                "snowy" -> 0x8da4bd
+                "lava" -> 0xffb03a
+                else -> if (skin.belly == skin.body) 0xffffff else skin.belly
+            },
+        )
+        cheekMat.color.setHex(
+            when (skin.id) {
+                "flamingo" -> 0xff3b7a
+                "coral" -> 0xffd2a6
+                "cardinal" -> 0xffb38a
+                "toadstool" -> 0xffd2a6
+                else -> 0xff8fb0
+            },
+        )
+        maskMat.color.setHex(
+            when (skin.id) {
+                "penguin", "lava", "galaxy" -> 0x6e5f8a
+                else -> 0x2e2530
+            },
+        )
         skinFx.set(skin.fx)
         val wc = wingColor(skin)
         for ((key, m) in skinMats) {

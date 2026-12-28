@@ -96,8 +96,10 @@ fun tileBrush(kind: ShopTab, flatColor: Int?, trailColors: List<Int>, item: Cata
 
 private fun trailBg(trailId: String?): Color = when (trailId) {
     "neon", "stardust" -> Color(0xFF231B45)
+    "goldrain" -> Color(0xFF2A2348)
     "fire" -> Color(0xFF3B2438)
     "snow" -> Color(0xFF4A8AC2)
+    "leaves" -> Color(0xFF7CC4E0)
     else -> TrailSky
 }
 
@@ -129,18 +131,25 @@ fun ShopTile(
         BoxWithConstraints(Modifier.matchParentSize().background(bg, shape).border(3.dp, BirdyColors.Ink, shape).clearAndSetSemantics {}) {
         val tileWidth = maxWidth
         Column(
-            Modifier.fillMaxSize(),
+            Modifier.fillMaxSize().padding(horizontal = 3.dp, vertical = 3.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
         ) {
             val thumb = tile.thumbKey != null
-            // `.skin .dot { width: 70% }`, `.dot.thumb { width: 86%; border-radius: 28% }`; the dot
-            // shrinks (flex) so a price or pips below it still fit.
-            val dotShape: Shape = if (thumb) RoundedCornerShape(28) else CircleShape
+            val rounded = thumb || tab == ShopTab.Pipe
+            // `.skin .dot { width: 70% }`, `.dot.thumb { width: 86%; border-radius: 28% }`; shrink
+            // slightly when locked so the price sits cleanly inside the bottom border.
+            val dotShape: Shape = if (rounded) RoundedCornerShape(28) else CircleShape
+            val maxFrac = when {
+                tile.locked && rounded -> 0.76f
+                tile.locked -> 0.60f
+                thumb -> 0.86f
+                else -> 0.7f
+            }
             Box(
                 Modifier
                     .weight(1f, fill = false)
-                    .widthIn(max = tileWidth * (if (thumb) 0.86f else 0.7f))
+                    .widthIn(max = tileWidth * maxFrac)
                     .aspectRatio(1f, matchHeightConstraintsFirst = true)
                     .alpha(if (tile.locked) 0.75f else 1f)
                     .clip(dotShape)
@@ -161,8 +170,8 @@ fun ShopTile(
             }
             if (tile.locked) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    GameIcon("lock", size = 12.dp, style = IconStyle.Sticker)
-                    InkText(tile.price.toString(), Modifier.padding(start = 2.dp), size = 13.sp)
+                    GameIcon("lock", size = 10.dp, style = IconStyle.Sticker)
+                    InkText(tile.price.toString(), Modifier.padding(start = 1.5.dp), size = 11.sp)
                 }
             }
             if (tile.maxLevel > 0) UpgradePips(tile.level, tile.maxLevel)
@@ -172,7 +181,7 @@ fun ShopTile(
             GameIcon("check", size = 17.dp, modifier = Modifier.offset(3.dp, 3.dp))
         }
         if (tile.rare) {
-            GameIcon("star", size = 14.dp, style = IconStyle.Sticker, modifier = Modifier.align(Alignment.TopEnd).offset((-3).dp, 3.dp))
+            GameIcon("star", size = 13.dp, style = IconStyle.Sticker, modifier = Modifier.align(Alignment.TopEnd).offset((-2).dp, 2.dp))
         }
     }
 }
@@ -343,6 +352,18 @@ private fun SkinSwatch(skin: SkinItem) {
                     )
                     drawLine(Color.White.copy(alpha = 0.45f), Offset(0f, h * 0.62f), Offset(w * 0.62f, 0f), strokeWidth = w * 0.16f)
                     drawFourPointStar(Offset(w * 0.32f, h * 0.30f), w * 0.13f, Color.White)
+                } else if (skin.id == "snowy") {
+                    drawRect(
+                        Brush.verticalGradient(
+                            0f to Color(0xFFF6F9FD),
+                            0.62f to Color(0xFFE6EEF6),
+                            1f to Color(0xFFD5E1EE),
+                        ),
+                    )
+                    drawCircle(Color(0xFFD6E2EE), radius = w * 0.48f, center = Offset(w * 0.72f, h * 0.80f))
+                    drawCircle(Color(0xFFB3C5D8), radius = w * 0.27f, center = Offset(w * 0.22f, h * 0.69f))
+                    drawCircle(Color(0xFFC7D6E6), radius = w * 0.24f, center = Offset(w * 0.20f, h * 0.66f))
+                    drawGloss(w, h)
                 } else {
                     drawRect(skin.body.toComposeColor())
                     if (skin.belly != skin.body) {
@@ -411,12 +432,29 @@ private fun TrailSwatch(trailId: String, colors: List<Int>) {
             }
             "leaves" -> {
                 val leaves = listOf(
-                    Triple(0.30f, 0.32f, -30f), Triple(0.66f, 0.28f, 25f),
-                    Triple(0.46f, 0.62f, 45f), Triple(0.72f, 0.70f, -20f),
+                    Triple(0.30f, 0.30f, -32f), Triple(0.68f, 0.28f, 28f),
+                    Triple(0.45f, 0.62f, 42f), Triple(0.73f, 0.70f, -22f),
                 )
                 leaves.forEachIndexed { i, (px, py, deg) ->
-                    rotate(deg, pivot = Offset(w * px, h * py)) {
-                        drawOval(col(i), Offset(w * px - w * 0.12f, h * py - w * 0.065f), Size(w * 0.24f, w * 0.13f))
+                    val cx = w * px
+                    val cy = h * py
+                    val lw = w * 0.145f
+                    val lh = w * 0.085f
+                    rotate(deg, pivot = Offset(cx, cy)) {
+                        val leaf = Path().apply {
+                            moveTo(cx - lw, cy)
+                            quadraticTo(cx, cy - lh * 1.65f, cx + lw, cy)
+                            quadraticTo(cx, cy + lh * 1.65f, cx - lw, cy)
+                            close()
+                        }
+                        drawPath(leaf, col(i))
+                        drawLine(
+                            Color(0xFF6B3418).copy(alpha = 0.55f),
+                            Offset(cx - lw * 0.85f, cy),
+                            Offset(cx + lw * 0.65f, cy),
+                            strokeWidth = w * 0.022f,
+                            cap = StrokeCap.Round,
+                        )
                     }
                 }
             }
@@ -452,12 +490,25 @@ private fun TrailSwatch(trailId: String, colors: List<Int>) {
                 drawCircle(col(0), w * 0.04f, Offset(w * 0.72f, h * 0.30f))
             }
             "goldrain" -> {
-                val drops = listOf(0.28f to 0.28f, 0.56f to 0.22f, 0.74f to 0.46f, 0.40f to 0.56f, 0.62f to 0.74f, 0.24f to 0.70f)
+                // Falling shimmer streaks behind gold drops & sparkling stars on twilight navy.
+                val streaks = listOf(0.26f to 0.22f, 0.52f to 0.16f, 0.74f to 0.34f, 0.38f to 0.46f, 0.66f to 0.58f, 0.24f to 0.58f)
+                streaks.forEachIndexed { i, (px, py) ->
+                    drawLine(
+                        col(i).copy(alpha = 0.55f),
+                        Offset(w * px, h * py),
+                        Offset(w * px, h * (py + 0.18f)),
+                        strokeWidth = w * 0.036f,
+                        cap = StrokeCap.Round,
+                    )
+                }
+                val drops = listOf(0.26f to 0.42f, 0.52f to 0.36f, 0.74f to 0.56f, 0.38f to 0.68f, 0.66f to 0.78f, 0.24f to 0.78f)
                 drops.forEachIndexed { i, (px, py) ->
                     val center = Offset(w * px, h * py)
-                    drawCircle(col(i), w * 0.085f, center)
-                    drawCircle(Color.White.copy(alpha = 0.7f), w * 0.03f, Offset(center.x - w * 0.025f, center.y - w * 0.025f))
+                    drawCircle(col(i), w * 0.055f, center)
                 }
+                drawFourPointStar(Offset(w * 0.30f, h * 0.28f), w * 0.13f, Color(0xFFFFF6C4))
+                drawFourPointStar(Offset(w * 0.70f, h * 0.30f), w * 0.11f, Color(0xFFFFD400))
+                drawFourPointStar(Offset(w * 0.50f, h * 0.60f), w * 0.12f, Color.White)
             }
             else -> {
                 val r = w * 0.11f
@@ -485,19 +536,19 @@ private fun PipeSwatch(pipe: PipeItem) {
         drawRect(ThumbBg)
 
         // Pipe shaft
-        val sx = w * 0.24f
-        val sw = w * 0.52f
-        val sy = h * 0.44f
+        val sx = w * 0.27f
+        val sw = w * 0.46f
+        val sy = h * 0.47f
         drawRect(base, Offset(sx, sy), Size(sw, h - sy))
         drawRect(light, Offset(sx + sw * 0.16f, sy), Size(sw * 0.16f, h - sy))
         drawRect(dark, Offset(sx + sw * 0.70f, sy), Size(sw * 0.16f, h - sy))
         drawRect(ink, Offset(sx, sy), Size(sw, h - sy), style = Stroke(stroke))
 
-        // Pipe lip collar
-        val lx = w * 0.14f
-        val lw = w * 0.72f
-        val ly = h * 0.20f
-        val lh = h * 0.24f
+        // Pipe lip collar (inset cleanly inside the rounded swatch)
+        val lx = w * 0.17f
+        val lw = w * 0.66f
+        val ly = h * 0.24f
+        val lh = h * 0.23f
         val cr = CornerRadius(w * 0.06f)
         drawRoundRect(base, Offset(lx, ly), Size(lw, lh), cr)
         drawRect(light, Offset(lx + lw * 0.14f, ly + stroke * 0.3f), Size(lw * 0.15f, lh - stroke * 0.6f))

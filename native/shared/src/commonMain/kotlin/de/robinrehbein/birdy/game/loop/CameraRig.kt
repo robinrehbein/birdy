@@ -67,10 +67,10 @@ class CameraRig(val camera: PerspectiveCamera, private val random: Random = Rand
     fun update(dt: Double, s: GameState, menuFrame: MenuFrameInfo?) {
         val y = s.y
         if (s.mode == GameMode.Ready && s.menu == Menu.Shop) {
-            // Shop: side view of the bird, pulled back when little space is free.
+            // Shop: closer side view of the bird framed higher against clean sky.
             val far = (menuFrame ?: MenuFrameInfo.DEFAULT).far * (if (baseFov < 70) 1.15 else 1.0)
-            target.set((5.6 * far).toFloat(), (y + 0.9).toFloat(), (-2.1 * far).toFloat())
-            look.set(0f, (y - 0.3).toFloat(), 0f)
+            target.set((4.5 * far).toFloat(), (y + 0.35).toFloat(), (-1.85 * far).toFloat())
+            look.set(0f, (y + 0.05).toFloat(), 0f)
         } else if (s.mode == GameMode.Ready && s.menu == Menu.Start) {
             // Start menu: charming 3/4 front hero framing of the bird (bird faces -Z),
             // pulled back enough that both wings stay cleanly inside narrow portrait screens.

@@ -265,13 +265,15 @@ def render_with_pillow(jobs: List[dict]) -> None:
             fill=white,
         )
 
-        # Phone frame + screenshot crop
+        # Phone frame + screenshot crop (exact 9:16 inner screen so nothing clips on the sides)
         shot = Image.open(job["src"]).convert("RGBA")
-        frame_w = 720
-        frame_h = 1480
-        frame_x = (OUT_W - frame_w) // 2
-        frame_y = 415
         bezel = 16
+        inner_w = 792
+        inner_h = 1408
+        frame_w = inner_w + bezel * 2
+        frame_h = inner_h + bezel * 2
+        frame_x = (OUT_W - frame_w) // 2
+        frame_y = 426
         corner = 56
 
         # Drop shadow
@@ -471,11 +473,14 @@ for job in jobs {
     ctx.fillPath()
     drawCenteredText(ctx: ctx, text: job.badge, font: bodyFont, centerYFromTop: pillYTop + pillH / 2.0, width: W, height: H, fillColor: white, strokeColor: nil, strokeWidth: 0)
 
-    // Phone frame
-    let frameW: CGFloat = 720
-    let frameH: CGFloat = 1480
+    // Phone frame (exact 9:16 inner screen so nothing clips on the sides)
+    let bezel: CGFloat = 16
+    let innerW: CGFloat = 792
+    let innerH: CGFloat = 1408
+    let frameW: CGFloat = innerW + bezel * 2
+    let frameH: CGFloat = innerH + bezel * 2
     let frameX = (W - frameW) / 2.0
-    let frameYTop: CGFloat = 415
+    let frameYTop: CGFloat = 426
     let frameRect = CGRect(x: frameX, y: H - frameYTop - frameH, width: frameW, height: frameH)
     let shadowRect = frameRect.offsetBy(dx: 12, dy: -20)
     ctx.setFillColor(CGColor(colorSpace: cs, components: [42/255, 26/255, 36/255, 0.36])!)
@@ -487,7 +492,6 @@ for job in jobs {
     ctx.fillPath()
 
     // Screenshot clipped inside bezel
-    let bezel: CGFloat = 16
     let innerRect = frameRect.insetBy(dx: bezel, dy: bezel)
     if let nsImg = NSImage(contentsOfFile: job.src),
        let cgImg = nsImg.cgImage(forProposedRect: nil, context: nil, hints: nil) {

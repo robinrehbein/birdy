@@ -124,7 +124,7 @@ float getShadow( vec4 shadowCoord ) {
     vec3 geometryViewDir = normalize( vViewPosition );
     float dotNVms = saturate( dot( normal, geometryViewDir ) );
     vec2 dfg = texture( dfgLUT, vec2( matRoughness, dotNVms ) ).rg;
-    float EssMs = dfg.x + dfg.y;
+    float EssMs = max( dfg.x + dfg.y, 0.001 );
     vec3 multiScatteringCompensation = 1.0 + specularColorBlended * ( 1.0 / EssMs - 1.0 );
 
     vec3 directDiffuse = vec3( 0.0 );
@@ -144,7 +144,7 @@ float getShadow( vec4 shadowCoord ) {
     vec3 F = F_Schlick( specularColor, specularF90, dotVH );
     directDiffuse += irradiance * BRDF_Lambert( diffuseContribution ) * ( 1.0 - F );
 
-    // Hemisphere light (RE_IndirectDiffuse_Physical); no environment map, so no indirect specular.
+    // Hemisphere light (RE_IndirectDiffuse_Physical); analytical hemisphere reflection for metals only.
     float hemiWeight = 0.5 * dot( normal, hemiDirection ) + 0.5;
     vec3 hemiIrradiance = mix( hemiGroundColor, hemiSkyColor, hemiWeight );
     vec3 singleScattering = vec3( 0.0 );
@@ -152,6 +152,13 @@ float getShadow( vec4 shadowCoord ) {
     computeMultiscattering( dfg, specularColor, specularF90, singleScattering, multiScattering );
     indirectDiffuse += hemiIrradiance * BRDF_Lambert( diffuseContribution ) * ( 1.0 - singleScattering - multiScattering );
 
-    vec3 outgoingLight = directDiffuse + indirectDiffuse + directSpecular + totalEmissive;
+    float iblMask = smoothstep( 0.2, 0.5, metalness );
+    vec3 reflDir = reflect( -geometryViewDir, normal );
+    float rw = 0.5 * dot( reflDir, hemiDirection ) + 0.5;
+    vec3 envCol = mix( hemiGroundColor * 0.85, hemiSkyColor * 1.15, smoothstep( 0.15, 0.85, rw ) )
+        + sunColor * pow( max( saturate( dot( reflDir, sunDirection ) ), 1e-4 ), mix( 14.0, 3.0, matRoughness ) ) * 0.35;
+    vec3 indirectSpecular = envCol * specularColorBlended * ( dfg.x + dfg.y * 0.6 ) * mix( 1.25, 0.45, matRoughness ) * iblMask;
+
+    vec3 outgoingLight = directDiffuse + indirectDiffuse + directSpecular + indirectSpecular + totalEmissive;
 """
 }

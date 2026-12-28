@@ -26,8 +26,8 @@ object WorldLook {
 
 /** Spiky cactus obstacle palette and body shape (world.js:744-746). */
 internal object CactusLook {
-    const val GREEN = 0x2fa58f
-    const val SPIKE = 0xfff3d6
+    const val GREEN = 0x1c8c5e
+    const val SPIKE = 0xfff8e2
     const val EYE = 0xffffff
     const val PUPIL = 0x222222
     const val BROW = 0x1c5a4c

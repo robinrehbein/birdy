@@ -30,12 +30,13 @@ class SceneryThemeTest {
 
     @Test
     fun themeTablesMatchGolden() {
+        val extraPolish = mapOf(("candy" to "far") to setOf(0xffffff, 0x4fa83f))
         val items = SceneryItems(Random(7))
         assertEquals(setOf("winter", "beach", "candy", "mushroom", "park", "autumn", "canyon", "blossom"), SCENERY_THEMES.keys)
         for ((name, theme) in SCENERY_THEMES) {
             for ((slot, gen) in listOf("near" to theme.near, "mid" to theme.mid, "far" to theme.far)) {
                 val direct = slotColors(name, slot, "direct")
-                val allowed = slotColors(name, slot, "allowed")
+                val allowed = slotColors(name, slot, "allowed") + extraPolish[name to slot].orEmpty()
                 val seen = HashSet<Int>()
                 repeat(600) { seen += colors(gen(items)) }
                 assertTrue(seen.containsAll(direct), "$name.$slot: JS colours ${direct.map(::h)} not all produced, got ${seen.map(::h)}")

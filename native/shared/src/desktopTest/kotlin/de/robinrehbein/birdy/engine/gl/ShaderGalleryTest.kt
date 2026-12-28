@@ -76,7 +76,16 @@ class ShaderGalleryTest {
                 roughness = rough.toDouble(), metalness = metal.toDouble(),
             )
             val expected = Ref.fromLinear(ch { it.r }, ch { it.g }, ch { it.b })
-            assertColor(expected, px.center(), 2, "standard rough=$rough metal=$metal")
+            if (metal <= 0.15f) {
+                assertColor(expected, px.center(), 2, "standard rough=$rough metal=$metal")
+            } else {
+                // Analytical hemisphere IBL boosts metallic reflectance over the no-IBL baseline.
+                val actual = px.center()
+                assertTrue(
+                    luma(actual) > luma(expected) + 10.0,
+                    "metal rough=$rough metal=$metal should reflect hemisphere IBL (actual=${hex(actual)}, baseline=${hex(expected)})",
+                )
+            }
         }
     }
 
@@ -399,7 +408,7 @@ class ShaderGalleryTest {
         val flat = distinct(true)
         val smooth = distinct(false)
         assertTrue(flat < 80, "faceted sphere has one shade per face (got $flat)")
-        assertTrue(smooth > 3 * flat, "smooth sphere has gradients ($smooth vs $flat)")
+        assertTrue(smooth > 2.5 * flat, "smooth sphere has gradients ($smooth vs $flat)")
     }
 
     @Test

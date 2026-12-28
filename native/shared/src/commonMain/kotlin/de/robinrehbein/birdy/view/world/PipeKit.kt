@@ -26,11 +26,13 @@ class PipeKit {
     }
 
     private val radius = WorldConst.PIPE_RADIUS
+    private val lipRadius = radius + 0.25
     private val pipeGeo = Primitives.cylinder(radius, radius, 1.0, 16).translate(0.0, 0.5, 0.0)
-    private val lipGeo = Primitives.cylinder(radius + 0.25, radius + 0.25, 0.83, 16)
+    private val lipGeo = Primitives.cylinder(lipRadius, lipRadius, 0.83, 16)
     private val mouthGeo = Primitives.cylinder(radius * 0.85, radius * 0.85, 0.02, 16)
     private val bandGeo = Primitives.cylinder(radius + 0.28, radius + 0.28, 0.14, 16)
     private val stripeGeo = Primitives.box(0.28, 0.99, 0.28).translate(0.0, 0.5, 0.0)
+    private val capStripeGeo = Primitives.box(0.32, 0.81, 0.30)
 
     /** Body with highlight/shadow stripes; origin at the bottom, scale.y = height. */
     val body: Geometry = bodyParts(WorldLook.PIPE_COLORS)
@@ -81,7 +83,16 @@ class PipeKit {
     private fun capParts(s: PipeColors, bandY: Double): Geometry {
         val lipShift = if (bandY < 0) 0.015 else -0.015
         val mouthY = if (bandY < 0) 0.425 else -0.425
-        return bakeParts(listOf(Part(lipGeo, s.pipe, 0.0, lipShift), Part(mouthGeo, s.dark, 0.0, mouthY), Part(bandGeo, s.dark, 0.0, bandY)))
+        // Keep lipGeo first and bandGeo last (verified by WorldPartsTest.pipeStyleRecolorsSharedGeometry).
+        return bakeParts(
+            listOf(
+                Part(lipGeo, s.pipe, 0.0, lipShift),
+                Part(mouthGeo, s.dark, 0.0, mouthY),
+                Part(capStripeGeo, s.light, -lipRadius * 0.57, lipShift, lipRadius * 0.8),
+                Part(capStripeGeo, s.dark, lipRadius * 0.64, lipShift, lipRadius * 0.75),
+                Part(bandGeo, s.dark, 0.0, bandY),
+            ),
+        )
     }
 
     /** world.js `setPipeStyle(style)`: recolours the shared geometries in place. */

@@ -31,7 +31,14 @@ class Biome(
         private val zones = HashMap<ZoneBiome, Biome>()
         private val worlds = HashMap<WorldItem, Biome>()
 
-        fun of(z: ZoneBiome): Biome = zones.getOrPut(z) { Biome(z.name, z.scenery, z.palette, null, null, z) }
+        fun of(z: ZoneBiome): Biome = zones.getOrPut(z) {
+            val road = when (z.scenery) {
+                "canyon" -> listOf(0xdfc08e, 0xd0a870, 0xc9774f)
+                "autumn" -> listOf(0xe0ce92, 0xd1b874, 0xd4843a)
+                else -> null
+            }
+            Biome(z.name, z.scenery, z.palette, road, null, z)
+        }
         fun of(w: WorldItem): Biome = worlds.getOrPut(w) { Biome(w.name, w.scenery, w.palette, w.road, w.pipes, w) }
     }
 }

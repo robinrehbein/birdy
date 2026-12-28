@@ -12,8 +12,8 @@ import kotlin.math.min
  * same-orientation overlaps (clamped). Coordinates are canvas pixels, y down.
  */
 internal class CoverageRaster(val width: Int, val height: Int) {
-    private val stride = width + 2
-    private val acc = FloatArray(stride * height)
+    internal val stride = width + 2
+    internal val acc = FloatArray(stride * height)
 
     fun clear() = acc.fill(0f)
 
@@ -87,7 +87,7 @@ internal class CoverageRaster(val width: Int, val height: Int) {
     private fun add(i: Int, v: Double) { acc[i] = (acc[i] + v).toFloat() }
 
     /** Visits every pixel with non-zero coverage; resets the accumulator. */
-    fun forEachCoverage(visit: (x: Int, y: Int, coverage: Float) -> Unit) {
+    inline fun forEachCoverage(visit: (x: Int, y: Int, coverage: Float) -> Unit) {
         for (y in 0 until height) {
             var sum = 0f
             val line = y * stride

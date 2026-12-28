@@ -8,7 +8,7 @@
         <item name="android:windowLayoutInDisplayCutoutMode" tools:targetApi="28">shortEdges</item>
     </style>
 
-    <!-- Launch theme (core-splashscreen), splash colour from the Capacitor app (#5AA9E6). -->
+    <!-- Launch theme (core-splashscreen), harmonized with the refreshed sky-sunburst launcher icon (#38B2E6). -->
     <style name="Theme.Birdy.Splash" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/birdy_splash</item>
         <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/birdy_splash</item>
